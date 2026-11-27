@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+"""Launcher installed as /app/bin/taberna."""
+
+import sys
+
+from taberna.__main__ import main
+
+sys.exit(main())

@@ -1,0 +1,16 @@
+name: Update check
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+jobs:
+  update-check:
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+    uses: nexumia-de/phosh-toolkit/.github/workflows/update-check.yml@1910057162098f0963b44623e91b3650f685c49b # v0.8.1
+    with:
+      manifest: de.nexumia.Taberna.yml
+    secrets:
+      UPDATE_TOKEN: ${{ secrets.UPDATE_TOKEN }}

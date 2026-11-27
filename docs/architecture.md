@@ -1,0 +1,60 @@
+---
+type: Concept
+title: Architecture
+description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
+tags: [architecture, code, modules]
+generated: { by: claude-code/2.1.330, at: 2026-11-27T12:00:00Z }
+---
+
+Python, GTK4, libadwaita, libshumate (map, from the toolkit's shared
+Flatpak module), libportal location through `phosh_toolkit.location`.
+
+# Modules (planned)
+
+```
+src/taberna/
+  __main__.py            entry point
+  application.py         Adw.Application, actions, style sheet
+  window.py              main window: map page + result sheet
+  map/
+    __init__.py          wiring
+    view.py              Shumate.SimpleMap, OSM source, attribution
+    pins.py              one marker per place, selected state
+  places/
+    __init__.py          Place dataclass and Provider interface
+    foursquare.py        Foursquare client (first provider)
+    search.py            debounced area search, cancel on map move
+  rating/
+    __init__.py          public functions
+    bayes.py             Bayesian score
+    trimmed.py           trimmed score from a histogram
+    filters.py           filter settings and application
+  ui/
+    results.py           result list (bottom sheet)
+    filters.py           filter page
+    place.py             place page
+    preferences.py       provider key, style, defaults
+  store/
+    favourites.py        favourites (JSON in user data dir)
+    settings.py          GSettings wrapper
+tests/
+  rating/                unit tests for every formula
+  places/                provider client against recorded responses
+```
+
+# Data flow
+
+1. Map stops moving → `search` waits 500 ms, cancels the previous
+   request, asks the provider for the visible box and the chosen
+   category.
+2. Provider module returns `Place` objects (id, name, position,
+   rating 0–5, count, optional histogram, category, url).
+3. `rating` computes scores and applies filters.
+4. `map.pins` and `ui.results` show the same sorted list; selecting
+   either selects both.
+
+# Shared code
+
+From phosh-toolkit: `location`, `style`, `feedback`,
+`release_notes`. A provider client or the rating maths moves to the
+toolkit only if a second app needs it.

@@ -1,0 +1,52 @@
+---
+type: Concept
+title: Product
+description: What Good Places (Taberna) does, for whom, and what it deliberately leaves out.
+tags: [product, scope]
+generated: { by: claude-code/2.1.330, at: 2026-11-27T12:00:00Z }
+---
+
+# Problem
+
+The owner uses Google Maps to find good restaurants and shops but wants
+no Google app, and uses a Linux phone (Phosh). Sites like "Wer kennt den
+Besten" aggregate ratings but have a poor map. Native Linux map apps
+(GNOME Maps, OsmAnd, Organic Maps/CoMaps, Pure Maps) use OpenStreetMap,
+which has no ratings.
+
+# What the app does
+
+1. Shows an OpenStreetMap map at the user's location (or a searched
+   place).
+2. Searches the visible area for places of a chosen kind (restaurant,
+   café, bar, bakery, shop, …) at a rating provider.
+3. Filters the results:
+   - minimum rating (e.g. ≥ 4.3),
+   - minimum number of ratings (e.g. ≥ 50),
+   - open now (where the provider has opening hours),
+   - category and price level (where the provider has them).
+4. Sorts by a **corrected score** ([rating maths](rating.md)) so that a
+   place with few perfect ratings does not beat a place many people
+   rated highly, and, where the provider gives the distribution of
+   stars, by a score without the 1★ and 5★ extremes.
+5. Shows results as pins on the map and as a list below it; a place
+   page shows name, scores, raw rating and count, address, hours,
+   distance and a link to the provider's page and to directions in
+   another app (`geo:` URI).
+6. Keeps favourites and the last filter settings locally.
+
+# Later (not in the first release)
+
+- Several providers at once, matched to one place, with a combined
+  score ([data sources](data-sources.md#several-providers)).
+- OpenStreetMap opening hours, website and wheelchair data for places a
+  provider lacks.
+
+# Not in scope
+
+- Own reviews or accounts; the app only reads.
+- Scraping websites or apps of any provider, also not to get the star
+  distribution.
+- Navigation; the app hands over to a navigation app via `geo:`.
+- Contacting Google services other than through an official API the
+  owner chose and holds a key for.

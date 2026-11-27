@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Good Places
+GenericName=Place Ratings
+Comment=Find well-rated restaurants and shops on a map
+Exec=taberna
+Icon=de.nexumia.Taberna
+Terminal=false
+Categories=GTK;Utility;Maps;
+Keywords=restaurant;shop;cafe;rating;review;map;places;taberna;
+StartupNotify=true
+X-Purism-FormFactor=Workstation;Mobile;

@@ -1,0 +1,5 @@
+/* Taberna's accent colour (docs/design.md); everything else is libadwaita's. */
+:root {
+  --accent-bg-color: #b4472c;
+  --accent-fg-color: #ffffff;
+}

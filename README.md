@@ -1,0 +1,24 @@
+# Good Places (Taberna)
+
+Find well-rated restaurants, cafés and shops on a map, on a Linux phone
+with Phosh or on the desktop. Filter by minimum rating and minimum number
+of ratings, and sort by a corrected score that does not let a place with
+five 5-star ratings beat one with two thousand 4.6-star ratings.
+
+**Status:** planning. Nothing works yet; the plan is in
+[docs/index.md](docs/index.md).
+
+- Map: OpenStreetMap via libshumate.
+- Ratings: from a rating provider's official API with your own key
+  ([data sources](docs/data-sources.md)).
+- No account, no tracking; your location stays on the phone except for
+  the area searched, which goes to the rating provider.
+
+## Support
+
+Development is voluntary. If the app helps you:
+[liberapay.com/suitably](https://liberapay.com/suitably).
+
+## Licence
+
+AGPL-3.0-or-later; metadata CC0-1.0. See `REUSE.toml`.

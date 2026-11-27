@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>de.nexumia.Taberna</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-or-later</project_license>
+  <name>Good Places</name>
+  <summary>Find well-rated restaurants and shops on a map</summary>
+  <description>
+    <p>
+      Good Places shows restaurants, cafés and shops on an OpenStreetMap
+      map and filters them by rating and number of ratings. A corrected
+      score keeps places with only a handful of perfect ratings from
+      outranking places that many people rated highly.
+    </p>
+    <p>
+      Ratings come from a rating service's official interface, used
+      with your own key.
+    </p>
+  </description>
+  <developer id="de.nexumia">
+    <name>suitably</name>
+  </developer>
+  <url type="homepage">https://github.com/nexumia-de/taberna</url>
+  <url type="bugtracker">https://github.com/nexumia-de/taberna/issues</url>
+  <url type="donation">https://liberapay.com/suitably</url>
+  <launchable type="desktop-id">de.nexumia.Taberna.desktop</launchable>
+  <content_rating type="oars-1.1"/>
+  <recommends>
+    <display_length compare="ge">360</display_length>
+  </recommends>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <releases/>
+</component>
