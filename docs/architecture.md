@@ -37,7 +37,7 @@ src/taberna/
   store/
     favourites.py        favourites (JSON in user data dir)
     settings.py          GSettings wrapper
-tests/
+tests/                   pytest, run by the `test` job (README: Tests)
   rating/                unit tests for every formula
   places/                provider client against recorded responses
 ```
