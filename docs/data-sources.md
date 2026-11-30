@@ -3,7 +3,7 @@ type: Concept
 title: Data sources
 description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map. Prices and terms must be re-checked before implementing.
 tags: [data, api, terms, ratings]
-generated: { by: claude-code/2.1.330, at: 2026-11-27T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-11-30T20:00:00Z }
 sources:
   - id: gmp-terms
     resource: https://cloud.google.com/maps-platform/terms/maps-service-terms
@@ -35,7 +35,16 @@ implementation.
 | Tripadvisor Content API | 1–5 | yes | partly (rating counts by star) | free allowance after sign-up (to confirm) | to confirm; strict display rules |
 | OpenStreetMap / Overpass | none | – | – | free | yes |
 
-# Recommendation for M1
+# Decision for M1
+
+The owner chose **Foursquare Places API** on 2026-11-30 (issue #3,
+[decision](decisions/m1-rating-provider.md)). Conditions: issue #2 must
+first confirm from Foursquare's own current terms and pricing pages that
+rating and count may be shown on an OpenStreetMap map and that the free
+allowance covers one person; if it finds a clause against this, ask the
+owner for the next-best option instead of switching. The provider stays
+behind the small interface of issue #13, and development runs against
+recorded responses only. The reasoning:
 
 **Foursquare** as the first provider: free allowance large enough for
 one person, ratings and counts, no rule found against an OSM map. Its
@@ -44,8 +53,6 @@ streets before committing. **Tripadvisor** is the only candidate that
 may give a star distribution, which the trimmed score needs; check its
 terms second. **Google** only if its terms allow an OSM map; otherwise
 the app would have to show Google's map, which defeats the purpose.
-
-The owner chooses ([open questions](open-questions.md)).
 
 # Rules for any provider
 
