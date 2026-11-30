@@ -4,11 +4,15 @@ title: Foursquare is the M1 rating provider
 description: The owner chose the Foursquare Places API to rank the map in M1, under two conditions.
 tags: [decision, places, data]
 generated: { by: claude-code/2.1.330, at: 2026-11-30T20:00:00Z }
+sources:
+  - id: issue-3
+    resource: https://github.com/nexumia-de/taberna/issues/3
+    title: Issue #3, the owner's decision and conditions (2026-11-30)
 ---
 
 # Status
 
-Accepted (2026-11-30) by the owner in issue #3, option A of four
+Accepted (2026-11-30) by the owner in issue #3,[^issue-3] option A of four
 (Foursquare, Tripadvisor, Google, TomTom or another). Comparison:
 [data sources](../data-sources.md).
 
@@ -27,3 +31,5 @@ Accepted (2026-11-30) by the owner in issue #3, option A of four
 - Issue #20 (client for the chosen provider) is unblocked.
 - The owner creates the developer account and key when the manual check
   before the first release (issue #21) is due; ask for it there.
+
+[^issue-3]: Issue #3, the owner's decision and conditions (2026-11-30)

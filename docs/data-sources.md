@@ -3,7 +3,7 @@ type: Concept
 title: Data sources
 description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map. Prices and terms must be re-checked before implementing.
 tags: [data, api, terms, ratings]
-generated: { by: claude-code/2.1.330, at: 2026-11-27T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-11-30T20:00:00Z }
 sources:
   - id: gmp-terms
     resource: https://cloud.google.com/maps-platform/terms/maps-service-terms

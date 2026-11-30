@@ -3,7 +3,7 @@ type: Concept
 title: Open questions
 description: Decisions only the owner can make before or during M1, with the answers so far.
 tags: [planning, owner]
-generated: { by: claude-code/2.1.330, at: 2026-11-27T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-11-30T20:00:00Z }
 ---
 
 1. **First rating provider**: answered 2026-11-30 in issue #3: **Foursquare
