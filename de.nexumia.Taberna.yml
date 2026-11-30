@@ -21,15 +21,7 @@ cleanup:
   - '*.la'
 modules:
   - name: taberna
-    buildsystem: simple
-    build-commands:
-      - install -Dm644 -t "$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib", vars={"base":"/app"}))')/taberna" src/taberna/*.py
-      - install -Dm755 data/taberna.in ${FLATPAK_DEST}/bin/taberna
-      - install -Dm644 data/style.css -t ${FLATPAK_DEST}/share/${FLATPAK_ID}
-      - install -Dm644 data/${FLATPAK_ID}.desktop -t ${FLATPAK_DEST}/share/applications
-      - install -Dm644 data/${FLATPAK_ID}.metainfo.xml -t ${FLATPAK_DEST}/share/metainfo
-      - install -Dm644 data/${FLATPAK_ID}.svg -t ${FLATPAK_DEST}/share/icons/hicolor/scalable/apps
-      - install -Dm644 LICENSES/AGPL-3.0-or-later.txt ${FLATPAK_DEST}/share/licenses/${FLATPAK_ID}/taberna/AGPL-3.0-or-later.txt
+    buildsystem: meson
     sources:
       - type: dir
         path: .
