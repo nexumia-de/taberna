@@ -3,11 +3,11 @@ type: Log
 title: Change log of the knowledge bundle
 description: What changed in docs/ and why, newest first.
 tags: [log]
-generated: { by: claude-code/2.1.330, at: 2026-11-27T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-11-30T23:00:00Z }
 ---
 
 ## 2026-11-30
-* **Decision**: recorded the owner's answers of issue #1: visible name ([decision](decisions/visible-name.md)), trim rule postponed to M2 ([rating maths](rating.md), [product](product.md)), own key per user; [roadmap](roadmap.md) links the four milestones and marks M0 done; [open questions](open-questions.md) updated.
+* **Decision**: recorded the owner's answers of issue #1: visible name ([decision](decisions/visible-name.md)), trim rule postponed to M2 ([rating maths](rating.md), [product](product.md)), own key per user; [roadmap](roadmap.md) links the four milestones and marks M0 done; [open questions](open-questions.md) updated; [architecture](architecture.md) marks the trimmed score as M2.
 * **Decision**: owner chose Foursquare as the M1 rating provider ([decision](decisions/m1-rating-provider.md)); updated [open questions](open-questions.md) and [data sources](data-sources.md).
 
 ## 2026-11-27

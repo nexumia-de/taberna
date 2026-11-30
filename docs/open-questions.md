@@ -3,7 +3,7 @@ type: Concept
 title: Open questions
 description: Decisions the owner has made before or during M1, with the answers and where they are recorded.
 tags: [planning, owner]
-generated: { by: claude-code/2.1.330, at: 2026-11-30T20:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-11-30T23:00:00Z }
 sources:
   - id: issue-1
     resource: https://github.com/nexumia-de/taberna/issues/1#issuecomment-7262046067
@@ -18,7 +18,7 @@ sources:
    ([decision](decisions/visible-name.md)).[^issue-1]
 3. **Trim rule**: postponed to M2. It needs per-star counts, which
    Foursquare does not deliver; M1 ranks by the Bayesian score only
-   ([rating maths](rating.md#trimmed-score-only-with-a-histogram),
+   ([rating maths](rating.md#trimmed-score-only-with-a-histogram-m2),
    [roadmap](roadmap.md)).[^issue-1]
 4. **Provider key**: every user enters their own key in the preferences;
    the app ships no key. Development and tests use recorded or fake

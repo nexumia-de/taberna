@@ -3,7 +3,7 @@ type: Concept
 title: Product
 description: What Good Places (Taberna) does, for whom, and what it deliberately leaves out.
 tags: [product, scope]
-generated: { by: claude-code/2.1.330, at: 2026-11-27T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-11-30T23:00:00Z }
 ---
 
 # Problem

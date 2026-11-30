@@ -3,7 +3,7 @@ type: Concept
 title: Rating maths
 description: Filters, Bayesian score and trimmed score used to rank places, with formulas, defaults and worked examples.
 tags: [rating, score, algorithm]
-generated: { by: claude-code/2.1.330, at: 2026-11-27T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-11-30T23:00:00Z }
 sources:
   - id: imdb
     resource: https://en.wikipedia.org/wiki/Bayesian_average
@@ -61,10 +61,10 @@ trimmed = (2·n2 + 3·n3 + 4·n4) / (n2 + n3 + n4)
 ```
 
 - Caps the result at 4.0 and loses all information of places most people
-  rate 5★. Better variant, offered as the default trim: drop only the
-  share of 1★ and 5★ that is unusual for the search area (above the
-  area's median share), not all of them. Candidate rules for the M2
-  decision: this variant or dropping all 1★ and 5★.
+  rate 5★. Better variant, the recommendation for the M2 decision: drop
+  only the share of 1★ and 5★ that is unusual for the search area
+  (above the area's median share), not all of them. The owner chooses
+  between this variant and dropping all 1★ and 5★.
 - Needs at least 10 ratings in 2★–4★, otherwise shown as "–".
 - Without a histogram the app shows only the Bayesian score and says
   why in the place page. This is the case for every place in M1.
