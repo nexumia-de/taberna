@@ -3,7 +3,7 @@ type: Concept
 title: Open questions
 description: Decisions the owner has made before or during M1, with the answers and where they are recorded.
 tags: [planning, owner]
-generated: { by: claude-code/sonnet-5.5, at: 2026-12-01T12:00:00Z }
+generated: { by: claude-code/2.1.312, at: 2026-12-01T14:00:00Z }
 sources:
   - id: issue-1
     resource: https://github.com/nexumia-de/taberna/issues/1#issuecomment-7262046067

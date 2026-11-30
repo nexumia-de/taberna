@@ -3,7 +3,7 @@ type: Concept
 title: Provider terms check
 description: What Google, Foursquare and TomTom's current terms say about showing ratings on an OpenStreetMap map, with quoted clauses, cost for one user and the consequences for the plan. Read on 2026-12-01.
 tags: [data, terms, google, foursquare, tomtom, privacy]
-generated: { by: claude-code/sonnet-5.5, at: 2026-12-01T12:00:00Z }
+generated: { by: claude-code/2.1.312, at: 2026-12-01T14:00:00Z }
 sources:
   - id: gmp-tos
     resource: https://cloud.google.com/maps-platform/terms
@@ -32,6 +32,12 @@ sources:
   - id: gmp-fields
     resource: https://developers.google.com/maps/documentation/places/web-service/data-fields
     title: Places API (New) data fields and their SKUs (read 2026-12-01)
+  - id: gmp-text-search
+    resource: https://developers.google.com/maps/documentation/places/web-service/text-search
+    title: Text Search (New) (read 2026-12-01)
+  - id: gmp-setup
+    resource: https://developers.google.com/maps/documentation/places/web-service/cloud-setup
+    title: Set up your Google Cloud project, Places API (New) (read 2026-12-01)
   - id: gmp-urls
     resource: https://developers.google.com/maps/documentation/urls/get-started
     title: Google Maps URLs (read 2026-12-01)
@@ -111,7 +117,9 @@ different sets of terms.[^gmp-eea-tos]
 - Service Specific Terms, definition: "'With any Map' means to (1)
   display Google Maps Content on, next to, or in a manner that is
   visually associated with any map, including a Google Map; or (2) link
-  Google Maps Content to any map". 15.1: "Other than latitude,
+  Google Maps Content to any map or link any map to Google Maps Content,
+  unless the specific map being linked to is the source of the applicable
+  Google Maps Content". 15.1: "Other than latitude,
   longitude, and place_id, Customer must not use Google Maps Content from
   the Places API With any Map."[^gmp-eea-sst] So a rating may not be on
   a Google map either: variant B is not possible.
@@ -140,9 +148,10 @@ offline use.[^gmp-tiles-pol] The
 **Enterprise** SKU (1,000 free calls a month, then $35 per 1000); 2D tiles
 have 100,000 free requests a month, then $0.60 per 1000. Text Search
 returns "a maximum of 60 results across all pages", so a large area
-cannot be ranked completely; Nearby Search returns 1 to 20 per call.[^gmp-fields] Every project needs billing enabled ("you must enable
-billing on each of your projects"), so a user needs a Google Cloud
-billing account with a payment method. Privacy: the viewport, the
+cannot be ranked completely; Nearby Search returns 1 to 20 per
+call.[^gmp-fields][^gmp-text-search] Every project needs billing ("a
+Google Cloud project with billing enabled"), so a user needs a Google
+Cloud billing account with a payment method.[^gmp-setup] Privacy: the viewport, the
 searches, the IP address and the key go to Google; the terms also
 require the app's terms to say it "includes Google Maps features and
 content" and link Google's terms and privacy policy. The README's "no
@@ -178,9 +187,9 @@ parameter when basic data is shown.[^fsq-eula][^fsq-credit]
 ## Cost for one user
 
 `rating` and `stats` (with `total_ratings`) are listed under **Places
-Premium**.[^fsq-fields] Pricing: "Places API Premium endpoints: Search,
-Details, Place Match & Geotagging Candidates are Premium endpoints when
-requested with premium tier fields", **$18.75 CPM for 0 to 100,000
+Premium**.[^fsq-fields] Pricing: "Search, Details, Place Match &
+Geotagging Candidates are Premium endpoints when requested with premium
+tier fields", **$18.75 CPM for 0 to 100,000
 calls**. The free calls ("up to 10,000 free calls on Pro endpoints";
 the table says the first 500) apply to Pro fields only.[^fsq-pricing] So
 the earlier note "10 000 calls a month free" in this bundle was wrong for
@@ -243,7 +252,9 @@ further.
 [^gmp-places-pol]: Policies and attributions for Places API (read 2026-12-01).
 [^gmp-tiles-pol]: Map Tiles API Policies (read 2026-12-01).
 [^gmp-pricing]: Google Maps Platform pricing, last updated 2026-11-17 (read 2026-12-01).
-[^gmp-fields]: Places API data fields and Text Search documentation (read 2026-12-01).
+[^gmp-fields]: Places API data fields and their SKUs (read 2026-12-01).
+[^gmp-text-search]: Text Search (New), response (read 2026-12-01).
+[^gmp-setup]: Places API (New), set up your Google Cloud project, prerequisites (read 2026-12-01).
 [^gmp-urls]: Google Maps URLs, "Get started" (read 2026-12-01).
 [^fsq-usage]: Foursquare usage guidelines, "Data Retention" (read 2026-12-01).
 [^fsq-eula]: Foursquare Places API (Self-Service) EULA, sections 1, 2.2, 2.3 (read 2026-12-01).

@@ -3,11 +3,11 @@ type: Log
 title: Change log of the knowledge bundle
 description: What changed in docs/ and why, newest first.
 tags: [log]
-generated: { by: claude-code/sonnet-5.5, at: 2026-12-01T12:00:00Z }
+generated: { by: claude-code/2.1.312, at: 2026-12-01T14:00:00Z }
 ---
 
 ## 2026-12-01
-* **Research**: issue #2, the providers' terms read on their own pages: new concept [provider terms](provider-terms.md); [data sources](data-sources.md) corrected (Foursquare rating and count are Premium, no free calls; Google ratings not allowed next to an OSM map; TomTom has no ratings); [open questions](open-questions.md) lists the owner's decision.
+* **Research**: issue #2, the providers' terms read on their own pages: new concept [provider terms](provider-terms.md); [data sources](data-sources.md) corrected (Foursquare rating and count are Premium, no free calls; Google ratings not allowed next to an OSM map; TomTom has no ratings); [open questions](open-questions.md) lists the owner's decision; the [M1 provider decision](decisions/m1-rating-provider.md) records that its free-allowance condition failed.
 
 ## 2026-11-30
 * **Fix**: the reusable workflows and the pre-commit hooks are pinned to phosh-toolkit v0.9.1, whose release script accepts an app without a release; with v0.8.1 the nightly build and the tag job failed on every push to `main` (issue #46). The empty `<releases/>` in the metainfo is correct and stays until the first release.

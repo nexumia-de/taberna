@@ -3,7 +3,7 @@ type: Concept
 title: Data sources
 description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map. Google, Foursquare and TomTom were checked on their own pages on 2026-12-01 (provider terms check); Yelp and Tripadvisor are not yet.
 tags: [data, api, terms, ratings]
-generated: { by: claude-code/sonnet-5.5, at: 2026-12-01T12:00:00Z }
+generated: { by: claude-code/2.1.312, at: 2026-12-01T14:00:00Z }
 sources:
   - id: gmp-terms
     resource: https://cloud.google.com/maps-platform/terms/maps-service-terms
@@ -61,8 +61,9 @@ owner for the next-best option instead of switching. The provider stays
 behind the small interface of issue #13, and development runs against
 recorded responses only. The reasoning:
 
-**Foursquare** as the first provider: free allowance large enough for
-one person, ratings and counts, no rule found against an OSM map. Its
+**Foursquare** as the first provider: ratings and counts, no rule found
+against an OSM map (the assumed free allowance for ratings turned out
+wrong in the terms check above). Its
 coverage in Germany is weaker than Google's; check on a few known
 streets before committing. **Tripadvisor** is the only candidate that
 may give a star distribution, which the trimmed score needs; check its
