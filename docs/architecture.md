@@ -3,7 +3,7 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.330, at: 2026-11-27T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-11-30T23:00:00Z }
 ---
 
 Python, GTK4, libadwaita, libshumate (map, from the toolkit's shared
@@ -27,7 +27,7 @@ src/taberna/
   rating/
     __init__.py          public functions
     bayes.py             Bayesian score
-    trimmed.py           trimmed score from a histogram
+    trimmed.py           trimmed score from a histogram (M2)
     filters.py           filter settings and application
   ui/
     results.py           result list (bottom sheet)
