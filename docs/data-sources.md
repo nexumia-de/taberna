@@ -1,19 +1,19 @@
 ---
 type: Concept
 title: Data sources
-description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map. Prices and terms must be re-checked before implementing.
+description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map. Google, Foursquare and TomTom were checked on their own pages on 2026-12-01 (provider terms check); Yelp and Tripadvisor are not yet.
 tags: [data, api, terms, ratings]
-generated: { by: claude-code/2.1.330, at: 2026-11-30T20:00:00Z }
+generated: { by: claude-code/sonnet-5.5, at: 2026-12-01T12:00:00Z }
 sources:
   - id: gmp-terms
     resource: https://cloud.google.com/maps-platform/terms/maps-service-terms
-    title: Google Maps Platform Service Specific Terms (search result read 2026-11-27)
+    title: Google Maps Platform Service Specific Terms, sections 15 and 16 (read 2026-12-01, last modified 2026-11-24)
   - id: fsq-fields
     resource: https://docs.foursquare.com/fsq-developers-places/reference/response-fields
-    title: Foursquare Places API, response fields (search result read 2026-11-27)
+    title: Foursquare Places API, response fields (read 2026-12-01)
   - id: fsq-pricing
     resource: https://foursquare.com/pricing/
-    title: Foursquare pricing (search result read 2026-11-27)
+    title: Foursquare pricing, Places API (read 2026-12-01)
   - id: yelp-tc
     resource: https://techcrunch.com/2024/08/02/yelps-lack-of-transparency-around-api-charges-angers-developers
     title: TechCrunch, Yelp ends free API access (2024-08-02)
@@ -21,21 +21,36 @@ sources:
 
 The map is OpenStreetMap; ratings must come from elsewhere. Only
 official APIs with the user's own key; no scraping
-([AGENTS.md](../AGENTS.md)). Every figure below comes from a web search
-on 2026-11-27 and must be checked on the provider's own page before
-implementation.
+([AGENTS.md](../AGENTS.md)). Google, Foursquare and TomTom were checked on
+their own pages on 2026-12-01, with quoted clauses, dates and links, in
+[provider terms](provider-terms.md). The figures for Yelp and
+Tripadvisor come from a web search on 2026-11-27 and must be checked on
+the provider's own page before implementation.
 
 # Comparison
 
 | Provider | Rating | Count | Histogram | Cost for one user | Use on an OSM map |
 |---|---|---|---|---|---|
-| Google Places API (New) | 1–5 | yes | no | free monthly allowance, then paid | **unclear**: several Google services forbid their content "with a non-Google map"; the Places section was not confirmed[^gmp-terms] |
-| Foursquare Places API | 0–10, "Premium" field[^fsq-fields] | yes (stats, Premium) | no | first 10 000 calls a month free; Premium fields may be billed higher[^fsq-pricing] | allowed with attribution (to confirm) |
+| Google Places API (New) | 1–5 | yes | no | 1 000 free calls a month for rating and count (Enterprise SKU), then $20 to $35 per 1000; billing account required | **no**: "Customer must not use Google Maps Content from the Places API in conjunction with a non-Google map" (outside the EEA); with an EEA billing address rating display is not a permitted use at all[^gmp-terms] |
+| Foursquare Places API | 0–10, Premium field[^fsq-fields] | yes (`stats.total_ratings`, Premium) | no | rating and count are Premium: $18.75 per 1000 calls, no free calls[^fsq-pricing] | allowed with "Powered by Foursquare"; no mixing with other signals, no caching ([terms](provider-terms.md)) |
+| TomTom Search / Places Search | none | none | no | free allowance | not applicable: no rating data |
 | Yelp Fusion API | 1–5 | yes | no | free access ended 2024; paid plans or trial[^yelp-tc] | to confirm |
 | Tripadvisor Content API | 1–5 | yes | partly (rating counts by star) | free allowance after sign-up (to confirm) | to confirm; strict display rules |
 | OpenStreetMap / Overpass | none | – | – | free | yes |
 
-# Decision for M1
+# Decision for M1 and the result of the terms check
+
+The terms check of issue #2 (2026-12-01) found: Google ratings cannot
+appear on the place page next to an OSM map (variant "place page only")
+and a "Google mode" with Google's map is not possible with an EEA billing
+address; only a link "Open in Google Maps" is clearly allowed. For
+Foursquare, rating and count may be shown on an OSM map, but they cost
+$18.75 per 1000 calls from the first call, and the Master Terms 7.5.7
+forbid to "co-mingle any ranking and/or signal information obtained
+from the Foursquare Service with your own and/or third party signal
+information". That conflicts with a corrected score, a combined score
+and offline results. The owner decides how to go on
+([open questions](open-questions.md)). The earlier decision:
 
 The owner chose **Foursquare Places API** on 2026-11-30 (issue #3,
 [decision](decisions/m1-rating-provider.md)). Conditions: issue #2 must
@@ -58,10 +73,12 @@ the app would have to show Google's map, which defeats the purpose.
 
 - Key entered in preferences, stored in the keyring, never in the
   repository or logs.
-- Cache only what the terms allow (often only the place id); results
-  live in memory for the session.
+- Cache only what the terms allow (often only the place id; Foursquare
+  pay-as-you-go: no caching at all); results live in memory only while
+  they are shown.
 - Attribution and a link to the provider's place page on every list
-  row and place page.
+  row and place page (Foursquare: "Powered by Foursquare" on every
+  screen that shows its data).
 - One provider = one module implementing the same small interface
   ([architecture](architecture.md)).
 
@@ -69,5 +86,7 @@ the app would have to show Google's map, which defeats the purpose.
 
 Later: query providers in parallel, match places by name similarity and
 distance (< 50 m), show each provider's rating and a combined score
-weighted by count. Terms may forbid mixing data of two providers on one
-screen; check per provider first.
+weighted by count. Foursquare's terms forbid mixing its rating with
+other signals (see above), so a combined score including Foursquare is
+not allowed without Foursquare's written consent; Google's terms forbid
+Google data on this map at all.
