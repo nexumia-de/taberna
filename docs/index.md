@@ -21,8 +21,9 @@ bundle; shared knowledge is in phosh-toolkit's `docs/`. Changes:
 # Project
 
 * [Dependencies](dependencies.md) - Modules in the Flatpak and their licences.
-* [Open questions](open-questions.md) - Decisions the owner still has to make.
+* [Open questions](open-questions.md) - Decisions the owner has made or still has to make.
 
 # Decisions
 
 * [Own app on libshumate](decisions/own-app.md) - Build a new app instead of forking GNOME Maps or another maps app.
+* [Foursquare is the M1 rating provider](decisions/m1-rating-provider.md) - Owner decision of 2026-11-30, with two conditions.
