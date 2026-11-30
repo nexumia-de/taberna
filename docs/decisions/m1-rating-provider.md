@@ -29,7 +29,9 @@ Accepted (2026-11-30) by the owner in issue #3,[^issue-3] option A of four
 # Consequences
 
 - Issue #20 (client for the chosen provider) is unblocked.
-- The owner creates the developer account and key when the manual check
-  before the first release (issue #21) is due; ask for it there.
+- The owner creates the developer account and key now, so that the
+  client is built against real recorded responses (issue #26, changed
+  on 2026-11-30, [plan](m2-m4-plan.md)); the check on the phone stays in
+  issue #21.
 
 [^issue-3]: Issue #3, the owner's decision and conditions (2026-11-30)

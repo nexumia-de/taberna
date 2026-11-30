@@ -8,6 +8,7 @@ generated: { by: claude-code/2.1.330, at: 2026-11-30T23:00:00Z }
 
 ## 2026-11-30
 * **Update**: pytest set up (`tests/`, `pyproject.toml`, `test` job in `tests.yml`); the ruleset requires `test`, so the owner re-imports it; [architecture](architecture.md) and [dependencies](dependencies.md) mention it; pytest pinned to Ubuntu's 7.4.4-1.
+* **Decision**: the owner decided the trim rule ([decision](decisions/trim-rule.md)) and the scope of M2 to M4 ([decision](decisions/m2-m4-plan.md)); every goal of M2 to M4 is an issue now (#28 to #44), owner tasks are #26 and #27. Updated [rating maths](rating.md) with the trim formula and the confidence steps, [roadmap](roadmap.md), [architecture](architecture.md), [open questions](open-questions.md) (repository setup done) and the [provider decision](decisions/m1-rating-provider.md) (key now).
 * **Decision**: recorded the owner's answers of issue #1: visible name ([decision](decisions/visible-name.md)), trim rule postponed to M2 ([rating maths](rating.md), [product](product.md)), own key per user; [roadmap](roadmap.md) links the four milestones and marks M0 done; [open questions](open-questions.md) updated; [architecture](architecture.md) marks the trimmed score as M2.
 * **Decision**: owner chose Foursquare as the M1 rating provider ([decision](decisions/m1-rating-provider.md)); updated [open questions](open-questions.md) and [data sources](data-sources.md).
 

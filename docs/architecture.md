@@ -23,12 +23,16 @@ src/taberna/
   places/
     __init__.py          Place dataclass and Provider interface
     foursquare.py        Foursquare client (first provider)
+    tripadvisor.py       Tripadvisor client with per-star counts (M2)
+    matching.py          same place across providers (M3)
     search.py            debounced area search, cancel on map move
   rating/
     __init__.py          public functions
     bayes.py             Bayesian score
     trimmed.py           trimmed score from a histogram (M2)
     filters.py           filter settings and application
+    combined.py          combined score over providers (M3)
+    hints.py             suspicion hints (M4)
   ui/
     results.py           result list (bottom sheet)
     filters.py           filter page

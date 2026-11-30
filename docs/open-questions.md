@@ -13,25 +13,24 @@ sources:
 1. **First rating provider**: answered 2026-11-30 in issue #3: **Foursquare
    Places API** ([decision](decisions/m1-rating-provider.md), first
    client: issue #20). Open for the owner: create the developer account
-   and key when the manual check before the first release (#21) is due.
+   and key now (issue #26, decided 2026-11-30).
 2. **Visible name**: decided: **Good Places**
    ([decision](decisions/visible-name.md)).[^issue-1]
-3. **Trim rule**: postponed to M2. It needs per-star counts, which
-   Foursquare does not deliver; M1 ranks by the Bayesian score only
-   ([rating maths](rating.md#trimmed-score-only-with-a-histogram-m2),
-   [roadmap](roadmap.md)).[^issue-1]
+3. **Trim rule**: decided 2026-11-30: drop only the unusual share of
+   1★ and 5★ ([decision](decisions/trim-rule.md), issue #31). It needs
+   per-star counts, so Tripadvisor comes into M2
+   ([plan](decisions/m2-m4-plan.md)).
 4. **Provider key**: every user enters their own key in the preferences;
    the app ships no key. Development and tests use recorded or fake
    provider responses; the owner adds a real key later for the manual
    check.[^issue-1]
-5. **Repository setup**: milestones
-   [M1](https://github.com/nexumia-de/taberna/milestone/1),
-   [M2](https://github.com/nexumia-de/taberna/milestone/2),
-   [M3](https://github.com/nexumia-de/taberna/milestone/3) and
-   [M4](https://github.com/nexumia-de/taberna/milestone/4) exist, with
-   the M1 issues. Still for the owner: import
-   `.github/rulesets/main.json`, add the secrets `RELEASE_TOKEN` and
-   `UPDATE_TOKEN`, add `nexumia-de/taberna` to phosh-apps' `apps.txt`
-   after the first release.
+5. **Repository setup**: done by the owner: ruleset `protect main`,
+   the secrets `RELEASE_TOKEN` and `UPDATE_TOKEN`, milestones M1 to M4.
+   Still for the owner: allow GitHub Actions to create pull requests
+   (issue #27); after the first release `nexumia-de/taberna` goes into
+   phosh-apps' `apps.txt` (phosh-apps issue #22).
+6. **M2 to M4**: every goal is an issue since 2026-11-30; the owner's
+   answers on Tripadvisor in M2, the confidence steps, favourites and
+   offline results: [decision](decisions/m2-m4-plan.md).
 
 [^issue-1]: Issue #1, the owner's answers (2026-11-29)
