@@ -3,7 +3,7 @@ type: Log
 title: Change log of the knowledge bundle
 description: What changed in docs/ and why, newest first.
 tags: [log]
-generated: { by: claude-code/2.1.330, at: 2026-11-30T23:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-11-30T23:30:00Z }
 ---
 
 ## 2026-11-30
