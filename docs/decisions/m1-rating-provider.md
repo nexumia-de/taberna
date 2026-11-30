@@ -3,7 +3,7 @@ type: Decision Record
 title: Foursquare is the M1 rating provider
 description: The owner chose the Foursquare Places API to rank the map in M1, under two conditions.
 tags: [decision, places, data]
-generated: { by: claude-code/2.1.330, at: 2026-11-30T20:00:00Z }
+generated: { by: claude-code/2.1.312, at: 2026-12-01T14:00:00Z }
 sources:
   - id: issue-3
     resource: https://github.com/nexumia-de/taberna/issues/3
@@ -25,6 +25,16 @@ Accepted (2026-11-30) by the owner in issue #3,[^issue-3] option A of four
   provider without an answer.
 - The provider stays behind the small interface of issue #13; development
   runs against recorded responses only.
+
+# Result of the conditions check (2026-12-01)
+
+Issue #2 ([provider terms](../provider-terms.md)): rating and count may
+be shown on an OpenStreetMap map, but the second condition fails:
+`rating` and `stats.total_ratings` are Premium fields with no free calls
+($18.75 per 1000 calls). The Master Terms also forbid mixing Foursquare's
+ranking signals with other signals and pay-as-you-go forbids caching.
+As this decision requires, the owner is asked for the way forward in
+issue #48; until the answer, this decision stands but is not confirmed.
 
 # Consequences
 
