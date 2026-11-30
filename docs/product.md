@@ -27,8 +27,9 @@ which has no ratings.
    - category and price level (where the provider has them).
 4. Sorts by a **corrected score** ([rating maths](rating.md)) so that a
    place with few perfect ratings does not beat a place many people
-   rated highly, and, where the provider gives the distribution of
-   stars, by a score without the 1★ and 5★ extremes.
+   rated highly. From M2, where the provider gives the distribution of
+   stars, also by a score without the 1★ and 5★ extremes
+   ([roadmap](roadmap.md)).
 5. Shows results as pins on the map and as a list below it; a place
    page shows name, scores, raw rating and count, address, hours,
    distance and a link to the provider's page and to directions in
