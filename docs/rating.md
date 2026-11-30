@@ -41,37 +41,47 @@ score = (C · m + count · rating) / (C + count)
 - `m`: prior, the mean rating of all results of the current search
   (fallback 3.8 for fewer than 10 results).
 - `C`: confidence weight, the median count of the current search,
-  clamped to 10…200 (user setting "how much to trust few ratings").
+  clamped to 10…200. From M2 a setting "Trust in Few Ratings" scales
+  the median before the clamp: High ½, Medium 1 (default), Low 2
+  ([plan](decisions/m2-m4-plan.md)).
 
 Example (m = 4.1, C = 50): 12 ratings at 5.0 → 4.27; 2 000 ratings at
 4.6 → 4.59. The well-known place ranks first.[^imdb]
 
 # Trimmed score (only with a histogram, M2)
 
-Not part of M1: M1 ranks by the Bayesian score only. The trim rule
-below is not decided; the owner postponed it to M2 because it needs
-per-star counts, which Foursquare, the M1 provider, does not deliver
-([open questions](open-questions.md)).
+Not part of M1: M1 ranks by the Bayesian score only, because
+Foursquare, the M1 provider, delivers no per-star counts. M2 brings
+Tripadvisor for them ([plan](decisions/m2-m4-plan.md)).
 
 What the owner asked for: recompute the average without the 1★ and 5★
-ratings, to drop bots and revenge reviews.
+ratings, to drop bots and revenge reviews. Dropping all of them,
+`(2·n2 + 3·n3 + 4·n4) / (n2 + n3 + n4)`, caps the result at 4.0 and
+loses all information of places most people rate 5★. The owner
+therefore chose on 2026-11-30 to drop only the **unusual share**
+([decision](decisions/trim-rule.md)):
 
 ```
-trimmed = (2·n2 + 3·n3 + 4·n4) / (n2 + n3 + n4)
+s1 = n1 / n            s5 = n5 / n            n = n1 + … + n5
+k1 = min(n1, m1 · n)   k5 = min(n5, m5 · n)
+trimmed = (1·k1 + 2·n2 + 3·n3 + 4·n4 + 5·k5) / (k1 + n2 + n3 + n4 + k5)
 ```
 
-- Caps the result at 4.0 and loses all information of places most people
-  rate 5★. Better variant, the recommendation for the M2 decision: drop
-  only the share of 1★ and 5★ that is unusual for the search area
-  (above the area's median share), not all of them. The owner chooses
-  between this variant and dropping all 1★ and 5★.
-- Needs at least 10 ratings in 2★–4★, otherwise shown as "–".
-- Without a histogram the app shows only the Bayesian score and says
-  why in the place page. This is the case for every place in M1.
+- `m1`, `m5`: the medians of `s1` and `s5` over all places of the
+  current search that have a histogram.
+- A place at or below both medians keeps its raw average.
+- No value, shown as "–" with the reason, when the place has no
+  histogram, when `n2 + n3 + n4 < 10`, or when fewer than 10 places of
+  the search have a histogram. This is the case for every place in M1.
+
+Example (m1 = 0.05, m5 = 0.50): 100 ratings as 30/2/3/5/60 have the raw
+average 3.63; kept are k1 = 5 and k5 = 50, so
+(5 + 4 + 9 + 20 + 250) / 65 = 4.43.
 
 # Suspicion hints (later)
 
-Without review texts a bot check is weak. Possible signals where the
-provider gives them: very high rating with very low count, many ratings
-in a short time, a J-shaped histogram (many 5★ and 1★, few in between).
-Shown as a hint, never as a filter by default.
+Without review texts a bot check is weak. Planned for M4 as hints,
+never as a filter by default and never as a penalty in a score: very
+high rating with very low count, and a J-shaped histogram (many 5★ and
+1★, few in between). "Many ratings in a short time" is left out: no
+official API compared gives rating dates.
