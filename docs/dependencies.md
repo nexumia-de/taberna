@@ -16,7 +16,10 @@ generated: { by: claude-code/2.1.330, at: 2026-12-01T01:30:00Z }
 `phosh-toolkit` provides `feedback` (Report a Problem) and `release_notes`
 ("What's New" in the About dialog); its licence text is installed to
 `/app/share/licenses/de.nexumia.Taberna/phosh-toolkit/`. The `test` job
-checks out the same commit as the manifest pins.
+reads the commit from the manifest and checks out the same one, so the
+update check's manifest bump also moves the tests. `feedback` fills in the
+issue forms in `.github/ISSUE_TEMPLATE/` (`bug.yml`: `what`, `version`,
+`device`; `feature.yml`: `problem`).
 
 Planned for M1: `libshumate` and `protobuf-c` from
 `toolkit/flatpak/libshumate.yml` (git submodule). Both are compatible

@@ -1,0 +1,18 @@
+# Field id `problem` is filled in by the app's Report a Problem… (Idea)
+# (phosh-toolkit docs/feedback.md).
+name: Feature request
+description: Suggest something Good Places should do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do
+      description: The situation and what is missing today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: How Good Places could help. Screenshots of other apps are welcome.

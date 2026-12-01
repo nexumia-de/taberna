@@ -14,12 +14,18 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # The commit of the toolkit tag the manifest pins (change both together),
-      # so that tests and Flatpak use the same code.
+      # The toolkit commit the manifest pins, so that tests and Flatpak use
+      # the same code also after the update check bumps the manifest.
+      - name: Read the phosh-toolkit pin
+        id: toolkit
+        run: |
+          commit=$(sed -n '/phosh-toolkit.git/,/commit:/s/^ *commit: *//p' de.nexumia.Taberna.yml)
+          [[ $commit =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no phosh-toolkit commit in the manifest"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: nexumia-de/phosh-toolkit
-          ref: 7dc374834e1afcb4c8ec6e00281640cb3bccb1ec # v0.9.1
+          ref: ${{ steps.toolkit.outputs.commit }}
           path: phosh-toolkit
       - name: Install dependencies
         run: |

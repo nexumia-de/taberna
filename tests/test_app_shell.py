@@ -1,5 +1,6 @@
 """The app shell: actions, main menu, About dialog and Preferences dialog."""
 
+from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
 
@@ -13,23 +14,45 @@ try:
 except ValueError:
     pytest.skip("GTK, libadwaita or libsoup typelibs missing", allow_module_level=True)
 
-from gi.repository import Adw  # noqa: E402
+from gi.repository import Adw, Gio  # noqa: E402
 
 import taberna  # noqa: E402
 
+ROOT = Path(__file__).resolve().parent.parent
 
-@pytest.fixture
-def app(monkeypatch):
+
+@pytest.fixture(scope="module")
+def app():
     # The token never reaches the host's keyring in tests.
-    monkeypatch.setenv("PHOSH_TOOLKIT_TEST_KEYRING", "memory")
-    from taberna.application import Application
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("PHOSH_TOOLKIT_TEST_KEYRING", "memory")
+        from taberna.application import Application
 
-    return Application()
+        application = Application()
+        # Registering runs startup (actions, Adw init) as in the real app.
+        # One instance per module: its D-Bus object stays exported.
+        application.set_flags(application.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)
+        assert application.register(None)
+        yield application
 
 
 @pytest.mark.parametrize("name", ["preferences", "report-problem", "about"])
 def test_action_exists(app, name):
     assert app.lookup_action(name) is not None
+
+
+@pytest.mark.parametrize(
+    ("form", "fields"),
+    [("bug.yml", ["what", "version", "device"]), ("feature.yml", ["problem"])],
+)
+def test_issue_forms_have_the_fields_the_report_fills_in(form, fields):
+    # Report a Problem… and About open these forms with the fields filled in
+    # (phosh-toolkit docs/feedback.md); GitHub drops unknown ones.
+    text = (ROOT / ".github" / "ISSUE_TEMPLATE" / form).read_text()
+    for field in fields:
+        assert f"id: {field}\n" in text
+    if "device" in fields:
+        assert "- Phone (Phosh)\n" in text and "- Desktop\n" in text
 
 
 def test_main_menu_entries():

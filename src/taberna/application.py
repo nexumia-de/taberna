@@ -17,10 +17,11 @@ STYLE = "/app/share/de.nexumia.Taberna/style.css"
 class Application(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
-        self._add_actions()
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
+        # Only in the primary instance: a second launch just activates it.
+        self._add_actions()
         if not Gio.File.new_for_path(STYLE).query_exists():
             return
         provider = Gtk.CssProvider()

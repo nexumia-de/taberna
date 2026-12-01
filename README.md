@@ -17,12 +17,11 @@ five 5-star ratings beat one with two thousand 4.6-star ratings.
 ## Tests
 
 Install `python3-pytest`, `python3-gi`, `gir1.2-gtk-4.0`,
-`gir1.2-adw-1`, `gir1.2-soup-3.0`, `dbus`, `xvfb` and `xauth` (Ubuntu 24.04), then run the
-tests headless, as CI does (job `test`, required to merge):
-
-The tests import `phosh_toolkit` from a checkout of
+`gir1.2-adw-1`, `gir1.2-soup-3.0`, `dbus`, `xvfb` and `xauth` (Ubuntu
+24.04). The tests import `phosh_toolkit` from a checkout of
 [phosh-toolkit](https://github.com/nexumia-de/phosh-toolkit) next to this
-repository (`../phosh-toolkit`), at the tag the manifest pins:
+repository (`../phosh-toolkit`), at the commit the manifest pins. Then run
+the tests headless, as CI does (job `test`, required to merge):
 
 ```sh
 dbus-run-session -- xvfb-run -a /usr/bin/python3 -m pytest

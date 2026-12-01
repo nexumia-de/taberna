@@ -29,14 +29,14 @@ def main_page() -> Adw.NavigationPage:
     )
     view = Adw.ToolbarView(content=status)
     header = Adw.HeaderBar()
-    header.pack_end(
-        Gtk.MenuButton(
-            icon_name="open-menu-symbolic",
-            menu_model=main_menu(),
-            primary=True,
-            tooltip_text="Main Menu",
-        )
+    button = Gtk.MenuButton(
+        icon_name="open-menu-symbolic",
+        menu_model=main_menu(),
+        primary=True,
+        tooltip_text="Main Menu",
     )
+    button.update_property([Gtk.AccessibleProperty.LABEL], ["Main Menu"])
+    header.pack_end(button)
     view.add_top_bar(header)
     return Adw.NavigationPage(title=NAME, child=view, tag="main")
 
