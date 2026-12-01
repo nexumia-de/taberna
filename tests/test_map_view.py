@@ -1,0 +1,178 @@
+"""The map widget against a local tile server: attribution, user agent, errors, position."""
+
+import pytest
+
+gi = pytest.importorskip("gi")
+try:
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    gi.require_version("Shumate", "1.0")
+    gi.require_version("Soup", "3.0")
+except ValueError:
+    pytest.skip("GTK, libadwaita or libshumate typelibs missing", allow_module_level=True)
+
+from gi.repository import Adw, GLib, Gtk, Shumate  # noqa: E402
+
+import taberna  # noqa: E402
+from taberna.map.state import ViewState, ViewStore  # noqa: E402
+from tile_server import serve  # noqa: E402
+
+# Never a live server: a view that is not shown asks for nothing anyway.
+NO_TILES = "http://127.0.0.1:9/{z}/{x}/{y}.png"
+
+
+@pytest.fixture
+def tile_server():
+    """Serves blank tiles; see tests/tile_server.py for what it records."""
+    server = serve()
+    yield server
+    server.shutdown()
+
+
+@pytest.fixture(scope="module")
+def adw():
+    Adw.init()
+
+
+def _show(view):
+    window = Gtk.Window(child=view, default_width=360, default_height=720)
+    window.present()
+    return window
+
+
+def _wait(condition, seconds=10):
+    context = GLib.MainContext.default()
+    end = GLib.get_monotonic_time() + seconds * 1_000_000
+    while not condition() and GLib.get_monotonic_time() < end:
+        context.iteration(False)
+    return condition()
+
+
+def _make(tmp_path, url):
+    from taberna.map.view import MapView
+
+    # The tile cache stays in the test's directory, not in the user's.
+    return MapView(ViewStore(tmp_path), url, str(tmp_path / "cache"))
+
+
+def test_attribution_names_openstreetmap(adw, tmp_path):
+    view = _make(tmp_path, NO_TILES)
+    source = view.simple_map.get_map_source()
+    assert source.get_license() == "© OpenStreetMap contributors"
+    assert source.get_license_uri() == "https://www.openstreetmap.org/copyright"
+    assert view.simple_map.get_license().get_visible()
+
+
+def test_tiles_load_and_the_user_agent_names_the_app(adw, tmp_path, tile_server):
+    view = _make(tmp_path, tile_server.url)
+    results = []
+    view.connect("tile-result", lambda _, ok: results.append(ok))
+    window = _show(view)
+    assert _wait(lambda: True in results)
+    assert tile_server.agents
+    assert all(a.startswith(f"Taberna/{taberna.VERSION} ") for a in tile_server.agents)
+    window.destroy()
+
+
+def test_tiles_come_from_the_cache_after_the_first_download(adw, tmp_path, tile_server):
+    first = _make(tmp_path, tile_server.url)
+    results = []
+    first.connect("tile-result", lambda _, ok: results.append(ok))
+    window = _show(first)
+    assert _wait(lambda: len(results) >= 4)
+    _wait(lambda: False, seconds=1)  # let the cache store the last tiles
+    window.destroy()
+
+    second = _make(tmp_path, tile_server.url)
+    window = _show(second)
+    again = []
+    second.connect("tile-result", lambda _, ok: again.append(ok))
+    assert _wait(lambda: len(again) >= 4)
+    _wait(lambda: False, seconds=1)
+    window.destroy()
+    # A tile fetched in the first run is not asked for again in the second.
+    assert len(tile_server.paths) == len(set(tile_server.paths))
+
+
+def test_an_error_answer_is_a_failed_tile(adw, tmp_path, tile_server):
+    tile_server.status = 503
+    view = _make(tmp_path, tile_server.url)
+    results = []
+    view.connect("tile-result", lambda _, ok: results.append(ok))
+    window = _show(view)
+    assert _wait(lambda: False in results)
+    assert True not in results
+    window.destroy()
+
+
+def test_an_invalid_tile_url_is_a_failed_tile(adw, tmp_path):
+    view = _make(tmp_path, "file:///nonexistent/{z}/{x}/{y}.png")
+    results = []
+    view.connect("tile-result", lambda _, ok: results.append(ok))
+    window = _show(view)
+    assert _wait(lambda: False in results)
+    window.destroy()
+
+
+def test_unreachable_tiles_are_reported(adw, tmp_path):
+    # Nothing listens on the discard port: the same failure as being offline.
+    view = _make(tmp_path, "http://127.0.0.1:9/{z}/{x}/{y}.png")
+    results = []
+    view.connect("tile-result", lambda _, ok: results.append(ok))
+    window = _show(view)
+    assert _wait(lambda: False in results)
+    assert True not in results
+    window.destroy()
+
+
+def test_main_page_shows_a_banner_only_while_tiles_fail(adw, tmp_path):
+    from taberna.window import MainPage
+
+    page = MainPage(_make(tmp_path, NO_TILES))
+    assert not page.banner.get_revealed()
+    page.map_view.emit("tile-result", False)
+    assert page.banner.get_revealed()
+    page.map_view.emit("tile-result", True)
+    assert not page.banner.get_revealed()
+
+
+def test_first_start_opens_on_germany(adw, tmp_path):
+    simple_map = _make(tmp_path, NO_TILES).simple_map
+    viewport = simple_map.get_viewport()
+    assert (viewport.get_latitude(), viewport.get_longitude()) == pytest.approx((51.1657, 10.4515))
+    assert viewport.get_zoom_level() == 6
+
+
+def test_the_last_position_is_restored_and_saved(adw, tmp_path):
+    ViewStore(tmp_path).save(ViewState(48.1374, 11.5755, 13))
+    view = _make(tmp_path, NO_TILES)
+    viewport = view.simple_map.get_viewport()
+    assert (viewport.get_latitude(), viewport.get_longitude()) == pytest.approx((48.1374, 11.5755))
+    assert viewport.get_zoom_level() == 13
+
+    viewport.set_location(53.55, 9.99)
+    viewport.set_zoom_level(15)
+    view.save()
+    assert ViewStore(tmp_path).load() == ViewState(53.55, 9.99, 15)
+
+
+def test_closing_the_window_saves_the_position_at_once(adw, tmp_path):
+    view = _make(tmp_path, NO_TILES)
+    window = _show(view)
+    view.simple_map.get_viewport().set_location(49.0, 9.0)
+    window.destroy()
+    assert ViewStore(tmp_path).load().latitude == pytest.approx(49.0)
+
+
+def test_a_move_is_saved_after_a_short_delay(adw, tmp_path):
+    view = _make(tmp_path, NO_TILES)
+    view.simple_map.get_viewport().set_location(50.0, 8.0)
+    assert not (tmp_path / "map.json").exists()
+    assert _wait(lambda: (tmp_path / "map.json").exists(), seconds=5)
+    assert ViewStore(tmp_path).load().latitude == pytest.approx(50.0)
+
+
+def test_map_has_no_zoom_buttons_and_metric_scale(adw, tmp_path):
+    simple_map = _make(tmp_path, NO_TILES).simple_map
+    assert not simple_map.get_property("show-zoom-buttons")
+    assert simple_map.get_scale().get_unit() == Shumate.Unit.METRIC

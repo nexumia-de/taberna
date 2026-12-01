@@ -70,6 +70,27 @@ may give a star distribution, which the trimmed score needs; check its
 terms second. **Google** only if its terms allow an OSM map; otherwise
 the app would have to show Google's map, which defeats the purpose.
 
+# OpenStreetMap map tiles
+
+The map tiles come from `https://tile.openstreetmap.org/{z}/{x}/{y}.png`,
+under the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/)
+(read 2026-12-01). What the app does to keep it:
+
+- A valid `User-Agent` that names the app: `Taberna/<version>
+  (+https://github.com/nexumia-de/taberna)` (`taberna.USER_AGENT`), set by
+  `map/downloader.py`. libshumate's own downloader would send
+  `libshumate/<version>` whatever the app sets, so the app downloads the
+  tiles itself.
+- At most two connections to the tile server.
+- Tiles are cached on disk for 7 days; after that they are asked for again
+  with the stored ETag or date, and a 304 keeps the cached tile. The
+  cache is limited to 100 MB.
+- Attribution "© OpenStreetMap contributors" with a link to
+  `https://www.openstreetmap.org/copyright` is visible on the map at all
+  times.
+- No tile prefetching or bulk download; only the tiles of the visible map
+  are requested.
+
 # Rules for any provider
 
 - Key entered in preferences, stored in the keyring, never in the

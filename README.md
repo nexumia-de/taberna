@@ -8,7 +8,9 @@ five 5-star ratings beat one with two thousand 4.6-star ratings.
 **Status:** planning. Nothing works yet; the plan is in
 [docs/index.md](docs/index.md).
 
-- Map: OpenStreetMap via libshumate.
+- Map: OpenStreetMap via libshumate; it fills the main window and keeps
+  its position over a restart. Screenshots use blank tiles from
+  `tests/tile_server.py`, never live ones.
 - Ratings: from a rating provider's official API with your own key
   ([data sources](docs/data-sources.md)).
 - No account, no tracking; your location stays on the phone except for
@@ -17,7 +19,7 @@ five 5-star ratings beat one with two thousand 4.6-star ratings.
 ## Tests
 
 Install `python3-pytest`, `python3-gi`, `gir1.2-gtk-4.0`,
-`gir1.2-adw-1`, `gir1.2-soup-3.0`, `dbus`, `xvfb` and `xauth` (Ubuntu
+`gir1.2-adw-1`, `gir1.2-soup-3.0`, `gir1.2-shumate-1.0`, `dbus`, `xvfb` and `xauth` (Ubuntu
 24.04). The tests import `phosh_toolkit` from a checkout of
 [phosh-toolkit](https://github.com/nexumia-de/phosh-toolkit) next to this
 repository (`../phosh-toolkit`), at the commit the manifest pins. Then run

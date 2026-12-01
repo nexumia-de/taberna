@@ -24,11 +24,14 @@ src/taberna/
   __main__.py            entry point
   config.py.in           APP_ID and BUILD_LABEL, written by meson
   application.py         Adw.Application, actions (preferences, about, report-problem), style sheet
-  window.py              main window: one AdwNavigationView, header bar, main menu
+  window.py              main window: one AdwNavigationView, header bar, main menu, map, offline banner
   map/
-    __init__.py          wiring
-    view.py              Shumate.SimpleMap, OSM source, attribution
-    pins.py              one marker per place, selected state
+    __init__.py
+    view.py              MapView: Shumate.SimpleMap, attribution, position kept over a restart
+    tiles.py             the OSM raster source
+    downloader.py        tile download with the app's user agent and a disk cache; reports ok or failed
+    state.py             ViewState and ViewStore: position and zoom as JSON
+    pins.py              one marker per place, selected state (#15)
   places/
     __init__.py          Place dataclass and Provider interface
     foursquare.py        Foursquare client (first provider)
@@ -55,6 +58,30 @@ tests/                   pytest, run by the `test` job (README: Tests)
   rating/                unit tests for every formula
   places/                provider client against recorded responses
 ```
+
+# Map
+
+`MapView` shows `Shumate.SimpleMap` with the OSM attribution
+(`© OpenStreetMap contributors`, link to the copyright page) in its
+licence widget. Pan, pinch zoom and double-click zoom are libshumate's
+own gestures; there are no zoom buttons. The last position and zoom are
+written 1 s after the map stops moving and when the widget goes away
+(`ViewStore`, `$XDG_CONFIG_HOME/taberna/map.json`, in the Flatpak the
+app's own config dir); on a first start or with an unusable file the map
+shows Germany until the location is known (issue #12). The file is JSON
+through `phosh_toolkit.settings`, not GSettings, so that there is no
+schema to install and the tests need none; other settings (#9, #19) may
+move it later.
+
+The tile download is the app's own (`downloader.py`): libshumate 1.7's
+`TileDownloader` always sends `libshumate/<version>` and ignores
+`Shumate.set_user_agent`, but the OSM tile usage policy asks for a user
+agent that names the app ([data sources](data-sources.md)). The
+downloader reports every finished tile; `MapView` turns that into the
+`tile-result` signal and the main page shows an `AdwBanner` with Retry
+while the last tile failed. The environment variable `TABERNA_TILE_URL`
+replaces the tile URL for tests and screenshots (`tests/tile_server.py`
+serves blank tiles).
 
 # Data flow
 

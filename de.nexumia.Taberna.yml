@@ -1,6 +1,7 @@
 # Flatpak manifest (phosh-toolkit docs/flatpak-workflow.md).
-# libshumate (toolkit/flatpak/libshumate.yml, as a git submodule) is added
-# with the map in milestone M1 (docs/roadmap.md).
+# libshumate with protobuf-c comes from toolkit/flatpak/libshumate.yml;
+# toolkit/ is a git submodule at the tag the phosh-toolkit module pins
+# (docs/dependencies.md): change both together.
 id: de.nexumia.Taberna
 runtime: org.gnome.Platform
 runtime-version: '51'
@@ -19,6 +20,8 @@ cleanup:
   - '*.a'
   - '*.la'
 modules:
+  - toolkit/flatpak/libshumate.yml
+
   # Shared runtime code (feedback, release notes), pinned to a toolkit tag.
   - name: phosh-toolkit
     buildsystem: simple

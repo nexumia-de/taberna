@@ -1,11 +1,9 @@
-"""The main window: one AdwNavigationView with the main page.
-
-The content is a placeholder until the map arrives (issue #11).
-"""
+"""The main window: one AdwNavigationView with the main page, a map that fills it."""
 
 from gi.repository import Adw, Gio, Gtk
 
 from taberna import NAME
+from taberna.map.view import MapView
 
 MENU = (
     ("_Preferences", "app.preferences"),
@@ -21,24 +19,34 @@ def main_menu() -> Gio.Menu:
     return menu
 
 
-def main_page() -> Adw.NavigationPage:
-    status = Adw.StatusPage(
-        icon_name="find-location-symbolic",
-        title=NAME,
-        description="Nothing here yet: the map and the filters come in the first milestone.",
-    )
-    view = Adw.ToolbarView(content=status)
-    header = Adw.HeaderBar()
-    button = Gtk.MenuButton(
-        icon_name="open-menu-symbolic",
-        menu_model=main_menu(),
-        primary=True,
-        tooltip_text="Main Menu",
-    )
-    button.update_property([Gtk.AccessibleProperty.LABEL], ["Main Menu"])
-    header.pack_end(button)
-    view.add_top_bar(header)
-    return Adw.NavigationPage(title=NAME, child=view, tag="main")
+class MainPage(Adw.NavigationPage):
+    """The map under the header bar; a banner says when tiles do not load."""
+
+    def __init__(self, map_view: MapView | None = None) -> None:
+        super().__init__(title=NAME, tag="main")
+        self.map_view = map_view or MapView()
+        self.map_view.connect("tile-result", self._on_tile_result)
+        self.banner = Adw.Banner(
+            title="The map cannot load. Check the internet connection.",
+            button_label="Retry",
+        )
+        self.banner.connect("button-clicked", lambda *_: self.map_view.set_source())
+        header = Adw.HeaderBar()
+        button = Gtk.MenuButton(
+            icon_name="open-menu-symbolic",
+            menu_model=main_menu(),
+            primary=True,
+            tooltip_text="Main Menu",
+        )
+        button.update_property([Gtk.AccessibleProperty.LABEL], ["Main Menu"])
+        header.pack_end(button)
+        view = Adw.ToolbarView(content=self.map_view)
+        view.add_top_bar(header)
+        view.add_top_bar(self.banner)
+        self.set_child(view)
+
+    def _on_tile_result(self, _view, ok: bool) -> None:
+        self.banner.set_revealed(not ok)
 
 
 class Window(Adw.ApplicationWindow):
@@ -47,5 +55,6 @@ class Window(Adw.ApplicationWindow):
         self.set_default_size(360, 720)
         self.set_size_request(360, 294)
         self.navigation = Adw.NavigationView()
-        self.navigation.add(main_page())
+        self.main_page = MainPage()
+        self.navigation.add(self.main_page)
         self.set_content(self.navigation)
