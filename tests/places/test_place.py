@@ -63,3 +63,12 @@ def test_box_excludes_outside():
     box = BoundingBox(south=48.0, west=9.0, north=49.0, east=10.0)
     assert not box.contains(Position(47.9, 9.5))
     assert not box.contains(Position(48.5, 10.1))
+
+
+def test_box_across_the_180th_meridian():
+    box = BoundingBox(south=-20.0, west=170.0, north=-10.0, east=-170.0)
+    assert box.contains(Position(-15.0, 175.0))
+    assert box.contains(Position(-15.0, -175.0))
+    assert box.contains(Position(-15.0, 180.0))
+    assert not box.contains(Position(-15.0, 0.0))
+    assert not box.contains(Position(-25.0, 175.0))

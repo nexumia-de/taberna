@@ -3,10 +3,11 @@ type: Log
 title: Change log of the knowledge bundle
 description: What changed in docs/ and why, newest first.
 tags: [log]
-generated: { by: claude-code/2.1.312, at: 2026-12-01T14:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-01T15:30:00Z }
 ---
 
 ## 2026-12-01
+* **Code**: review of issue #13: `BoundingBox.contains` handles an area across the 180th meridian, and the fake provider's configured error no longer grows its traceback on every search; [architecture](architecture.md) notes the box rule.
 * **Code**: issue #13: `places` package with the `Place` model, the `Provider` interface and its errors, a fake provider with invented recorded data and `TABERNA_PROVIDER=fake`, with tests; [architecture](architecture.md) describes them.
 * **Design**: issue #10: the accent colour `#b4472c` was checked against the other apps' accents (nearest ΔE00 9.8) and for contrast (white on accent 5.41:1, accent text 6.2:1 light and 8.47:1 dark); it passes, so `data/style.css` and the icon stay. Result and ratios in [design](design.md).
 * **Design**: review of issue #10's check: [design](design.md) gets `sources` with footnotes (the GTK apps' accents come from their `style.css`, not their `docs/design.md`) and its phosh-toolkit links point to GitHub instead of outside the repository.

@@ -58,7 +58,8 @@ class FakeProvider:
         if cancellable is not None and cancellable.is_cancelled():
             raise SearchCancelled()
         if self._error is not None:
-            raise self._error
+            # Drop the traceback of the last search, or it grows each time.
+            raise self._error.with_traceback(None)
         return [
             place
             for place in self._places

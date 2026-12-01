@@ -3,7 +3,7 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.330, at: 2026-11-30T23:30:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-01T15:30:00Z }
 ---
 
 Python, GTK4, libadwaita, libshumate (map, from the toolkit's shared
@@ -78,8 +78,9 @@ tests/
 returns `Place` objects; the caller runs it off the main thread.
 Errors: `NoKey`, `KeyRejected`, `QuotaExceeded`, `NetworkError` and
 `SearchCancelled`, all `ProviderError`. `cancellable` is anything with
-`is_cancelled()`, so a `Gio.Cancellable` fits. The `places` package
-does not import GTK and never writes results to disk.
+`is_cancelled()`, so a `Gio.Cancellable` fits. A `BoundingBox` whose
+`west` is greater than its `east` crosses the 180th meridian. The
+`places` package does not import GTK and never writes results to disk.
 
 `TABERNA_PROVIDER=fake` selects the fake provider (`FakeProvider`): no
 network, no key. Its data is invented (34 places around an invented

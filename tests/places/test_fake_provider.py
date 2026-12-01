@@ -2,6 +2,7 @@
 
 import builtins
 import socket
+import traceback
 
 import pytest
 
@@ -118,8 +119,11 @@ def test_cancelled_search_raises(provider):
     "error", [NoKey(), KeyRejected(), QuotaExceeded(), NetworkError()]
 )
 def test_configured_error_is_raised(error):
-    with pytest.raises(type(error)):
-        FakeProvider(error=error).search(WORLD, None)
+    provider = FakeProvider(error=error)
+    for _ in range(2):
+        with pytest.raises(type(error)) as raised:
+            provider.search(WORLD, None)
+        assert len(list(traceback.walk_tb(raised.tb))) <= 2
 
 
 def test_search_needs_no_network_and_writes_nothing(provider, monkeypatch):

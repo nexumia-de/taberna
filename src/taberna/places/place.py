@@ -10,7 +10,11 @@ class Position(NamedTuple):
 
 
 class BoundingBox(NamedTuple):
-    """The visible map area, in degrees."""
+    """The visible map area, in degrees.
+
+    `west` is greater than `east` when the area crosses the 180th
+    meridian.
+    """
 
     south: float
     west: float
@@ -18,10 +22,11 @@ class BoundingBox(NamedTuple):
     east: float
 
     def contains(self, position: Position) -> bool:
-        return (
-            self.south <= position.latitude <= self.north
-            and self.west <= position.longitude <= self.east
-        )
+        if not self.south <= position.latitude <= self.north:
+            return False
+        if self.west <= self.east:
+            return self.west <= position.longitude <= self.east
+        return position.longitude >= self.west or position.longitude <= self.east
 
 
 @dataclass(frozen=True)
