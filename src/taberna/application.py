@@ -6,8 +6,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 
-from phosh_toolkit import feedback  # noqa: E402
-from taberna import APP_ID, NAME, REPO, VERSION_LABEL  # noqa: E402
+from phosh_toolkit import feedback, http  # noqa: E402
+from taberna import APP_ID, NAME, REPO, USER_AGENT, VERSION_LABEL  # noqa: E402
 from taberna.ui import about, preferences  # noqa: E402
 from taberna.window import Window  # noqa: E402
 
@@ -41,7 +41,9 @@ class Application(Adw.Application):
             self.add_action(action)
         self.set_accels_for_action("app.preferences", ["<Control>comma"])
         # The token is kept in the keyring (phosh-toolkit docs/feedback.md).
-        feedback.install(self, repo=REPO, app_name=NAME, version=VERSION_LABEL)
+        feedback.install(
+            self, repo=REPO, app_name=NAME, version=VERSION_LABEL, client=http.Client(USER_AGENT)
+        )
 
     def _on_preferences(self, *_) -> None:
         preferences.present(self.props.active_window)
