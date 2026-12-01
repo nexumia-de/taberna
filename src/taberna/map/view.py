@@ -7,9 +7,12 @@ gi.require_version("Shumate", "1.0")
 from gi.repository import GLib, GObject, Gtk, Shumate  # noqa: E402
 
 from taberna.map import tiles  # noqa: E402
+from taberna.map.own_marker import OwnMarker  # noqa: E402
 from taberna.map.state import MAX_ZOOM, MIN_ZOOM, ViewState, ViewStore  # noqa: E402
 
 SAVE_DELAY_MS = 1000
+# Centring on the own position zooms in to street level, but never out.
+LOCATE_ZOOM = 15.0
 
 
 class MapView(Gtk.Box):
@@ -31,6 +34,7 @@ class MapView(Gtk.Box):
         self._save_id = 0
         self._downloader = None
         self._result_id = 0
+        self._own_marker = None
         self.simple_map = Shumate.SimpleMap(
             # No buttons: the phone zooms by pinch, the desktop by wheel and double click.
             show_zoom_buttons=False,
@@ -53,6 +57,8 @@ class MapView(Gtk.Box):
         self.set_source()
 
         viewport = self.simple_map.get_viewport()
+        self._own_layer = Shumate.MarkerLayer(viewport=viewport, selection_mode=Gtk.SelectionMode.NONE)
+        self.simple_map.add_overlay_layer(self._own_layer)
         state = self._store.load()
         viewport.set_location(state.latitude, state.longitude)
         viewport.set_zoom_level(state.zoom)
@@ -73,6 +79,18 @@ class MapView(Gtk.Box):
         viewport = self.simple_map.get_viewport()
         viewport.set_min_zoom_level(int(MIN_ZOOM))
         viewport.set_max_zoom_level(int(MAX_ZOOM))
+
+    def show_own_location(self, latitude: float, longitude: float, accuracy: float) -> None:
+        """Put the own-position marker on the map; it stays until the next call."""
+        if self._own_marker is None:
+            self._own_marker = OwnMarker(self.simple_map.get_viewport())
+            self._own_layer.add_marker(self._own_marker)
+        self._own_marker.move(latitude, longitude, accuracy)
+
+    def center_on(self, latitude: float, longitude: float) -> None:
+        """Glide to the position, zoomed in to at least `LOCATE_ZOOM`."""
+        zoom = max(self.simple_map.get_viewport().get_zoom_level(), LOCATE_ZOOM)
+        self.simple_map.get_map().go_to_full(latitude, longitude, zoom)
 
     def state(self) -> ViewState:
         viewport = self.simple_map.get_viewport()
