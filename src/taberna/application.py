@@ -1,7 +1,4 @@
-"""The Adw.Application: style sheet and the main window.
-
-Placeholder until milestone M1 (docs/roadmap.md) adds the map.
-"""
+"""The Adw.Application: style sheet, app actions and the main window."""
 
 import gi
 
@@ -9,7 +6,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 
-from taberna import APP_ID  # noqa: E402
+from phosh_toolkit import feedback  # noqa: E402
+from taberna import APP_ID, NAME, REPO, VERSION_LABEL  # noqa: E402
+from taberna.ui import about, preferences  # noqa: E402
+from taberna.window import Window  # noqa: E402
 
 STYLE = "/app/share/de.nexumia.Taberna/style.css"
 
@@ -17,6 +17,7 @@ STYLE = "/app/share/de.nexumia.Taberna/style.css"
 class Application(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        self._add_actions()
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
@@ -29,18 +30,20 @@ class Application(Adw.Application):
         )
 
     def do_activate(self) -> None:
-        window = self.props.active_window or self._new_window()
+        window = self.props.active_window or Window(self)
         window.present()
 
-    def _new_window(self) -> Adw.ApplicationWindow:
-        page = Adw.StatusPage(
-            icon_name="find-location-symbolic",
-            title="Good Places",
-            description="Nothing here yet: the map and the filters come in the first milestone.",
-        )
-        view = Adw.ToolbarView(content=page)
-        view.add_top_bar(Adw.HeaderBar())
-        window = Adw.ApplicationWindow(application=self, title="Good Places", content=view)
-        window.set_default_size(360, 720)
-        window.set_size_request(360, 294)
-        return window
+    def _add_actions(self) -> None:
+        for name, handler in (("preferences", self._on_preferences), ("about", self._on_about)):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", handler)
+            self.add_action(action)
+        self.set_accels_for_action("app.preferences", ["<Control>comma"])
+        # The token is kept in the keyring (phosh-toolkit docs/feedback.md).
+        feedback.install(self, repo=REPO, app_name=NAME, version=VERSION_LABEL)
+
+    def _on_preferences(self, *_) -> None:
+        preferences.present(self.props.active_window)
+
+    def _on_about(self, *_) -> None:
+        about.present(self.props.active_window)

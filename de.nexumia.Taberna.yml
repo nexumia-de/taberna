@@ -1,7 +1,6 @@
 # Flatpak manifest (phosh-toolkit docs/flatpak-workflow.md).
-# libshumate (toolkit/flatpak/libshumate.yml, as a git submodule) and the
-# phosh-toolkit Python module are added with the map in milestone M1
-# (docs/roadmap.md); the placeholder window needs neither.
+# libshumate (toolkit/flatpak/libshumate.yml, as a git submodule) is added
+# with the map in milestone M1 (docs/roadmap.md).
 id: de.nexumia.Taberna
 runtime: org.gnome.Platform
 runtime-version: '51'
@@ -20,6 +19,21 @@ cleanup:
   - '*.a'
   - '*.la'
 modules:
+  # Shared runtime code (feedback, release notes), pinned to a toolkit tag.
+  - name: phosh-toolkit
+    buildsystem: simple
+    build-commands:
+      - install -Dm644 -t "$(python3 -c 'import sysconfig; print(sysconfig.get_path("purelib", vars={"base":"/app"}))')/phosh_toolkit" lib/phosh_toolkit/*.py
+      - install -Dm644 -t /app/share/licenses/$FLATPAK_ID/phosh-toolkit LICENSE
+    sources:
+      - type: git
+        url: https://github.com/nexumia-de/phosh-toolkit.git
+        tag: v0.9.1
+        commit: 7dc374834e1afcb4c8ec6e00281640cb3bccb1ec
+        x-checker-data:
+          type: git
+          tag-pattern: ^v([\d.]+)$
+
   - name: taberna
     buildsystem: meson
     sources:

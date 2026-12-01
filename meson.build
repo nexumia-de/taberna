@@ -1,4 +1,5 @@
 project('taberna',
+  version: '0.0.0',
   meson_version: '>= 1.0',
   license: 'AGPL-3.0-or-later',
 )
@@ -16,7 +17,14 @@ python.install_sources(
   'src/taberna/__init__.py',
   'src/taberna/__main__.py',
   'src/taberna/application.py',
+  'src/taberna/window.py',
   subdir: 'taberna',
+)
+python.install_sources(
+  'src/taberna/ui/__init__.py',
+  'src/taberna/ui/about.py',
+  'src/taberna/ui/preferences.py',
+  subdir: 'taberna/ui',
 )
 
 config = configuration_data()
