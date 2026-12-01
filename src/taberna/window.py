@@ -30,7 +30,7 @@ class MainPage(Adw.NavigationPage):
             title="The map cannot load. Check the internet connection.",
             button_label="Retry",
         )
-        self.banner.connect("button-clicked", lambda *_: self.map_view.set_source())
+        self.banner.connect("button-clicked", self._on_retry)
         header = Adw.HeaderBar()
         button = Gtk.MenuButton(
             icon_name="open-menu-symbolic",
@@ -47,6 +47,11 @@ class MainPage(Adw.NavigationPage):
 
     def _on_tile_result(self, _view, ok: bool) -> None:
         self.banner.set_revealed(not ok)
+
+    def _on_retry(self, _banner) -> None:
+        # Hidden until a tile fails again: cached tiles are not reported.
+        self.banner.set_revealed(False)
+        self.map_view.set_source()
 
 
 class Window(Adw.ApplicationWindow):

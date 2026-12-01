@@ -28,7 +28,11 @@ class TileDownloader(Shumate.DataSource):
 
     @GObject.Signal(arg_types=(bool,))
     def tile_result(self, ok: bool) -> None:
-        """A tile is there (True) or could not be loaded (False)."""
+        """The server answered (True) or a tile could not be loaded (False).
+
+        Tiles from the cache are not reported: they say nothing about
+        whether the server can be reached.
+        """
 
     def __init__(self, url: str, cache_dir: str | None = None) -> None:
         super().__init__()
@@ -42,15 +46,8 @@ class TileDownloader(Shumate.DataSource):
 
     def do_start_request(self, x, y, zoom, cancellable):
         request = Shumate.DataSourceRequest.new(x, y, zoom)
-        request.connect("notify::completed", self._on_completed)
         self._cache.get_tile_async(x, y, zoom, cancellable, self._on_cache, (request, cancellable))
         return request
-
-    def _on_completed(self, request, _pspec) -> None:
-        error = request.props.error
-        if error is not None and error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED):
-            return  # the map moved on, not a failure
-        self.emit("tile-result", error is None)
 
     def _on_cache(self, cache, result, args) -> None:
         request, cancellable = args
@@ -95,10 +92,12 @@ class TileDownloader(Shumate.DataSource):
         if status == Soup.Status.NOT_MODIFIED:
             self._cache.mark_up_to_date(x, y, z)
             request.complete()
+            self.emit("tile-result", True)
         elif 200 <= status < 300:
             request.emit_data(body, True)
             etag = message.get_response_headers().get_one("ETag")
             self._cache.store_tile_async(x, y, z, body, etag, None, None, None)
+            self.emit("tile-result", True)
         else:
             self._fail(request, f"Unable to download tile: HTTP {message.get_reason_phrase()}")
 
@@ -112,3 +111,5 @@ class TileDownloader(Shumate.DataSource):
         else:
             error = GLib.Error.new_literal(Gio.io_error_quark(), reason, Gio.IOErrorEnum.FAILED)
         request.emit_error(error)
+        if not error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED):
+            self.emit("tile-result", False)  # cancelled: the map moved on

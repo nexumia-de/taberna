@@ -60,7 +60,11 @@ def test_attribution_names_openstreetmap(adw, tmp_path):
     source = view.simple_map.get_map_source()
     assert source.get_license() == "© OpenStreetMap contributors"
     assert source.get_license_uri() == "https://www.openstreetmap.org/copyright"
-    assert view.simple_map.get_license().get_visible()
+    # Shown as a link to the copyright page instead of libshumate's plain text.
+    assert not view.simple_map.get_license().get_visible()
+    assert view.attribution.get_visible()
+    assert view.attribution.get_text() == "© OpenStreetMap contributors"
+    assert 'href="https://www.openstreetmap.org/copyright"' in view.attribution.get_label()
 
 
 def test_tiles_load_and_the_user_agent_names_the_app(adw, tmp_path, tile_server):
@@ -83,14 +87,16 @@ def test_tiles_come_from_the_cache_after_the_first_download(adw, tmp_path, tile_
     _wait(lambda: False, seconds=1)  # let the cache store the last tiles
     window.destroy()
 
+    # A tile asked for again would fail now and be reported.
+    tile_server.status = 503
     second = _make(tmp_path, tile_server.url)
-    window = _show(second)
     again = []
     second.connect("tile-result", lambda _, ok: again.append(ok))
-    assert _wait(lambda: len(again) >= 4)
-    _wait(lambda: False, seconds=1)
+    window = _show(second)
+    _wait(lambda: False, seconds=2)
     window.destroy()
-    # A tile fetched in the first run is not asked for again in the second.
+    # Tiles from the cache are not reported, so they cannot hide the banner.
+    assert again == []
     assert len(tile_server.paths) == len(set(tile_server.paths))
 
 
@@ -134,6 +140,16 @@ def test_main_page_shows_a_banner_only_while_tiles_fail(adw, tmp_path):
     assert page.banner.get_revealed()
     page.map_view.emit("tile-result", True)
     assert not page.banner.get_revealed()
+    page.map_view.emit("tile-result", False)
+    page.banner.emit("button-clicked")
+    assert not page.banner.get_revealed()
+
+
+def test_retry_keeps_the_zoom_limits(adw, tmp_path):
+    view = _make(tmp_path, NO_TILES)
+    view.set_source()
+    viewport = view.simple_map.get_viewport()
+    assert (viewport.get_min_zoom_level(), viewport.get_max_zoom_level()) == (2, 19)
 
 
 def test_first_start_opens_on_germany(adw, tmp_path):

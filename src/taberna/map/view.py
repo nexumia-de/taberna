@@ -19,7 +19,7 @@ class MapView(Gtk.Box):
 
     @GObject.Signal(arg_types=(bool,))
     def tile_result(self, ok: bool) -> None:
-        """A tile loaded (True) or failed, e.g. offline (False)."""
+        """A tile downloaded (True) or failed, e.g. offline (False); cached tiles are not reported."""
 
     def __init__(
         self, store: ViewStore | None = None, tile_url: str = tiles.URL, cache_dir: str | None = None
@@ -29,6 +29,8 @@ class MapView(Gtk.Box):
         self._tile_url = tile_url
         self._cache_dir = cache_dir
         self._save_id = 0
+        self._downloader = None
+        self._result_id = 0
         self.simple_map = Shumate.SimpleMap(
             # No buttons: the phone zooms by pinch, the desktop by wheel and double click.
             show_zoom_buttons=False,
@@ -36,12 +38,21 @@ class MapView(Gtk.Box):
             vexpand=True,
         )
         self.simple_map.get_scale().set_unit(Shumate.Unit.METRIC)
-        self.append(self.simple_map)
+        # libshumate's attribution is plain text; this one links to the
+        # copyright page and looks the same (libshumate styles "map-license").
+        self.simple_map.get_license().set_visible(False)
+        self.attribution = Gtk.Label(
+            label=f'<a href="{tiles.LICENSE_URI}">{GLib.markup_escape_text(tiles.LICENSE)}</a>',
+            use_markup=True,
+        )
+        badge = Gtk.Box(css_name="map-license", halign=Gtk.Align.END, valign=Gtk.Align.END)
+        badge.append(self.attribution)
+        overlay = Gtk.Overlay(child=self.simple_map)
+        overlay.add_overlay(badge)
+        self.append(overlay)
         self.set_source()
 
         viewport = self.simple_map.get_viewport()
-        viewport.set_min_zoom_level(int(MIN_ZOOM))
-        viewport.set_max_zoom_level(int(MAX_ZOOM))
         state = self._store.load()
         viewport.set_location(state.latitude, state.longitude)
         viewport.set_zoom_level(state.zoom)
@@ -52,24 +63,32 @@ class MapView(Gtk.Box):
 
     def set_source(self) -> None:
         """(Re)create the tile source; loads every tile of the view again."""
-        source, downloader = tiles.osm_source(self._tile_url, self._cache_dir)
-        downloader.connect("tile-result", lambda _, ok: self.emit("tile-result", ok))
+        if self._downloader is not None:
+            # Requests of the old source still finishing are not news.
+            self._downloader.disconnect(self._result_id)
+        source, self._downloader = tiles.osm_source(self._tile_url, self._cache_dir)
+        self._result_id = self._downloader.connect("tile-result", lambda _, ok: self.emit("tile-result", ok))
         self.simple_map.set_map_source(source)
+        # set_map_source takes the zoom limits of the source (0 to 19).
+        viewport = self.simple_map.get_viewport()
+        viewport.set_min_zoom_level(int(MIN_ZOOM))
+        viewport.set_max_zoom_level(int(MAX_ZOOM))
 
     def state(self) -> ViewState:
         viewport = self.simple_map.get_viewport()
         return ViewState(viewport.get_latitude(), viewport.get_longitude(), viewport.get_zoom_level())
 
     def save(self) -> None:
-        """Write the position now (also at the end of a move, after a delay)."""
+        """Write the position now (also 1 s after the map stopped moving)."""
         if self._save_id:
             GLib.source_remove(self._save_id)
             self._save_id = 0
         self._store.save(self.state())
 
     def _on_moved(self, *_) -> None:
-        if not self._save_id:
-            self._save_id = GLib.timeout_add(SAVE_DELAY_MS, self._save_later)
+        if self._save_id:
+            GLib.source_remove(self._save_id)
+        self._save_id = GLib.timeout_add(SAVE_DELAY_MS, self._save_later)
 
     def _save_later(self) -> bool:
         self._save_id = 0

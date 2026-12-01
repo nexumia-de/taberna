@@ -62,8 +62,10 @@ tests/                   pytest, run by the `test` job (README: Tests)
 # Map
 
 `MapView` shows `Shumate.SimpleMap` with the OSM attribution
-(`© OpenStreetMap contributors`, link to the copyright page) in its
-licence widget. Pan, pinch zoom and double-click zoom are libshumate's
+`© OpenStreetMap contributors` as a link to the copyright page: an own
+label in libshumate's `map-license` style, because libshumate's licence
+widget shows the text without the link. Retry replaces the map source,
+which resets the zoom limits, so `MapView` sets them again. Pan, pinch zoom and double-click zoom are libshumate's
 own gestures; there are no zoom buttons. The last position and zoom are
 written 1 s after the map stops moving and when the widget goes away
 (`ViewStore`, `$XDG_CONFIG_HOME/taberna/map.json`, in the Flatpak the
@@ -77,9 +79,11 @@ The tile download is the app's own (`downloader.py`): libshumate 1.7's
 `TileDownloader` always sends `libshumate/<version>` and ignores
 `Shumate.set_user_agent`, but the OSM tile usage policy asks for a user
 agent that names the app ([data sources](data-sources.md)). The
-downloader reports every finished tile; `MapView` turns that into the
-`tile-result` signal and the main page shows an `AdwBanner` with Retry
-while the last tile failed. The environment variable `TABERNA_TILE_URL`
+downloader reports every answer of the tile server and every failed
+tile, but not tiles from the cache, which say nothing about the
+connection; `MapView` turns that into the `tile-result` signal. The main
+page shows an `AdwBanner` with Retry from a failed tile until the server
+answers again; Retry hides it until the next failure. The environment variable `TABERNA_TILE_URL`
 replaces the tile URL for tests and screenshots (`tests/tile_server.py`
 serves blank tiles).
 
