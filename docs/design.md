@@ -4,6 +4,22 @@ title: Design
 description: Taberna's screens at 360×720, accent colour and attribution placement.
 tags: [design, ui]
 generated: { by: claude-code/2.1.330, at: 2026-12-01T15:00:00Z }
+sources:
+  - id: gtk-accents
+    resource: https://github.com/nexumia-de
+    title: "--accent-bg-color in the style.css of Mirage, Vestigia, Pensum, Ephyra, Nauta, Cirro and Pulsus (read 2026-12-01)"
+  - id: domus-accents
+    resource: https://github.com/nexumia-de/domus/blob/main/docs/design.md
+    title: Domus design, accent table for Household, Mixtura, Culina and Emptio (read 2026-12-01)
+  - id: accent-decision
+    resource: https://github.com/nexumia-de/phosh-toolkit/blob/main/docs/decisions/app-accent-colours.md
+    title: One accent colour per app (phosh-toolkit decision)
+  - id: wcag
+    resource: https://www.w3.org/TR/WCAG22/#contrast-minimum
+    title: WCAG 2.2, 1.4.3 Contrast (Minimum) and 1.4.11 Non-text Contrast
+  - id: libadwaita
+    resource: https://gnome.pages.gitlab.gnome.org/libadwaita/doc/1.7/css-variables.html#accent-colors
+    title: libadwaita 1.7 CSS variables, accent colours
 ---
 
 # Accent colour
@@ -13,7 +29,8 @@ food and markets. Checked on 2026-12-01 (issue #10); no change needed.
 
 **Against the other apps.** Distance is CIEDE2000 (ΔE00; about 2 is
 the smallest difference a person sees, above 10 the colours are clearly
-different side by side). Taberna's hue is 12°.
+different side by side). Taberna's hue is 12°. Accents as each app
+sets them[^gtk-accents][^domus-accents][^accent-decision]:
 
 | App | Accent | Hue | ΔE00 |
 |---|---|---|---|
@@ -33,11 +50,9 @@ The nearest are the orange-browns Mirage and Mixtura and, on the other
 side, the pinks Culina and Pulsus; terracotta sits in the gap between
 them. Moving it towards red brings it closer to Culina and Pulsus,
 moving it towards orange closer to Mirage and Mixtura, so it stays.
-Sources: each app's `docs/design.md` and the
-[accent decision](../../phosh-toolkit/docs/decisions/app-accent-colours.md).
 
-**Contrast** (WCAG 2.2, text at least 4.5:1). The accent text colour is
-what libadwaita derives from `--accent-bg-color` (`--accent-color`); it
+**Contrast** (WCAG 2.2, text at least 4.5:1[^wcag]). The accent text colour is
+what libadwaita derives from `--accent-bg-color` (`--accent-color`[^libadwaita]); it
 is lighter in dark mode, so the one `--accent-bg-color` serves both
 styles. Measured with libadwaita 1.7 rendering a suggested button, an
 accent label and a selected row, in both styles:
@@ -52,7 +67,7 @@ The app icon's pin (`#b4472c`) is 4.19:1 on the map tile's beige and
 3.6:1 on its green, above the 3:1 graphics need. The accent fill alone
 (switch, check mark) is 5.19:1 against the light window and 2.93:1
 against the dark one; every such control also has a label or a shape, so
-the colour is never the only carrier ([design rules](../../phosh-toolkit/docs/design.md)).
+the colour is never the only carrier ([design rules](https://github.com/nexumia-de/phosh-toolkit/blob/main/docs/design.md)).
 Re-check these numbers when the accent or the libadwaita version changes.
 
 # Screens (phone)
