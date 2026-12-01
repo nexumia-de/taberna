@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.312, at: 2026-12-01T14:00:00Z }
 ---
 
 ## 2026-12-01
+* **Design**: issue #10: the accent colour `#b4472c` was checked against the other apps' accents (nearest ΔE00 9.8) and for contrast (white on accent 5.41:1, accent text 6.2:1 light and 8.47:1 dark); it passes, so `data/style.css` and the icon stay. Result and ratios in [design](design.md).
 * **Research**: issue #2, the providers' terms read on their own pages: new concept [provider terms](provider-terms.md); [data sources](data-sources.md) corrected (Foursquare rating and count are Premium, no free calls; Google ratings not allowed next to an OSM map; TomTom has no ratings); [open questions](open-questions.md) lists the owner's decision; the [M1 provider decision](decisions/m1-rating-provider.md) records that its free-allowance condition failed.
 
 ## 2026-11-30

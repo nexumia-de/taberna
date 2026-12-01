@@ -3,14 +3,57 @@ type: Concept
 title: Design
 description: Taberna's screens at 360×720, accent colour and attribution placement.
 tags: [design, ui]
-generated: { by: claude-code/2.1.330, at: 2026-11-27T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-01T15:00:00Z }
 ---
 
 # Accent colour
 
-Terracotta `#b4472c` with white text, in `data/style.css`. Chosen
-for food and markets; to be checked against the other apps' accents
-and for contrast in light and dark before M1.
+Terracotta `#b4472c` with white text, in `data/style.css`. Chosen for
+food and markets. Checked on 2026-12-01 (issue #10); no change needed.
+
+**Against the other apps.** Distance is CIEDE2000 (ΔE00; about 2 is
+the smallest difference a person sees, above 10 the colours are clearly
+different side by side). Taberna's hue is 12°.
+
+| App | Accent | Hue | ΔE00 |
+|---|---|---|---|
+| Mirage (amber) | `#a94f0b` | 26° | 9.8 |
+| Mixtura (copper) | `#9a4a12` | 25° | 9.9 |
+| Culina (beet) | `#a02b45` | 347° | 16.6 |
+| Pulsus (red) | `#c6345a` | 344° | 17.2 |
+| Vestigia (violet) | `#6741d9` | 255° | 42.6 |
+| Pensum (indigo) | `#5b4fc7` | 246° | 41.7 |
+| Household (blue) | `#1a5c8a` | 205° | 43.4 |
+| Ephyra (blue) | `#00a4dc` | 195° | 54.6 |
+| Nauta (teal) | `#127a8a` | 188° | 45.1 |
+| Cirro (teal) | `#0e7c86` | 185° | 46.2 |
+| Emptio (green) | `#1f6b4a` | 154° | 51.2 |
+
+The nearest are the orange-browns Mirage and Mixtura and, on the other
+side, the pinks Culina and Pulsus; terracotta sits in the gap between
+them. Moving it towards red brings it closer to Culina and Pulsus,
+moving it towards orange closer to Mirage and Mixtura, so it stays.
+Sources: each app's `docs/design.md` and the
+[accent decision](../../phosh-toolkit/docs/decisions/app-accent-colours.md).
+
+**Contrast** (WCAG 2.2, text at least 4.5:1). The accent text colour is
+what libadwaita derives from `--accent-bg-color` (`--accent-color`); it
+is lighter in dark mode, so the one `--accent-bg-color` serves both
+styles. Measured with libadwaita 1.7 rendering a suggested button, an
+accent label and a selected row, in both styles:
+
+| Pair | Light | Dark |
+|---|---|---|
+| `--accent-fg-color` `#ffffff` on `--accent-bg-color` `#b4472c` | 5.41 | 5.41 |
+| Accent text on the window background | 6.20 (`#a63a1f` on `#fafafb`) | 8.47 (`#ffa88a` on `#222226`) |
+| Accent text on a card | 6.47 (on `#ffffff`) | 6.72 (on `#333337`) |
+
+The app icon's pin (`#b4472c`) is 4.19:1 on the map tile's beige and
+3.6:1 on its green, above the 3:1 graphics need. The accent fill alone
+(switch, check mark) is 5.19:1 against the light window and 2.93:1
+against the dark one; every such control also has a label or a shape, so
+the colour is never the only carrier ([design rules](../../phosh-toolkit/docs/design.md)).
+Re-check these numbers when the accent or the libadwaita version changes.
 
 # Screens (phone)
 
