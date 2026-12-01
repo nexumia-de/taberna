@@ -3,3 +3,16 @@
   --accent-bg-color: #b4472c;
   --accent-fg-color: #ffffff;
 }
+
+/* The own position on the map: the dot in the accent colour. */
+.taberna-own-location {
+  background-color: var(--accent-bg-color);
+  border: 3px solid var(--accent-fg-color);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px alpha(black, 0.4);
+}
+
+/* AccuracyCircle draws the circle in this colour, filled at 18 % and edged at 50 %. */
+.taberna-accuracy {
+  color: var(--accent-bg-color);
+}

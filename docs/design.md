@@ -3,7 +3,7 @@ type: Concept
 title: Design
 description: Taberna's screens at 360×720, accent colour and attribution placement.
 tags: [design, ui]
-generated: { by: claude-code/2.1.330, at: 2026-11-27T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-01T15:00:00Z }
 ---
 
 # Accent colour
@@ -16,7 +16,10 @@ and for contrast in light and dark before M1.
 
 - **Main**: map fills the window; header bar with title, search and
   main menu; a bottom sheet with the result list that can be pulled up
-  (thumb reach). Filter button and "my location" in the bottom bar.
+  (thumb reach). Filter button and "My Location" in the bottom bar:
+  "My Location" is an icon button (`find-location-symbolic`) at the end
+  of the bar; the own position is a dot in the accent colour inside a
+  circle of the fix's accuracy; a refusal shows a toast.
 - **Filters**: pushed page with category, minimum rating (stepped
   slider 3.0–4.8), minimum count (0, 10, 20, 50, 100, 500), open now,
   sort (score, rating, count, distance).

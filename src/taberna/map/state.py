@@ -5,7 +5,7 @@ from dataclasses import dataclass
 
 from phosh_toolkit.settings import JsonStore, app_dir
 
-# Shown until the own location is known (issue #12): Germany.
+# Shown until the user asks for the own location ("My Location"): Germany.
 DEFAULT_LATITUDE = 51.1657
 DEFAULT_LONGITUDE = 10.4515
 DEFAULT_ZOOM = 6.0
