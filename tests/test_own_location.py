@@ -10,7 +10,7 @@ try:
 except ValueError:
     pytest.skip("GTK, libadwaita or libshumate typelibs missing", allow_module_level=True)
 
-from gi.repository import Adw, GLib, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, GObject, Gsk, Gtk  # noqa: E402
 
 from taberna.map.state import ViewStore  # noqa: E402
 
@@ -188,13 +188,12 @@ def test_the_circle_follows_the_accuracy_and_the_zoom(page):
     viewport = marker_view.simple_map.get_viewport()
     viewport.set_zoom_level(15)
     marker_view.show_own_location(*MUNICH, 100.0)
-    marker = marker_view._own_marker
-    near = marker.circle_px()
+    circle = marker_view.accuracy_circle
+    near = circle.diameter_px()
     viewport.set_zoom_level(16)
-    assert marker.circle_px() == pytest.approx(near * 2, abs=2)
-    assert marker.circle.get_size_request() == (marker.circle_px(),) * 2
+    assert circle.diameter_px() == pytest.approx(near * 2, abs=2)
     marker_view.show_own_location(*MUNICH, 1.0)
-    assert marker.circle_px() == 18  # never smaller than the dot
+    assert circle.diameter_px() == 18  # never smaller than the dot
 
 
 def _centred_on(view, latitude, longitude):
@@ -224,3 +223,63 @@ def test_the_location_stops_with_the_page(page):
     _tap(page)
     page.locator.stop()
     assert page.source.stops == 1 and not page.source.running
+
+
+def test_the_dot_stays_when_the_circle_is_larger_than_the_map(tmp_path):
+    from taberna.map.view import MapView
+
+    view = MapView(ViewStore(tmp_path), NO_TILES, str(tmp_path / "cache"))
+    window = Gtk.Window(child=view, default_width=360, default_height=720)
+    window.present()
+    view.simple_map.get_viewport().set_location(*MUNICH)
+    view.simple_map.get_viewport().set_zoom_level(18)
+    view.show_own_location(*MUNICH, 100.0)  # 0.4 m per px: the circle is 500 px wide
+    marker = view._own_marker
+    assert _wait(lambda: marker.get_mapped())
+    window.destroy()
+
+
+def test_taps_in_a_row_replace_the_toast(tmp_path):
+    from taberna.map.view import MapView
+    from taberna.window import MainPage
+
+    def missing():
+        raise ValueError("Namespace Xdp not available")
+
+    page = MainPage(MapView(ViewStore(tmp_path), NO_TILES, str(tmp_path / "cache")), missing)
+    dismissed = []
+    _tap(page)
+    page._error_toast.connect("dismissed", lambda toast: dismissed.append(toast))
+    first = page._error_toast
+    _tap(page)
+    assert dismissed == [first] and page._error_toast is not first
+
+
+def _nodes(node):
+    yield node
+    if isinstance(node, Gsk.ContainerNode):
+        for i in range(node.get_n_children()):
+            yield from _nodes(node.get_child(i))
+    elif hasattr(node, "get_child"):
+        yield from _nodes(node.get_child())
+
+
+@pytest.mark.parametrize(("accuracy", "kinds"), [(60.0, {"RoundedClipNode", "BorderNode"}), (5000.0, {"ColorNode"})])
+def test_the_circle_is_drawn_or_covers_the_map(tmp_path, accuracy, kinds):
+    from taberna.map.view import MapView
+
+    view = MapView(ViewStore(tmp_path), NO_TILES, str(tmp_path / "cache"))
+    window = Gtk.Window(child=view, default_width=360, default_height=720)
+    window.present()
+    view.simple_map.get_viewport().set_location(*MUNICH)
+    view.simple_map.get_viewport().set_zoom_level(15)
+    view.show_own_location(*MUNICH, accuracy)
+    circle = view.accuracy_circle
+    assert _wait(lambda: circle.get_width() > 0)
+    snapshot = Gtk.Snapshot()
+    type(circle).do_snapshot(circle, snapshot)
+    found = {type(node).__name__ for node in _nodes(snapshot.to_node())}
+    assert kinds <= found
+    if accuracy > 1000:
+        assert "RoundedClipNode" not in found  # no circle thousands of pixels wide
+    window.destroy()

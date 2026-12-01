@@ -4,7 +4,7 @@
   --accent-fg-color: #ffffff;
 }
 
-/* The own position on the map: the dot in the accent colour inside the circle of the fix's accuracy. */
+/* The own position on the map: the dot in the accent colour. */
 .taberna-own-location {
   background-color: var(--accent-bg-color);
   border: 3px solid var(--accent-fg-color);
@@ -12,8 +12,7 @@
   box-shadow: 0 1px 3px alpha(black, 0.4);
 }
 
+/* AccuracyCircle draws the circle in this colour, filled at 18 % and edged at 50 %. */
 .taberna-accuracy {
-  background-color: alpha(var(--accent-bg-color), 0.18);
-  border: 1px solid alpha(var(--accent-bg-color), 0.5);
-  border-radius: 50%;
+  color: var(--accent-bg-color);
 }

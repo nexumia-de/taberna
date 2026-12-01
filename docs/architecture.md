@@ -3,7 +3,7 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.330, at: 2026-12-01T15:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-01T16:00:00Z }
 ---
 
 Python, GTK4, libadwaita, libshumate (map, from the toolkit's shared
@@ -32,7 +32,7 @@ src/taberna/
     downloader.py        tile download with the app's user agent and a disk cache; reports ok or failed
     state.py             ViewState and ViewStore: position and zoom as JSON
     locate.py            Locator: "My Location" tap, location source, centring (no widgets)
-    own_marker.py        OwnMarker: dot and accuracy circle of the own position
+    own_marker.py        OwnMarker and AccuracyCircle: dot and accuracy circle of the own position
     pins.py              one marker per place, selected state (#15)
   places/
     __init__.py          Place dataclass and Provider interface
@@ -103,15 +103,20 @@ signals (`changed`, `failed`) and no portal.
 
 - First tap: the portal's permission dialog appears; the first fix
   centres the map. Later taps centre on the latest fix at once.
-- Every fix moves `OwnMarker` (`map/own_marker.py`): a dot in the accent
-  colour inside a circle of the fix's accuracy in metres, resized with
-  the zoom (never smaller than the dot). Later fixes move the marker but
-  never the map.
+- Every fix moves the own position (`map/own_marker.py`): `OwnMarker`,
+  a dot in the accent colour, over `AccuracyCircle`, a layer that draws
+  the circle of the fix's accuracy in metres at the current zoom (never
+  smaller than the dot). The circle is drawn, not a marker widget:
+  libshumate hides a marker wider or taller than the map, which took the
+  dot with it as soon as the circle outgrew the screen (zoomed in, or a
+  coarse fix). When the map lies wholly inside the circle, the layer
+  tints the whole map. Later fixes move the marker but never the map.
 - Centring zooms in to level 15 if the map is further out and keeps a
   closer zoom (`MapView.center_on`).
 - Refused or unavailable (user says no, no portal, no libportal): an
   `AdwToast` with the reason; the map stays; the next tap asks again.
-  The toast uses a wrapping label, because a title is cut to one line.
+  The toast uses a wrapping label, because a title is cut to one line;
+  taps in a row replace the toast instead of queueing it again.
 - The location stops when the page goes away.
 
 # Data flow

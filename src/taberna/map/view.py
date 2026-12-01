@@ -7,7 +7,7 @@ gi.require_version("Shumate", "1.0")
 from gi.repository import GLib, GObject, Gtk, Shumate  # noqa: E402
 
 from taberna.map import tiles  # noqa: E402
-from taberna.map.own_marker import OwnMarker  # noqa: E402
+from taberna.map.own_marker import AccuracyCircle, OwnMarker  # noqa: E402
 from taberna.map.state import MAX_ZOOM, MIN_ZOOM, ViewState, ViewStore  # noqa: E402
 
 SAVE_DELAY_MS = 1000
@@ -57,6 +57,9 @@ class MapView(Gtk.Box):
         self.set_source()
 
         viewport = self.simple_map.get_viewport()
+        # The circle below the dot.
+        self.accuracy_circle = AccuracyCircle(viewport)
+        self.simple_map.add_overlay_layer(self.accuracy_circle)
         self._own_layer = Shumate.MarkerLayer(viewport=viewport, selection_mode=Gtk.SelectionMode.NONE)
         self.simple_map.add_overlay_layer(self._own_layer)
         state = self._store.load()
@@ -83,9 +86,10 @@ class MapView(Gtk.Box):
     def show_own_location(self, latitude: float, longitude: float, accuracy: float) -> None:
         """Put the own-position marker on the map; it stays until the next call."""
         if self._own_marker is None:
-            self._own_marker = OwnMarker(self.simple_map.get_viewport())
+            self._own_marker = OwnMarker()
             self._own_layer.add_marker(self._own_marker)
-        self._own_marker.move(latitude, longitude, accuracy)
+        self._own_marker.set_location(latitude, longitude)
+        self.accuracy_circle.move(latitude, longitude, accuracy)
 
     def center_on(self, latitude: float, longitude: float) -> None:
         """Glide to the position, zoomed in to at least `LOCATE_ZOOM`."""

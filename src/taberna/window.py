@@ -27,6 +27,7 @@ class MainPage(Adw.NavigationPage):
         super().__init__(title=NAME, tag="main")
         self.map_view = map_view or MapView()
         self.toasts = Adw.ToastOverlay(child=self.map_view)
+        self._error_toast = None
         self.locator = locate.Locator(self.map_view, self.get_root, self._show_error, location_source)
         self.connect("unrealize", lambda *_: self.locator.stop())
         self.map_view.connect("tile-result", self._on_tile_result)
@@ -65,7 +66,11 @@ class MainPage(Adw.NavigationPage):
     def _show_error(self, message: str) -> None:
         # A title is cut to one line; the reason of a refusal can be longer than the phone is wide.
         label = Gtk.Label(label=message, wrap=True, max_width_chars=32, xalign=0)
-        self.toasts.add_toast(Adw.Toast(custom_title=label))
+        if self._error_toast is not None:
+            # Taps in a row replace the toast instead of queueing the same reason.
+            self._error_toast.dismiss()
+        self._error_toast = Adw.Toast(custom_title=label)
+        self.toasts.add_toast(self._error_toast)
 
     def _on_tile_result(self, _view, ok: bool) -> None:
         self.banner.set_revealed(not ok)
