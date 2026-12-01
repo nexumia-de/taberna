@@ -14,6 +14,7 @@ bundle; shared knowledge is in phosh-toolkit's `docs/`. Changes:
 * [Product](product.md) - What the app does, for whom, and what it deliberately does not do.
 * [Rating maths](rating.md) - Filters, the Bayesian score and the trimmed score, with formulas and examples.
 * [Data sources](data-sources.md) - Rating providers compared by data, cost and terms; what each allows the app to show.
+* [Provider terms check](provider-terms.md) - Google, Foursquare and TomTom terms read on 2026-12-01 with quoted clauses: what may appear on an OSM map, cost for one user, privacy.
 * [Architecture](architecture.md) - Planned modules, one job per file, and how data flows from provider to map.
 * [Roadmap](roadmap.md) - Milestone goals M0 to M4.
 * [Design](design.md) - Screens at 360×720, accent colour, attribution.

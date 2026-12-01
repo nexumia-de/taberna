@@ -3,17 +3,26 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.330, at: 2026-11-30T23:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-11-30T23:30:00Z }
 ---
 
 Python, GTK4, libadwaita, libshumate (map, from the toolkit's shared
 Flatpak module), libportal location through `phosh_toolkit.location`.
+
+Built with meson (`meson.build`, `meson_options.txt`). The Flatpak
+workflow builds the nightly app on every push to `main` with
+`-Dprofile=development -Dbuild_label=<branch> · <commit>`: app id
+`de.nexumia.Taberna.Devel`, name "Good Places (Nightly)", desktop file,
+metainfo, icon and licence directory renamed from the stable files in
+`data/`; `taberna.config` holds `APP_ID` and `BUILD_LABEL` for the code
+(phosh-toolkit `docs/flatpak-workflow.md`, "Release channels").
 
 # Modules (planned)
 
 ```
 src/taberna/
   __main__.py            entry point
+  config.py.in           APP_ID and BUILD_LABEL, written by meson
   application.py         Adw.Application, actions, style sheet
   window.py              main window: map page + result sheet
   map/
