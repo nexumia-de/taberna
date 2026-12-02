@@ -3,7 +3,7 @@ type: Concept
 title: Rating maths
 description: Filters, Bayesian score and trimmed score used to rank places, with formulas, defaults and worked examples.
 tags: [rating, score, algorithm]
-generated: { by: claude-code/2.1.330, at: 2026-11-30T23:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-02T22:00:00Z }
 sources:
   - id: imdb
     resource: https://en.wikipedia.org/wiki/Bayesian_average
@@ -44,6 +44,12 @@ score = (C · m + count · rating) / (C + count)
   clamped to 10…200. From M2 a setting "Trust in Few Ratings" scales
   the median before the clamp: High ½, Medium 1 (default), Low 2
   ([plan](decisions/m2-m4-plan.md)).
+
+Only places with a rating and at least one rating take part in `m` and
+`C`, and only they get a score; the others get none (shown as "–"), never
+0. Without such a place, `m` is 3.8 and `C` is 10. The module returns
+unrounded scores; the UI rounds them to two digits. It lives in
+`src/taberna/rating/bayes.py` and its tests run the examples below.
 
 Example (m = 4.1, C = 50): 12 ratings at 5.0 → 4.27; 2 000 ratings at
 4.6 → 4.59. The well-known place ranks first.[^imdb]

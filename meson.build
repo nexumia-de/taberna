@@ -35,6 +35,11 @@ python.install_sources(
   'src/taberna/places/registry.py',
   subdir: 'taberna/places',
 )
+python.install_sources(
+  'src/taberna/rating/__init__.py',
+  'src/taberna/rating/bayes.py',
+  subdir: 'taberna/rating',
+)
 
 config = configuration_data()
 config.set('APP_ID', app_id)
