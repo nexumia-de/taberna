@@ -1,9 +1,9 @@
 ---
 type: Concept
 title: Data sources
-description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map. Google, Foursquare and TomTom were checked on their own pages on 2026-12-01 (provider terms check); Yelp and Tripadvisor are not yet.
+description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map. Google, Foursquare and TomTom were checked on 2026-12-01 (provider terms check), Tripadvisor Terra on 2026-12-03 (below); Yelp is not yet.
 tags: [data, api, terms, ratings]
-generated: { by: claude-code/2.1.312, at: 2026-12-01T14:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-03T12:00:00Z }
 sources:
   - id: gmp-terms
     resource: https://cloud.google.com/maps-platform/terms/maps-service-terms
@@ -17,15 +17,55 @@ sources:
   - id: yelp-tc
     resource: https://techcrunch.com/2024/08/02/yelps-lack-of-transparency-around-api-charges-angers-developers
     title: TechCrunch, Yelp ends free API access (2024-08-02)
+  - id: ta-legacy
+    resource: https://tripadvisor-content-api.readme.io/reference/overview
+    title: Tripadvisor legacy Content API, overview (read 2026-12-03)
+  - id: ta-terra
+    resource: https://docs.terra.tripadvisor.com/docs/overview
+    title: Tripadvisor Terra, About the Terra Platform (read 2026-12-03, updated 2026-09-07)
+  - id: ta-faq
+    resource: https://docs.terra.tripadvisor.com/docs/faq
+    title: Terra, Legacy Content API Migration (read 2026-12-03, updated 2026-06-18)
+  - id: ta-terms
+    resource: https://docs.terra.tripadvisor.com/docs/api-master-terms
+    title: Terra, API Master Terms and Conditions, for the Discover package (read 2026-12-03, updated 2026-06-16)
+  - id: ta-caching
+    resource: https://docs.terra.tripadvisor.com/docs/caching-policy
+    title: Terra, Caching Policy (read 2026-12-03, updated 2026-04-30)
+  - id: ta-linking
+    resource: https://docs.terra.tripadvisor.com/docs/linking-policy
+    title: Terra, Linking Policy (read 2026-12-03, updated 2026-02-18)
+  - id: ta-display
+    resource: https://docs.terra.tripadvisor.com/docs/display-requirements
+    title: Terra, Brand Guidelines and Resources (read 2026-12-03, updated 2026-11-02)
+  - id: ta-pricing
+    resource: https://docs.terra.tripadvisor.com/docs/usage-based-pricing
+    title: Terra, Discover Usage-based Pricing (read 2026-12-03, updated 2026-06-16)
+  - id: ta-limits
+    resource: https://docs.terra.tripadvisor.com/docs/rate-limits
+    title: Terra, API Access and Rate Limits (read 2026-12-03, updated 2026-09-18)
+  - id: ta-nearby
+    resource: https://docs.terra.tripadvisor.com/reference/locationsnearbyget
+    title: Terra, Search Nearby Locations (read 2026-12-03, updated 2026-09-28)
+  - id: ta-catalog-nearby
+    resource: https://docs.terra.tripadvisor.com/reference/cataloglocationsnearbyget
+    title: Terra, Search Nearby Locations Catalog (read 2026-12-03, updated 2026-09-28)
+  - id: ta-location
+    resource: https://docs.terra.tripadvisor.com/reference/locationget
+    title: Terra, Location Details (read 2026-12-03, updated 2026-09-28)
+  - id: ta-allowlist
+    resource: https://docs.terra.tripadvisor.com/docs/guide-for-managing-allowed-locations
+    title: Terra, How to Manage your Allowlist (read 2026-12-03)
 ---
 
 The map is OpenStreetMap; ratings must come from elsewhere. Only
 official APIs with the user's own key; no scraping
 ([AGENTS.md](../AGENTS.md)). Google, Foursquare and TomTom were checked on
 their own pages on 2026-12-01, with quoted clauses, dates and links, in
-[provider terms](provider-terms.md). The figures for Yelp and
-Tripadvisor come from a web search on 2026-11-27 and must be checked on
-the provider's own page before implementation.
+[provider terms](provider-terms.md); Tripadvisor on 2026-12-03 in
+[Tripadvisor Terra](#tripadvisor-terra-checked-on-2026-12-03). The
+figures for Yelp come from a web search on 2026-11-27 and must be
+checked on the provider's own page before implementation.
 
 # Comparison
 
@@ -35,7 +75,7 @@ the provider's own page before implementation.
 | Foursquare Places API | 0–10, Premium field[^fsq-fields] | yes (`stats.total_ratings`, Premium) | no | rating and count are Premium: $18.75 per 1000 calls, no free calls[^fsq-pricing] | allowed with "Powered by Foursquare"; no mixing with other signals, no caching ([terms](provider-terms.md)) |
 | TomTom Search / Places Search | none | none | no | free allowance | not applicable: no rating data |
 | Yelp Fusion API | 1–5 | yes | no | free access ended 2024; paid plans or trial[^yelp-tc] | to confirm |
-| Tripadvisor Content API | 1–5 | yes | partly (rating counts by star) | free allowance after sign-up (to confirm) | to confirm; strict display rules |
+| Tripadvisor Terra (the legacy Content API is deprecated) | 1–5 | yes (`traveler_ratings.overall.count`) | yes, count per star (`traveler_ratings.breakdowns`), restaurants, attractions and hotels | first 1,000 billable entities of the account free once, then $0.015 each; payment method needed (to confirm) | **no for the planned use**: re-sorting by our own score and other uses are forbidden, no caching ([check](#tripadvisor-terra-checked-on-2026-12-03)) |
 | OpenStreetMap / Overpass | none | – | – | free | yes |
 
 # Decision for M1 and the result of the terms check
@@ -66,9 +106,187 @@ against an OSM map (the assumed free allowance for ratings turned out
 wrong in the terms check above). Its
 coverage in Germany is weaker than Google's; check on a few known
 streets before committing. **Tripadvisor** is the only candidate that
-may give a star distribution, which the trimmed score needs; check its
-terms second. **Google** only if its terms allow an OSM map; otherwise
+gives a star distribution, which the trimmed score needs; its terms were
+checked on 2026-12-03 and forbid the planned use (see below). **Google** only if its terms allow an OSM map; otherwise
 the app would have to show Google's map, which defeats the purpose.
+
+# Tripadvisor Terra (checked on 2026-12-03)
+
+Issue #28, read on Tripadvisor's own pages on 2026-12-03 (no summaries,
+no search snippets); quotes are verbatim, `updatedAt` is the date in
+the page's front matter. Not legal advice. **Result: the planned use is
+not allowed. Per-star counts exist, but Tripadvisor's terms forbid
+re-sorting by our own score and a score computed from its data, and
+allow no caching. Question for the owner:
+[issue #58](https://github.com/nexumia-de/taberna/issues/58).**
+
+## What the "Content API" is now
+
+The API this bundle called "Tripadvisor Content API" is dead: "This API
+is deprecated. The legacy Tripadvisor Content API is no longer being
+updated. Please migrate to Terra, our new and actively maintained API
+platform."[^ta-legacy] "The legacy Content API will be sunset and API
+keys deprecated on **August 31, 2026**" (three months before this
+check), and "your existing Content API
+account and key will not be associated with the new one".[^ta-faq] The
+replacement is **Terra**, "Tripadvisor's comprehensive content delivery
+platform for partners", sold in tiered packages; the self-service entry
+package is **Discover**.[^ta-terra] The Master Terms below "are
+applicable for partners who leverage our Discover package. All other
+customers should refer to their individually agreed terms with
+Tripadvisor."[^ta-terms] Sign-up is at tripadvisor.com/developers, which
+answered HTTP 403 to every automated request, so the sign-up form
+(who may register, whether a payment method is needed, what the
+"Customer Application" entry must say) could not be read.
+
+## Does an endpoint return the count per star, and for which kinds?
+
+Yes, on the full Location endpoints. `traveler_ratings` "carries
+`overall` alongside three sibling arrays: `subratings`, `breakdowns` and
+`language_counts`"; `breakdowns` is the "Distribution of reviews across
+each rating value (e.g. how many reviews rated the Location 5, 4, 3)",
+each entry with `rating` (integer) and `count`; `overall` has `rating`
+and `count` ("Total number of reviews contributing to this
+rating").[^ta-location] Kinds: "A Location is an accommodation, a
+restaurant or an attraction"; the nearby filter `category` takes
+`RESTAURANT`, `ATTRACTION` or `HOTEL`.[^ta-location][^ta-nearby] **There
+is no shop kind**; whether a shop appears as an attraction was not
+checkable without a key. The catalog endpoints return "only the lightweight
+catalog projection of a Location": `overall_rating` with its count, no
+star counts.[^ta-catalog-nearby]
+
+## Map, list, attribution, logo, links
+
+No clause forbids an OpenStreetMap map under the data, and the terms
+license display: "solely to (a) enable the display of the Licensed
+Content through the Customer Application to End Users" (3.1.1).
+Conditions: "include a Mark (as specified by Tripadvisor) and link back
+to the relevant Tripadvisor Site (as specified by Tripadvisor) pursuant
+to the requirements of the Linking Policy in connection with all
+displays of the Licensed Content" (3.4.2(a)); "display all Licensed
+Content returned in the applicable Service application programming
+interface(s) response as-is" (3.4.2(e)); "not display the Licensed
+Content or Marks next to other content or marks without clearly
+demarcating the Licensed Content and Marks from other content and marks
+(e.g. labeling such other content with its respective brand marks)"
+(3.4.2(h)); "not display the Licensed Content in a manner that would
+imply that the Licensed Content is Customer's or a third party's
+content" (3.4.2(g)); and make all displays "non-indexable by search
+engines" (3.4.3(c)).[^ta-terms] The Linking Policy: "Property name
+linking to the Tripadvisor property page" and "Property review count
+linking to Tripadvisor".[^ta-linking] Logo rules are only referenced:
+"follow all guidelines in our Logo & Guidelines page as well as our
+Brand Guidelines for Partners".[^ta-display] Both pages are rendered
+by script (the asset library answered with an empty shell), so the
+logo size, colour and bubble rules could not be read and must be read
+by hand before the client is built.
+
+## Our own score next to Tripadvisor's, and re-sorting
+
+**Forbidden for sorting, doubtful for showing.**
+
+- 3.4.2(d): the customer shall "not modify or alter any display, sort or
+  ranking order". Tripadvisor's own order is `rating,desc` (the default
+  of the nearby endpoints).[^ta-terms][^ta-nearby] Sorting by a
+  Bayesian or trimmed score is a different order.
+- 3.4.2(f): "not combine any Licensed Content with any other content
+  (e.g. aggregating Tripadvisor ratings or reviews with other ratings or
+  reviews to create a new aggregated rating or review system)". A
+  Bayesian score uses the Tripadvisor counts of *other* places for its
+  prior (`C` and `m`, [rating maths](rating.md)); that is Tripadvisor
+  content only, so (f) is not clearly hit.
+- 3.4.4(a): the customer shall not "modify, edit, shorten, add to,
+  transform, adapt, create derivative works of, reproduce, distribute or
+  copy the TA Materials". A corrected score computed from the star
+  counts is arguably a derivative work; the terms do not say.
+- 3.4.2(e) and (j): content "as-is", and no display "in any way which may
+  be misleading or confusing"; a second number beside the official
+  rating invites that reading.[^ta-terms]
+- Allowed: filtering by a user's own request: the customer "may not
+  selectively display reviews, rankings, ratings, or any other
+  indication of the quality of an Active Property unless explicitly
+  requested by an End User", so a minimum-rating or minimum-count
+  filter that the user sets is fine. The API's own `min_rating` and
+  `sort` (`rating,desc` or `distance,asc`) are fine.[^ta-terms]
+
+## What may be stored
+
+"Except as explicitly provided in your contract with Tripadvisor,
+caching, copying, downloading, storing or indexing content is not
+permitted for any content, except that the Location ID attribute can be
+cached solely to improve the speed of your application."[^ta-caching]
+So only the Location ID: no ratings, counts or names on disk, and no
+offline results (#44). On termination the customer must "destroy, delete
+and/or return any copies of the Licensed Content" (7.3.1).[^ta-terms]
+
+## Same screen as Foursquare (M3)
+
+**Forbidden.** 3.4.5: "During the Agreement Term, Customer will not
+license, collect or display content similar to the Licensed Content,
+including without limitation displaying or using the TA Materials on the
+Customer Application alongside or in conjunction with other
+user-generated content."[^ta-terms] Foursquare's rating is
+user-generated content, so a screen with both, and the combined score
+of M3 (#37 to #40), are out; 3.4.2(f) says the same about aggregating
+ratings. Foursquare's own terms forbid the same mix from its side
+([provider terms](provider-terms.md)). One provider per screen: switching
+between them in preferences would be allowed by these clauses.
+
+## Cost for one person with their own key
+
+- Free: "the **first 1,000 billable entities for your account are
+  free**"; it is "granted once per account lifetime and does not repeat
+  monthly". After that $0.015 per entity (tier 1), down to $0.009 above
+  5,000 entities in a month. The old 5,000-call free tier ended with the
+  legacy API.[^ta-pricing][^ta-faq]
+- Unit: "each location ID returned in a successful response counts as
+  one billable entity", for nearby and search calls too, so a call with
+  20 results costs 20 entities ($0.30), a full area of 60 results
+  $0.90.[^ta-pricing]
+- Area search exists: `GET /locations/nearby` takes a bounding box or a
+  centre with a radius of at most 8 km, `size` at most 20, and "a single
+  center point returns at most 60 Locations"; sorting by distance is
+  for radius searches only. The catalog variant has no offset limit but
+  returns no star counts.[^ta-nearby][^ta-catalog-nearby]
+- Rate: "1 request per second", burst 5, for the search and nearby
+  endpoints; the package allows 10,000 calls a day.[^ta-limits]
+- **Allowlist**: the full endpoints return only IDs on the key's
+  allowlist ("A Location you are not licensed to access returns `404`").
+  The documented workflow is "search the catalog → find Location IDs →
+  add them to your allowlist → retrieve full content".[^ta-location][^ta-allowlist]
+  A first look at a new area therefore costs about two entities per
+  place (catalog, then full), roughly $0.03 per place, and an empty
+  `data` array "in a dense area usually indicates the allowlist". Whether
+  the Discover package may call the allowlist endpoint is not stated; it
+  would have to be tried with a key.
+
+## Coverage
+
+Not checked: the reference pages show examples for Paris only (latitude
+48.8566) and no response bodies, and no page names a German town. A
+spot check of five places needs a key; none exists yet (#26).
+
+## Consequences
+
+- #29 (the client) stays `blocked`: the trimmed score cannot be shown or
+  used for sorting under these terms. The owner chooses
+  ([issue #58](https://github.com/nexumia-de/taberna/issues/58)).
+- Any Tripadvisor work needs a Terra account and key; the earlier plan
+  of a "Content API" key with a free allowance is obsolete.
+
+[^ta-legacy]: Tripadvisor legacy Content API, overview (read 2026-12-03).
+[^ta-terra]: Terra, About the Terra Platform, "What Do I Get Access To?" (read 2026-12-03).
+[^ta-faq]: Terra, Legacy Content API Migration, "When do I need to migrate by?", "Pricing", "Accounts, contracts & compliance" (read 2026-12-03).
+[^ta-terms]: Terra, API Master Terms and Conditions, sections 3, 7.3.1 and the callout (read 2026-12-03).
+[^ta-caching]: Terra, Caching Policy (read 2026-12-03).
+[^ta-linking]: Terra, Linking Policy (read 2026-12-03).
+[^ta-display]: Terra, Brand Guidelines and Resources (read 2026-12-03).
+[^ta-pricing]: Terra, Discover Usage-based Pricing (read 2026-12-03).
+[^ta-limits]: Terra, API Access and Rate Limits (read 2026-12-03).
+[^ta-nearby]: Terra, Search Nearby Locations, "Search parameters" and "Limits" (read 2026-12-03).
+[^ta-catalog-nearby]: Terra, Search Nearby Locations Catalog (read 2026-12-03).
+[^ta-location]: Terra, Location Details, "Ratings", `TravelerRatings` and `Breakdown` schemas (read 2026-12-03).
+[^ta-allowlist]: Terra, How to Manage your Allowlist (read 2026-12-03).
 
 # Rules for any provider
 
@@ -90,4 +308,6 @@ distance (< 50 m), show each provider's rating and a combined score
 weighted by count. Foursquare's terms forbid mixing its rating with
 other signals (see above), so a combined score including Foursquare is
 not allowed without Foursquare's written consent; Google's terms forbid
-Google data on this map at all.
+Google data on this map at all, and Tripadvisor's Master Terms forbid
+showing its data "alongside or in conjunction with other user-generated
+content" (3.4.5), which excludes Foursquare on the same screen.
