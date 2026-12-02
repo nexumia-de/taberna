@@ -110,5 +110,13 @@ def test_scores_of_a_place_without_rating_is_none_not_zero():
     assert scores["a"] is not None
 
 
+def test_scores_leave_out_a_rating_without_count():
+    rated = results(10, rating=4.0, count=50)
+    unrated = place("z", 4.9, 0)
+    scores = bayesian_scores(rated + [unrated])
+    assert scores["z"] is None
+    assert scores["p0"] == bayesian_scores(rated)["p0"]
+
+
 def test_scores_accept_any_iterable():
     assert list(bayesian_scores(iter(results(2)))) == ["p0", "p1"]

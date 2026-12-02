@@ -10,7 +10,7 @@ a score.
 from collections.abc import Iterable
 from statistics import fmean, median
 
-from taberna.places import Place
+from taberna.places.place import Place
 
 FALLBACK_PRIOR = 3.8
 MIN_RESULTS_FOR_PRIOR = 10
@@ -34,9 +34,9 @@ def confidence_weight(places: Iterable[Place]) -> float:
     """`C`: the median count of the results, clamped to 10...200."""
     rated = _rated(places)
     if not rated:
-        return MIN_CONFIDENCE_WEIGHT
+        return float(MIN_CONFIDENCE_WEIGHT)
     typical = median(p.count for p in rated)
-    return min(max(typical, MIN_CONFIDENCE_WEIGHT), MAX_CONFIDENCE_WEIGHT)
+    return float(min(max(typical, MIN_CONFIDENCE_WEIGHT), MAX_CONFIDENCE_WEIGHT))
 
 
 def bayesian_score(
@@ -49,7 +49,11 @@ def bayesian_score(
 
 
 def bayesian_scores(places: Iterable[Place]) -> dict[str, float | None]:
-    """The score of every place by its id, from the places' own results."""
+    """The score of every place by its id.
+
+    `places` are all results of the current search before any filter:
+    `m` and `C` come from them, so a filtered list would shift them.
+    """
     places = list(places)
     prior = prior_mean(places)
     weight = confidence_weight(places)
