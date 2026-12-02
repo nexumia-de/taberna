@@ -1,0 +1,112 @@
+"""The provider key in the Preferences: enter, check, keep, remove."""
+
+import logging
+from collections.abc import Callable
+
+from gi.repository import Adw, Gtk
+from phosh_toolkit import tasks
+from phosh_toolkit.redact import redact
+
+from taberna.places.provider import KeyRejected, Provider, ProviderError
+from taberna.store.keys import ProviderKeys
+
+log = logging.getLogger("taberna.keys")
+
+OK, WARNING, ERROR = "success", "warning", "error"
+_ICONS = {
+    None: "dialog-password-symbolic",
+    OK: "emblem-ok-symbolic",
+    WARNING: "dialog-warning-symbolic",
+    ERROR: "dialog-error-symbolic",
+}
+
+
+class ProviderKeyGroup(Adw.PreferencesGroup):
+    """Key row, link to the provider's page for getting a key, status and Remove."""
+
+    def __init__(self, provider: Provider, keys: ProviderKeys, toast: Callable[[Adw.Toast], None]):
+        super().__init__(title="Provider Key", description=provider.key_help.text)
+        self._provider = provider
+        self._keys = keys
+        self._toast = toast
+
+        self._entry = Adw.PasswordEntryRow(title="Key", show_apply_button=True)
+        self._entry.connect("apply", self._on_apply)
+        self.add(self._entry)
+
+        self.link = link = Adw.ActionRow(title=provider.key_help.link_label, activatable=True)
+        link.add_suffix(Gtk.Image(icon_name="adw-external-link-symbolic"))
+        link.connect("activated", self._on_link)
+        self.add(link)
+
+        self._status = Adw.ActionRow(title="")
+        self._icon = Gtk.Image()
+        self._status.add_prefix(self._icon)
+        self.add(self._status)
+
+        # Not Adw.ButtonRow: it needs libadwaita 1.6, CI has 1.5.
+        self._remove = Adw.ActionRow(title="Remove Key", activatable=True)
+        self._remove.add_css_class("error")
+        self._remove.connect("activated", self._on_remove)
+        self.add(self._remove)
+
+        self._show_stored()
+
+    def _show_stored(self) -> None:
+        stored = self._keys.get(self._provider.id) is not None
+        self._remove.set_sensitive(stored)
+        self._say("A key is saved." if stored else "No key yet.")
+
+    def _say(self, text: str, level: str | None = None) -> None:
+        self._status.set_title(text)
+        for old in (OK, WARNING, ERROR, "dim-label"):
+            self._icon.remove_css_class(old)
+        self._icon.set_from_icon_name(_ICONS[level])
+        self._icon.add_css_class(level or "dim-label")
+
+    def _on_link(self, row: Adw.ActionRow) -> None:
+        Gtk.UriLauncher(uri=self._provider.key_help.url).launch(row.get_root(), None, None, None)
+
+    def _on_apply(self, entry: Adw.PasswordEntryRow) -> None:
+        key = entry.get_text().strip()
+        if not key:
+            return
+        self._entry.set_sensitive(False)
+        self._say("Checking the key…")
+        tasks.run(self._provider.check_key, lambda _, error: self._checked(key, error), key)
+
+    def _checked(self, key: str, error: Exception | None) -> None:
+        self._entry.set_sensitive(True)
+        if error is None:
+            self._keep(key)
+            self._say("Key works", OK)
+        elif isinstance(error, KeyRejected):
+            self._say(redact(str(error), key) or "The provider did not accept the key.", ERROR)
+        elif isinstance(error, ProviderError):
+            # Quota or network: the key may be fine, so keep it.
+            self._keep(key)
+            reason = redact(str(error), key) or "The provider could not be reached."
+            self._say(f"Key saved, but not checked: {reason}", WARNING)
+        else:
+            log.warning("key check of %s failed: %s", self._provider.id, type(error).__name__)
+            self._say("The key could not be checked.", ERROR)
+
+    def _keep(self, key: str) -> None:
+        self._keys.set(self._provider.id, key)
+        self._entry.set_text("")
+        self._remove.set_sensitive(True)
+
+    def _on_remove(self, *_) -> None:
+        key = self._keys.get(self._provider.id)
+        if key is None:
+            return
+        self._keys.clear(self._provider.id)
+        self._remove.set_sensitive(False)
+        self._say("No key yet.")
+        toast = Adw.Toast(title="Key removed", button_label="Undo")
+        toast.connect("button-clicked", lambda *_: self._undo(key))
+        self._toast(toast)
+
+    def _undo(self, key: str) -> None:
+        self._keys.set(self._provider.id, key)
+        self._show_stored()

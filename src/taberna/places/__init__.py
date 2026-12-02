@@ -3,6 +3,7 @@
 from taberna.places.fake import FakeProvider
 from taberna.places.place import BoundingBox, Place, Position
 from taberna.places.provider import (
+    KeyHelp,
     KeyRejected,
     NetworkError,
     NoKey,
@@ -16,6 +17,7 @@ from taberna.places.registry import provider_from_environment
 __all__ = [
     "BoundingBox",
     "FakeProvider",
+    "KeyHelp",
     "KeyRejected",
     "NetworkError",
     "NoKey",

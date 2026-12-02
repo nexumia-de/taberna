@@ -3,7 +3,7 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.330, at: 2026-12-01T15:30:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-02T22:30:00Z }
 ---
 
 Python, GTK4, libadwaita, libshumate (map, from the toolkit's shared
@@ -35,7 +35,7 @@ src/taberna/
     provider.py          Provider interface and its errors
     fake.py              fake provider, answers from fake-places.json
     fake-places.json     invented sample data, a few dozen places
-    registry.py          TABERNA_PROVIDER picks the provider
+    registry.py          TABERNA_PROVIDER picks the provider (fake, fake-key)
     foursquare.py        Foursquare client (first provider)
     tripadvisor.py       Tripadvisor client with per-star counts (M2)
     matching.py          same place across providers (M3)
@@ -51,14 +51,16 @@ src/taberna/
     results.py           result list (bottom sheet)
     filters.py           filter page
     place.py             place page
-    preferences.py       Preferences dialog: style row (phosh_toolkit.style), later provider key, defaults
+    preferences.py       Preferences dialog: provider key group, style row (phosh_toolkit.style), later defaults
+    provider_key.py      the provider key group: enter, check, keep, remove with Undo
     about.py             About dialog: version and build label, links, release notes
   store/
+    keys.py              the provider keys in the keyring (phosh_toolkit.keyring)
     favourites.py        favourites (JSON in user data dir)
     settings.py          the app's settings: JSON store of phosh_toolkit.settings (style)
 tests/                   pytest, run by the `test` job (README: Tests)
   rating/                unit tests for every formula
-  store/                 stored settings round trip
+  store/                 stored settings round trip, provider keys with a fake keyring
   places/                provider client against recorded responses
 ```
 
@@ -73,6 +75,40 @@ schema, change signals or system integration. The style row of
 `dark`) in the Preferences, applies a choice at once and calls
 `Store.set_style`; `Application` applies the stored style at startup,
 before the window opens.
+
+# Provider key
+
+`store/keys.py` (`ProviderKeys`) is the only place that reads and writes
+a provider key. It keeps one key per provider id in the keyring through
+`phosh_toolkit.keyring` (Secret Service; in the Flatpak libsecret uses
+the Secret portal, so the manifest needs no `--talk-name`). Without a
+keyring daemon the toolkit keeps the key in memory for the session
+only. A key is never in `settings.json`, the repository, a log line
+(only provider id and "stored"/"removed" are logged) or a problem
+report (a report holds only the user's text, version and device).
+`PHOSH_TOOLKIT_TEST_KEYRING=memory` keeps tests and screenshots away
+from the host's keyring.
+
+The Preferences show a **Provider Key** group for the provider
+(`TABERNA_PROVIDER` until the real client of issue #20 lands) when it
+`requires_key`:
+
+- a password row with an apply button; applying runs the provider's
+  `check_key` in a worker and shows "Key works" or the provider's reason
+  (with `phosh_toolkit.redact` taking the key out of it);
+- a rejected key (`KeyRejected`) is not kept; a key that could not be
+  checked (`NetworkError`, `QuotaExceeded`) is kept and the row says so,
+  because the key may be fine and the user may be offline;
+- a row with the provider's description and link for getting a key
+  (`Provider.key_help`, text from the provider module);
+- **Remove Key** clears the keyring entry at once and offers Undo in a
+  toast.
+
+Without a key the main page shows an `AdwStatusPage` "Add Your Key" with
+a button to the Preferences, and switches to the normal content when the
+key is saved. The group is built with libadwaita 1.5 widgets only (CI
+runs Ubuntu 24.04). One key per provider and the provider choice are
+issue #30.
 
 # Data flow
 
@@ -96,6 +132,12 @@ Errors: `NoKey`, `KeyRejected`, `QuotaExceeded`, `NetworkError` and
 `west` is greater than its `east` crosses the 180th meridian. The
 `places` package does not import GTK and never writes results to disk.
 
+A provider also has an `id`, `requires_key`, `key_help` (`KeyHelp`: text,
+link label and URL) and a blocking `check_key(key)` that makes one cheap
+request.
+
+`TABERNA_PROVIDER=fake-key` selects a fake provider that requires a key
+and accepts only `sample-key` (for tests and screenshots of the key row).
 `TABERNA_PROVIDER=fake` selects the fake provider (`FakeProvider`): no
 network, no key. Its data is invented (34 places around an invented
 town, categories restaurant, cafe, bar, bakery and shop) and has what

@@ -25,3 +25,8 @@ def test_unset_gives_none(environ):
 def test_unknown_name_is_an_error():
     with pytest.raises(ValueError, match="nope"):
         provider_from_environment({"TABERNA_PROVIDER": "nope"})
+
+
+def test_fake_key_provider_requires_a_key():
+    provider = provider_from_environment({"TABERNA_PROVIDER": "fake-key"})
+    assert isinstance(provider, FakeProvider) and provider.requires_key
