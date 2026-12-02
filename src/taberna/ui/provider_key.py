@@ -73,7 +73,16 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
             return
         self._entry.set_sensitive(False)
         self._say("Checking the key…")
-        tasks.run(self._provider.check_key, lambda _, error: self._checked(key, error), key)
+        tasks.run(self._check, lambda error, _: self._checked(key, error), key)
+
+    def _check(self, key: str) -> Exception | None:
+        """The check's error as the result: `tasks.run` would log a raised
+        one with its traceback, and the message may contain the key."""
+        try:
+            self._provider.check_key(key)
+        except Exception as error:
+            return error
+        return None
 
     def _checked(self, key: str, error: Exception | None) -> None:
         self._entry.set_sensitive(True)
@@ -108,5 +117,7 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
         self._toast(toast)
 
     def _undo(self, key: str) -> None:
-        self._keys.set(self._provider.id, key)
+        # A key saved since the removal stays.
+        if self._keys.get(self._provider.id) is None:
+            self._keys.set(self._provider.id, key)
         self._show_stored()

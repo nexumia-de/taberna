@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-02T22:30:00Z }
 ---
 
 ## 2026-12-02
+* **Code**: review of issue #19: a failed key check no longer reaches `phosh_toolkit.tasks`' traceback log (a provider's message could hold the key; every rejected key was logged as `task failed`), and Undo after Remove Key keeps a key saved in the meantime; [architecture](architecture.md) notes both.
 * **Code**: issue #19: the provider key in the Preferences, kept in the keyring (`store/keys.py`, `ui/provider_key.py`), checked with one request when saved, removable with Undo; the main page asks for the key when the provider needs one. The `Provider` interface gets `id`, `requires_key`, `key_help` and `check_key`; `TABERNA_PROVIDER=fake-key` is a fake that needs a key. [Architecture](architecture.md) describes it. Until the real client (issue #20) lands, no provider needs a key outside development, so users see no key row yet.
 * **Code**: issue #9: `store/settings.py` (toolkit JSON store) and the style row in the Preferences; [architecture](architecture.md) says why the settings are not in GSettings and corrects the module list; the app tests use their own config directory, never the host's settings file.
 * **Code**: issue #6: `rating/bayes.py` with the Bayesian score and its tests; [rating maths](rating.md) states which places take part in `m` and `C`.

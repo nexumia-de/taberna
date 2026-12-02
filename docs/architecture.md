@@ -95,14 +95,17 @@ The Preferences show a **Provider Key** group for the provider
 
 - a password row with an apply button; applying runs the provider's
   `check_key` in a worker and shows "Key works" or the provider's reason
-  (with `phosh_toolkit.redact` taking the key out of it);
+  (with `phosh_toolkit.redact` taking the key out of it); the worker
+  returns the check's error instead of raising it, because
+  `phosh_toolkit.tasks` logs a raised error with its traceback and a
+  provider's message may contain the key;
 - a rejected key (`KeyRejected`) is not kept; a key that could not be
   checked (`NetworkError`, `QuotaExceeded`) is kept and the row says so,
   because the key may be fine and the user may be offline;
 - a row with the provider's description and link for getting a key
   (`Provider.key_help`, text from the provider module);
 - **Remove Key** clears the keyring entry at once and offers Undo in a
-  toast.
+  toast; Undo does not replace a key saved after the removal.
 
 Without a key the main page shows an `AdwStatusPage` "Add Your Key" with
 a button to the Preferences, and switches to the normal content when the

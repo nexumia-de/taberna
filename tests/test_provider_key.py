@@ -12,8 +12,8 @@ try:
 except ValueError:
     pytest.skip("GTK or libadwaita typelibs missing", allow_module_level=True)
 
-from gi.repository import Adw, Gio, Gtk  # noqa: E402
-from phosh_toolkit import feedback_report  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from phosh_toolkit import feedback_report, tasks  # noqa: E402
 from phosh_toolkit.redact import redact  # noqa: E402
 
 from taberna.places import FakeProvider, NetworkError, QuotaExceeded  # noqa: E402
@@ -23,6 +23,7 @@ from taberna.ui import preferences, provider_key  # noqa: E402
 
 KEY = "sample-key"
 WRONG = "wrong-k3y-9876"
+REAL_RUN = tasks.run
 
 
 @pytest.fixture(autouse=True)
@@ -114,6 +115,26 @@ def test_a_bug_in_the_check_is_not_shown_and_keeps_nothing(keys, toasts, caplog)
     assert WRONG not in caplog.text
 
 
+@pytest.mark.parametrize(
+    "error", [KeyRejected(f"Key {WRONG} is not valid."), RuntimeError(f"boom {WRONG}")]
+)
+def test_the_worker_logs_no_key_when_the_check_fails(keys, toasts, caplog, error):
+    provider = FakeProvider(requires_key=True)
+    provider.check_key = mock.Mock(side_effect=error)
+    group = provider_key.ProviderKeyGroup(provider, keys, toasts.append)
+    with mock.patch.object(provider_key.tasks, "run", REAL_RUN), caplog.at_level(logging.DEBUG):
+        _enter(group, WRONG)
+        context = GLib.MainContext.default()
+        for _ in range(500):
+            if group._entry.get_sensitive():
+                break
+            context.iteration(False)
+            GLib.usleep(2000)
+    assert group._entry.get_sensitive()
+    assert WRONG not in caplog.text
+    assert "task failed" not in caplog.text
+
+
 def test_an_empty_entry_checks_nothing(group, provider):
     with mock.patch.object(provider, "check_key") as check:
         _enter(group, "   ")
@@ -138,6 +159,14 @@ def test_removing_the_key_clears_it_and_offers_undo(group, keys, provider, toast
     toast.emit("button-clicked")
     assert keys.get(provider.id) == KEY
     assert group._status.get_title() == "A key is saved."
+
+
+def test_undo_keeps_a_key_saved_after_the_removal(group, keys, provider, toasts):
+    keys.set(provider.id, WRONG)
+    group._remove.emit("activated")
+    _enter(group, KEY)
+    toasts[0].emit("button-clicked")
+    assert keys.get(provider.id) == KEY
 
 
 def test_a_stored_key_shows_as_saved(provider, keys, toasts):
