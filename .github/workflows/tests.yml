@@ -1,0 +1,30 @@
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install dependencies
+        run: |
+          apt=(sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 -o Acquire::Retries=5)
+          "${apt[@]}" update -q
+          "${apt[@]}" install -y -q --no-install-recommends \
+            python3-pytest=7.4.4-1 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
+            appstream desktop-file-utils dbus xvfb xauth
+      - name: Validate metadata
+        run: |
+          desktop-file-validate data/*.desktop
+          appstreamcli validate --no-net data/*.metainfo.xml
+          grep -Eiq '^X-Purism-FormFactor=.*mobile;' data/*.desktop
+      - name: Run tests
+        run: dbus-run-session -- xvfb-run -a /usr/bin/python3 -m pytest -v

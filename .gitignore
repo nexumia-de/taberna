@@ -3,3 +3,4 @@ build-dir/
 repo/
 __pycache__/
 *.flatpak
+.pytest_cache/

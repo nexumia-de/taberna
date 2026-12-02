@@ -14,6 +14,16 @@ five 5-star ratings beat one with two thousand 4.6-star ratings.
 - No account, no tracking; your location stays on the phone except for
   the area searched, which goes to the rating provider.
 
+## Tests
+
+Install `python3-pytest`, `python3-gi`, `gir1.2-gtk-4.0`,
+`gir1.2-adw-1`, `dbus`, `xvfb` and `xauth` (Ubuntu 24.04), then run the
+tests headless, as CI does (job `test`, required to merge):
+
+```sh
+dbus-run-session -- xvfb-run -a /usr/bin/python3 -m pytest
+```
+
 ## Support
 
 Development is voluntary. If the app helps you:
