@@ -1,11 +1,14 @@
 """The main window: one AdwNavigationView with the main page.
 
-The content is a placeholder until the map arrives (issue #11).
+The content is a placeholder until the map arrives (issue #11); without
+the key a provider needs it asks for the key instead.
 """
 
 from gi.repository import Adw, Gio, Gtk
 
 from taberna import NAME
+from taberna.places.provider import Provider
+from taberna.store.keys import ProviderKeys
 
 MENU = (
     ("_Preferences", "app.preferences"),
@@ -21,13 +24,36 @@ def main_menu() -> Gio.Menu:
     return menu
 
 
-def main_page() -> Adw.NavigationPage:
-    status = Adw.StatusPage(
+def needs_key(provider: Provider | None, keys: ProviderKeys) -> bool:
+    return provider is not None and provider.requires_key and keys.get(provider.id) is None
+
+
+def content(provider: Provider | None, keys: ProviderKeys) -> Adw.StatusPage:
+    if needs_key(provider, keys):
+        status = Adw.StatusPage(
+            icon_name="dialog-password-symbolic",
+            title="Add Your Key",
+            description=f"{provider.name} needs your own key to look up ratings. "
+            "It is kept on this device.",
+        )
+        button = Gtk.Button(
+            label="Open Preferences",
+            action_name="app.preferences",
+            halign=Gtk.Align.CENTER,
+        )
+        button.add_css_class("pill")
+        button.add_css_class("suggested-action")
+        status.set_child(button)
+        return status
+    return Adw.StatusPage(
         icon_name="find-location-symbolic",
         title=NAME,
         description="Nothing here yet: the map and the filters come in the first milestone.",
     )
-    view = Adw.ToolbarView(content=status)
+
+
+def main_page(provider: Provider | None, keys: ProviderKeys) -> Adw.NavigationPage:
+    view = Adw.ToolbarView(content=content(provider, keys))
     header = Adw.HeaderBar()
     button = Gtk.MenuButton(
         icon_name="open-menu-symbolic",
@@ -47,5 +73,7 @@ class Window(Adw.ApplicationWindow):
         self.set_default_size(360, 720)
         self.set_size_request(360, 294)
         self.navigation = Adw.NavigationView()
-        self.navigation.add(main_page())
+        self.main = main_page(app.provider, app.keys)
+        self.navigation.add(self.main)
         self.set_content(self.navigation)
+        app.keys.connect(lambda: self.main.get_child().set_content(content(app.provider, app.keys)))

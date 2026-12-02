@@ -146,3 +146,16 @@ def test_search_leaves_the_working_directory_untouched(provider, tmp_path, monke
     monkeypatch.chdir(tmp_path)
     provider.search(WORLD, None)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_keyed_fake_provider_accepts_only_the_sample_key():
+    keyed = FakeProvider(requires_key=True)
+    assert keyed.requires_key and keyed.id == "fake-key"
+    keyed.check_key("sample-key")
+    with pytest.raises(KeyRejected):
+        keyed.check_key("other")
+
+
+def test_plain_fake_provider_needs_no_key(provider):
+    assert not provider.requires_key and provider.id == "fake"
+    assert provider.key_help.url.startswith("https://")
