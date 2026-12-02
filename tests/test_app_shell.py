@@ -22,10 +22,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture(scope="module")
-def app():
-    # The token never reaches the host's keyring in tests.
+def app(tmp_path_factory):
+    # The token never reaches the host's keyring in tests, and startup
+    # reads no settings file of the host.
     with pytest.MonkeyPatch.context() as mp:
         mp.setenv("PHOSH_TOOLKIT_TEST_KEYRING", "memory")
+        mp.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("config")))
         from taberna.application import Application
 
         application = Application()
