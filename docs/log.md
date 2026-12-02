@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-02T21:00:00Z }
 ---
 
 ## 2026-12-02
+* **Code**: issue #9: `store/settings.py` (toolkit JSON store) and the style row in the Preferences; [architecture](architecture.md) says why the settings are not in GSettings and corrects the module list.
 * **Code**: issue #6: `rating/bayes.py` with the Bayesian score and its tests; [rating maths](rating.md) states which places take part in `m` and `C`.
 * **Update**: app shell merged with main after #25: [dependencies](dependencies.md) lists the pytest pin once instead of twice.
 

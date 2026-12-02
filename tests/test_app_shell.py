@@ -109,13 +109,64 @@ def test_about_dialog_shows_the_build_label_of_a_nightly(app):
         assert about.build().get_version() == "0.0.0 (main · 0fe52ac)"
 
 
-def test_preferences_dialog_is_an_empty_preferences_dialog():
+def test_preferences_dialog_has_the_style_row_showing_the_stored_style(tmp_path):
+    from taberna.store.settings import Store
     from taberna.ui import preferences
 
+    store = Store(tmp_path / "settings.json")
+    store.set_style("dark")
     with mock.patch.object(Adw.PreferencesDialog, "present") as present:
-        dialog = preferences.present(None)
+        dialog = preferences.present(None, store)
     present.assert_called_once()
     assert isinstance(dialog, Adw.PreferencesDialog)
+    row = _find(dialog.get_visible_page(), Adw.ComboRow)
+    assert row.get_title() == "Style"
+    assert row.get_selected() == 2
+
+
+def test_choosing_a_style_applies_it_at_once_and_keeps_it(tmp_path):
+    from taberna.store.settings import Store
+    from taberna.ui import preferences
+
+    manager = Adw.StyleManager.get_default()
+    before = manager.get_color_scheme()
+    store = Store(tmp_path / "settings.json")
+    try:
+        with mock.patch.object(Adw.PreferencesDialog, "present"):
+            row = _find(preferences.present(None, store).get_visible_page(), Adw.ComboRow)
+        row.set_selected(1)
+        assert manager.get_color_scheme() == Adw.ColorScheme.FORCE_LIGHT
+        assert Store(tmp_path / "settings.json").load().style == "light"
+    finally:
+        manager.set_color_scheme(before)
+
+
+def test_app_applies_the_stored_style_at_startup(app, tmp_path):
+    from taberna.store.settings import Store
+
+    manager = Adw.StyleManager.get_default()
+    before = manager.get_color_scheme()
+    store = Store(tmp_path / "settings.json")
+    store.set_style("dark")
+    try:
+        with mock.patch.object(app, "store", store):
+            app._apply_style()
+        assert manager.get_color_scheme() == Adw.ColorScheme.FORCE_DARK
+    finally:
+        manager.set_color_scheme(before)
+
+
+def _find(widget, kind):
+    """The first descendant of `kind`, depth first."""
+    if isinstance(widget, kind):
+        return widget
+    child = widget.get_first_child()
+    while child is not None:
+        found = _find(child, kind)
+        if found is not None:
+            return found
+        child = child.get_next_sibling()
+    return None
 
 
 def test_about_and_preferences_actions_open_their_dialogs(app):

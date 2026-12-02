@@ -36,6 +36,11 @@ python.install_sources(
   subdir: 'taberna/places',
 )
 python.install_sources(
+  'src/taberna/store/__init__.py',
+  'src/taberna/store/settings.py',
+  subdir: 'taberna/store',
+)
+python.install_sources(
   'src/taberna/rating/__init__.py',
   'src/taberna/rating/bayes.py',
   subdir: 'taberna/rating',

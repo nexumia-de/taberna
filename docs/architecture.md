@@ -51,15 +51,28 @@ src/taberna/
     results.py           result list (bottom sheet)
     filters.py           filter page
     place.py             place page
-    preferences.py       Preferences dialog: provider key, style, defaults
+    preferences.py       Preferences dialog: style row (phosh_toolkit.style), later provider key, defaults
     about.py             About dialog: version and build label, links, release notes
   store/
     favourites.py        favourites (JSON in user data dir)
-    settings.py          GSettings wrapper
+    settings.py          the app's settings: JSON store of phosh_toolkit.settings (style)
 tests/                   pytest, run by the `test` job (README: Tests)
   rating/                unit tests for every formula
+  store/                 stored settings round trip
   places/                provider client against recorded responses
 ```
+
+# Settings
+
+`store/settings.py` is the only place that reads and writes the app's
+settings. It uses the JSON store of `phosh_toolkit.settings` like the
+other apps (`$XDG_CONFIG_HOME/taberna/settings.json`, which is inside the
+app's own directory in the Flatpak), not GSettings: nothing needs a
+schema, change signals or system integration. The style row of
+`phosh_toolkit.style` shows the stored `style` (`system`, `light`,
+`dark`) in the Preferences, applies a choice at once and calls
+`Store.set_style`; `Application` applies the stored style at startup,
+before the window opens.
 
 # Data flow
 
