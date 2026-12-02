@@ -3,7 +3,7 @@ type: Concept
 title: Open questions
 description: Decisions the owner has made before or during M1, with the answers and where they are recorded.
 tags: [planning, owner]
-generated: { by: claude-code/2.1.330, at: 2026-11-30T23:00:00Z }
+generated: { by: claude-code/2.1.312, at: 2026-12-01T14:00:00Z }
 sources:
   - id: issue-1
     resource: https://github.com/nexumia-de/taberna/issues/1#issuecomment-7262046067
@@ -29,7 +29,11 @@ sources:
    Still for the owner: allow GitHub Actions to create pull requests
    (issue #27); after the first release `nexumia-de/taberna` goes into
    phosh-apps' `apps.txt` (phosh-apps issue #22).
-6. **M2 to M4**: every goal is an issue since 2026-11-30; the owner's
+6. **Provider terms** (issue #2, read 2026-12-01, open for the owner):
+   Google is allowed only as a link out; Foursquare's terms forbid
+   mixing its rating with other signals, so the corrected score needs
+   the owner's decision ([terms check](provider-terms.md)).
+7. **M2 to M4**: every goal is an issue since 2026-11-30; the owner's
    answers on Tripadvisor in M2, the confidence steps, favourites and
    offline results: [decision](decisions/m2-m4-plan.md).
 

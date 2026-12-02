@@ -1,0 +1,71 @@
+project('taberna',
+  meson_version: '>= 1.0',
+  license: 'AGPL-3.0-or-later',
+)
+
+base_id = 'de.nexumia.Taberna'
+# Nightly app next to the stable one (phosh-toolkit docs/flatpak-workflow.md,
+# "Release channels"): the workflow builds it with -Dprofile=development.
+nightly = get_option('profile') == 'development'
+app_id = nightly ? base_id + '.Devel' : base_id
+
+python = import('python').find_installation('python3')
+pythondir = python.get_install_dir()
+
+python.install_sources(
+  'src/taberna/__init__.py',
+  'src/taberna/__main__.py',
+  'src/taberna/application.py',
+  subdir: 'taberna',
+)
+python.install_sources(
+  'src/taberna/places/__init__.py',
+  'src/taberna/places/fake.py',
+  'src/taberna/places/fake-places.json',
+  'src/taberna/places/place.py',
+  'src/taberna/places/provider.py',
+  'src/taberna/places/registry.py',
+  subdir: 'taberna/places',
+)
+
+config = configuration_data()
+config.set('APP_ID', app_id)
+config.set('BUILD_LABEL', get_option('build_label'))
+configure_file(
+  input: 'src/taberna/config.py.in',
+  output: 'config.py',
+  configuration: config,
+  install: true,
+  install_dir: pythondir / 'taberna',
+)
+
+install_data('data/taberna.in',
+  install_dir: get_option('bindir'),
+  rename: 'taberna',
+  install_mode: 'rwxr-xr-x',
+)
+install_data('data/style.css', install_dir: get_option('datadir') / base_id)
+
+if nightly
+  # The stable files in data/ stay the only source; the nightly app gets
+  # its own id and the name "Good Places (Nightly)".
+  sed = find_program('sed')
+  variant = [sed, '-e', 's/' + base_id + '/' + app_id + '/g',
+             '-e', 's/^Name=Good Places$/Name=Good Places (Nightly)/',
+             '-e', 's|<name>Good Places</name>|<name>Good Places (Nightly)</name>|',
+             '@INPUT@']
+  desktop = configure_file(input: 'data' / base_id + '.desktop',
+    output: app_id + '.desktop', command: variant, capture: true)
+  metainfo = configure_file(input: 'data' / base_id + '.metainfo.xml',
+    output: app_id + '.metainfo.xml', command: variant, capture: true)
+else
+  desktop = files('data' / base_id + '.desktop')
+  metainfo = files('data' / base_id + '.metainfo.xml')
+endif
+install_data(desktop, install_dir: get_option('datadir') / 'applications')
+install_data(metainfo, install_dir: get_option('datadir') / 'metainfo')
+install_data('data' / base_id + '.svg',
+  install_dir: get_option('datadir') / 'icons/hicolor/scalable/apps',
+  rename: app_id + '.svg')
+install_data('LICENSES/AGPL-3.0-or-later.txt',
+  install_dir: get_option('datadir') / 'licenses' / app_id / 'taberna')

@@ -1,0 +1,27 @@
+"""TABERNA_PROVIDER selects the provider."""
+
+import pytest
+
+from taberna.places import FakeProvider, provider_from_environment
+
+
+def test_fake_provider_by_name():
+    assert isinstance(
+        provider_from_environment({"TABERNA_PROVIDER": "fake"}), FakeProvider
+    )
+
+
+def test_name_ignores_case_and_spaces():
+    assert isinstance(
+        provider_from_environment({"TABERNA_PROVIDER": " Fake "}), FakeProvider
+    )
+
+
+@pytest.mark.parametrize("environ", [{}, {"TABERNA_PROVIDER": ""}])
+def test_unset_gives_none(environ):
+    assert provider_from_environment(environ) is None
+
+
+def test_unknown_name_is_an_error():
+    with pytest.raises(ValueError, match="nope"):
+        provider_from_environment({"TABERNA_PROVIDER": "nope"})
