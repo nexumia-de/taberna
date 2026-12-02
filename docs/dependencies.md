@@ -31,11 +31,5 @@ from Ubuntu 24.04, pinned in the `test` job in
 release pocket never changes, and when the runner moves to a newer Ubuntu
 the install fails until the pin is updated.
 
-Development only, not in the Flatpak: `python3-pytest` 7.4.4-1 (MIT)
-from Ubuntu 24.04, pinned in the `test` job in
-`.github/workflows/tests.yml`. No bot updates it: the version in Ubuntu's
-release pocket never changes, and when the runner moves to a newer Ubuntu
-the install fails until the pin is updated.
-
 Runtime: `org.gnome.Platform` 51 (GTK4, libadwaita, PyGObject,
 libportal).

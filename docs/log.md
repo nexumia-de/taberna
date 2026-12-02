@@ -3,8 +3,11 @@ type: Log
 title: Change log of the knowledge bundle
 description: What changed in docs/ and why, newest first.
 tags: [log]
-generated: { by: claude-code/2.1.330, at: 2026-12-01T15:30:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-02T21:00:00Z }
 ---
+
+## 2026-12-02
+* **Update**: app shell merged with main after #25: [dependencies](dependencies.md) lists the pytest pin once instead of twice.
 
 ## 2026-12-01
 * **Update**: app shell (issue #8): [architecture](architecture.md) lists `window.py`, `ui/about.py` and `ui/preferences.py`; [dependencies](dependencies.md) lists `phosh-toolkit` v0.9.1; the version is bumped in `meson.build` and `src/taberna/__init__.py` by `release.py prepare`, and the About dialog shows `BUILD_LABEL` of the nightly app next to it. Review: added the issue forms `.github/ISSUE_TEMPLATE/` that Report a Problem… and About fill in; the `test` job takes the toolkit commit from the manifest ([dependencies](dependencies.md)). Second review: Report a Problem sends the ASCII User-Agent `Taberna/<version>`; with the nightly's build label (`·`) the header arrived garbled.
