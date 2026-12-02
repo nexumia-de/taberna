@@ -3,7 +3,7 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.330, at: 2026-12-01T01:30:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-01T15:30:00Z }
 ---
 
 Python, GTK4, libadwaita, libshumate (map, from the toolkit's shared
@@ -30,7 +30,12 @@ src/taberna/
     view.py              Shumate.SimpleMap, OSM source, attribution
     pins.py              one marker per place, selected state
   places/
-    __init__.py          Place dataclass and Provider interface
+    __init__.py          public names
+    place.py             Place, Position, BoundingBox
+    provider.py          Provider interface and its errors
+    fake.py              fake provider, answers from fake-places.json
+    fake-places.json     invented sample data, a few dozen places
+    registry.py          TABERNA_PROVIDER picks the provider
     foursquare.py        Foursquare client (first provider)
     tripadvisor.py       Tripadvisor client with per-star counts (M2)
     matching.py          same place across providers (M3)
@@ -66,6 +71,25 @@ tests/                   pytest, run by the `test` job (README: Tests)
 3. `rating` computes scores and applies filters.
 4. `map.pins` and `ui.results` show the same sorted list; selecting
    either selects both.
+
+# Providers
+
+`Provider` (`places/provider.py`) has `name`, `attribution`,
+`categories` and a blocking `search(box, category, cancellable)` that
+returns `Place` objects; the caller runs it off the main thread.
+Errors: `NoKey`, `KeyRejected`, `QuotaExceeded`, `NetworkError` and
+`SearchCancelled`, all `ProviderError`. `cancellable` is anything with
+`is_cancelled()`, so a `Gio.Cancellable` fits. A `BoundingBox` whose
+`west` is greater than its `east` crosses the 180th meridian. The
+`places` package does not import GTK and never writes results to disk.
+
+`TABERNA_PROVIDER=fake` selects the fake provider (`FakeProvider`): no
+network, no key. Its data is invented (34 places around an invented
+town, categories restaurant, cafe, bar, bakery and shop) and has what
+the Bayesian sort needs to show: places with 2 to 15 ratings at 4.8 to
+5.0, places with 400 to 3 100 ratings at 4.2 to 4.7, middling and bad
+ones, and two without ratings. Tests run against it
+(`tests/places/`).
 
 # Shared code
 

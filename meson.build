@@ -26,6 +26,15 @@ python.install_sources(
   'src/taberna/ui/preferences.py',
   subdir: 'taberna/ui',
 )
+python.install_sources(
+  'src/taberna/places/__init__.py',
+  'src/taberna/places/fake.py',
+  'src/taberna/places/fake-places.json',
+  'src/taberna/places/place.py',
+  'src/taberna/places/provider.py',
+  'src/taberna/places/registry.py',
+  subdir: 'taberna/places',
+)
 
 config = configuration_data()
 config.set('APP_ID', app_id)
