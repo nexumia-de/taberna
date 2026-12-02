@@ -23,8 +23,8 @@ metainfo, icon and licence directory renamed from the stable files in
 src/taberna/
   __main__.py            entry point
   config.py.in           APP_ID and BUILD_LABEL, written by meson
-  application.py         Adw.Application, actions, style sheet
-  window.py              main window: map page + result sheet
+  application.py         Adw.Application, actions (preferences, about, report-problem), style sheet
+  window.py              main window: one AdwNavigationView, header bar, main menu
   map/
     __init__.py          wiring
     view.py              Shumate.SimpleMap, OSM source, attribution
@@ -51,7 +51,8 @@ src/taberna/
     results.py           result list (bottom sheet)
     filters.py           filter page
     place.py             place page
-    preferences.py       provider key, style, defaults
+    preferences.py       Preferences dialog: provider key, style, defaults
+    about.py             About dialog: version and build label, links, release notes
   store/
     favourites.py        favourites (JSON in user data dir)
     settings.py          GSettings wrapper

@@ -2,3 +2,4 @@
 # fragments in changelog.d/, version in the metainfo, screenshots taken
 # by CI from the built Flatpak. Screenshots are added with the map (M1).
 metainfo = "data/de.nexumia.Taberna.metainfo.xml"
+version-files = ["meson.build", "src/taberna/__init__.py"]

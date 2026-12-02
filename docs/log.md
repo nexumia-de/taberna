@@ -3,10 +3,14 @@ type: Log
 title: Change log of the knowledge bundle
 description: What changed in docs/ and why, newest first.
 tags: [log]
-generated: { by: claude-code/2.1.330, at: 2026-12-01T15:30:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-02T21:00:00Z }
 ---
 
+## 2026-12-02
+* **Update**: app shell merged with main after #25: [dependencies](dependencies.md) lists the pytest pin once instead of twice.
+
 ## 2026-12-01
+* **Update**: app shell (issue #8): [architecture](architecture.md) lists `window.py`, `ui/about.py` and `ui/preferences.py`; [dependencies](dependencies.md) lists `phosh-toolkit` v0.9.1; the version is bumped in `meson.build` and `src/taberna/__init__.py` by `release.py prepare`, and the About dialog shows `BUILD_LABEL` of the nightly app next to it. Review: added the issue forms `.github/ISSUE_TEMPLATE/` that Report a Problem… and About fill in; the `test` job takes the toolkit commit from the manifest ([dependencies](dependencies.md)). Second review: Report a Problem sends the ASCII User-Agent `Taberna/<version>`; with the nightly's build label (`·`) the header arrived garbled.
 * **Code**: review of issue #13: `BoundingBox.contains` handles an area across the 180th meridian, and the fake provider's configured error no longer grows its traceback on every search; [architecture](architecture.md) notes the box rule.
 * **Code**: issue #13: `places` package with the `Place` model, the `Provider` interface and its errors, a fake provider with invented recorded data and `TABERNA_PROVIDER=fake`, with tests; [architecture](architecture.md) describes them.
 * **Design**: issue #10: the accent colour `#b4472c` was checked against the other apps' accents (nearest ΔE00 9.8) and for contrast (white on accent 5.41:1, accent text 6.2:1 light and 8.47:1 dark); it passes, so `data/style.css` and the icon stay. Result and ratios in [design](design.md).

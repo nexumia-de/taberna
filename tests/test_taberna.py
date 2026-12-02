@@ -17,3 +17,9 @@ def test_app_id():
 
 def test_version_is_dotted_numbers():
     assert re.fullmatch(r"\d+\.\d+\.\d+", taberna.VERSION)
+
+
+def test_user_agent_is_ascii_without_the_build_label():
+    # The nightly's build label ("main · 0fe52ac") is not valid in a header.
+    assert taberna.USER_AGENT.isascii()
+    assert taberna.USER_AGENT == f"Taberna/{taberna.VERSION} (+https://github.com/nexumia-de/taberna)"

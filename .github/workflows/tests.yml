@@ -14,12 +14,25 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The toolkit commit the manifest pins, so that tests and Flatpak use
+      # the same code also after the update check bumps the manifest.
+      - name: Read the phosh-toolkit pin
+        id: toolkit
+        run: |
+          commit=$(sed -n '/phosh-toolkit.git/,/commit:/s/^ *commit: *//p' de.nexumia.Taberna.yml)
+          [[ $commit =~ ^[0-9a-f]{40}$ ]] || { echo "::error::no phosh-toolkit commit in the manifest"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nexumia-de/phosh-toolkit
+          ref: ${{ steps.toolkit.outputs.commit }}
+          path: phosh-toolkit
       - name: Install dependencies
         run: |
           apt=(sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 -o Acquire::Retries=5)
           "${apt[@]}" update -q
           "${apt[@]}" install -y -q --no-install-recommends \
-            python3-pytest=7.4.4-1 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 \
+            python3-pytest=7.4.4-1 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-soup-3.0 \
             appstream desktop-file-utils dbus xvfb xauth
       - name: Validate metadata
         run: |
@@ -27,4 +40,6 @@ jobs:
           appstreamcli validate --no-net data/*.metainfo.xml
           grep -Eiq '^X-Purism-FormFactor=.*mobile;' data/*.desktop
       - name: Run tests
+        env:
+          PYTHONPATH: phosh-toolkit/lib
         run: dbus-run-session -- xvfb-run -a /usr/bin/python3 -m pytest -v

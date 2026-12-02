@@ -1,0 +1,129 @@
+"""The app shell: actions, main menu, About dialog and Preferences dialog."""
+
+from pathlib import Path
+from unittest import mock
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+
+gi = pytest.importorskip("gi")
+try:
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    gi.require_version("Soup", "3.0")
+except ValueError:
+    pytest.skip("GTK, libadwaita or libsoup typelibs missing", allow_module_level=True)
+
+from gi.repository import Adw, Gio  # noqa: E402
+
+import taberna  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture(scope="module")
+def app():
+    # The token never reaches the host's keyring in tests.
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setenv("PHOSH_TOOLKIT_TEST_KEYRING", "memory")
+        from taberna.application import Application
+
+        application = Application()
+        # Registering runs startup (actions, Adw init) as in the real app.
+        # One instance per module: its D-Bus object stays exported.
+        application.set_flags(application.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)
+        assert application.register(None)
+        yield application
+
+
+@pytest.mark.parametrize("name", ["preferences", "report-problem", "about"])
+def test_action_exists(app, name):
+    assert app.lookup_action(name) is not None
+
+
+@pytest.mark.parametrize(
+    ("form", "fields"),
+    [("bug.yml", ["what", "version", "device"]), ("feature.yml", ["problem"])],
+)
+def test_issue_forms_have_the_fields_the_report_fills_in(form, fields):
+    # Report a Problem… and About open these forms with the fields filled in
+    # (phosh-toolkit docs/feedback.md); GitHub drops unknown ones.
+    text = (ROOT / ".github" / "ISSUE_TEMPLATE" / form).read_text()
+    for field in fields:
+        assert f"id: {field}\n" in text
+    if "device" in fields:
+        assert "- Phone (Phosh)\n" in text and "- Desktop\n" in text
+
+
+def test_main_menu_entries():
+    from taberna import window
+
+    menu = window.main_menu()
+    entries = [
+        (
+            menu.get_item_attribute_value(i, "label").get_string(),
+            menu.get_item_attribute_value(i, "action").get_string(),
+        )
+        for i in range(menu.get_n_items())
+    ]
+    assert entries == [
+        ("_Preferences", "app.preferences"),
+        ("_Report a Problem…", "app.report-problem"),
+        ("_About Good Places", "app.about"),
+    ]
+
+
+def test_menu_actions_are_the_app_actions(app):
+    from taberna import window
+
+    for _, action in window.MENU:
+        assert app.lookup_action(action.removeprefix("app.")) is not None
+
+
+def test_window_has_one_navigation_view_with_the_main_page(app):
+    from taberna.window import Window
+
+    win = Window(app)
+    assert isinstance(win.navigation, Adw.NavigationView)
+    assert win.navigation.find_page("main") is not None
+    assert win.get_size_request() == (360, 294)
+
+
+def test_about_dialog_has_version_license_links_and_issue_form(app):
+    from taberna.ui import about
+
+    dialog = about.build()
+    assert dialog.get_version() == taberna.VERSION_LABEL
+    assert dialog.get_license_type().value_nick == "agpl-3-0"
+    assert dialog.get_application_name() == "Good Places"
+    query = parse_qs(urlsplit(dialog.get_issue_url()).query)
+    assert "github.com/nexumia-de/taberna/issues/new" in dialog.get_issue_url()
+    assert query["template"] == ["bug.yml"]
+    assert query["version"] == [taberna.VERSION_LABEL]
+
+
+def test_about_dialog_shows_the_build_label_of_a_nightly(app):
+    from taberna.ui import about
+
+    with mock.patch.object(about, "VERSION_LABEL", "0.0.0 (main · 0fe52ac)"):
+        assert about.build().get_version() == "0.0.0 (main · 0fe52ac)"
+
+
+def test_preferences_dialog_is_an_empty_preferences_dialog():
+    from taberna.ui import preferences
+
+    with mock.patch.object(Adw.PreferencesDialog, "present") as present:
+        dialog = preferences.present(None)
+    present.assert_called_once()
+    assert isinstance(dialog, Adw.PreferencesDialog)
+
+
+def test_about_and_preferences_actions_open_their_dialogs(app):
+    with (
+        mock.patch("taberna.application.about.present") as about_present,
+        mock.patch("taberna.application.preferences.present") as prefs_present,
+    ):
+        app.lookup_action("about").activate(None)
+        app.lookup_action("preferences").activate(None)
+    about_present.assert_called_once()
+    prefs_present.assert_called_once()
