@@ -6,8 +6,9 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 
-from phosh_toolkit import feedback, http  # noqa: E402
+from phosh_toolkit import feedback, http, style  # noqa: E402
 from taberna import APP_ID, NAME, REPO, USER_AGENT, VERSION_LABEL  # noqa: E402
+from taberna.store.settings import Store  # noqa: E402
 from taberna.ui import about, preferences  # noqa: E402
 from taberna.window import Window  # noqa: E402
 
@@ -17,11 +18,13 @@ STYLE = "/app/share/de.nexumia.Taberna/style.css"
 class Application(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        self.store = Store()
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
         # Only in the primary instance: a second launch just activates it.
         self._add_actions()
+        self._apply_style()
         if not Gio.File.new_for_path(STYLE).query_exists():
             return
         provider = Gtk.CssProvider()
@@ -33,6 +36,9 @@ class Application(Adw.Application):
     def do_activate(self) -> None:
         window = self.props.active_window or Window(self)
         window.present()
+
+    def _apply_style(self) -> None:
+        style.apply(self.store.load().style)
 
     def _add_actions(self) -> None:
         for name, handler in (("preferences", self._on_preferences), ("about", self._on_about)):
@@ -46,7 +52,7 @@ class Application(Adw.Application):
         )
 
     def _on_preferences(self, *_) -> None:
-        preferences.present(self.props.active_window)
+        preferences.present(self.props.active_window, self.store)
 
     def _on_about(self, *_) -> None:
         about.present(self.props.active_window)
