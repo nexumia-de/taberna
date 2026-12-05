@@ -3,7 +3,7 @@ type: Concept
 title: Data sources
 description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map. Google, Foursquare and TomTom were checked on 2026-12-01 (provider terms check), Tripadvisor Terra on 2026-12-03 (below); Yelp is not yet.
 tags: [data, api, terms, ratings]
-generated: { by: claude-code/2.1.330, at: 2026-12-03T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-05T12:00:00Z }
 sources:
   - id: gmp-terms
     resource: https://cloud.google.com/maps-platform/terms/maps-service-terms
@@ -55,7 +55,7 @@ sources:
     title: Terra, Location Details (read 2026-12-03, updated 2026-09-28)
   - id: ta-allowlist
     resource: https://docs.terra.tripadvisor.com/docs/guide-for-managing-allowed-locations
-    title: Terra, How to Manage your Allowlist (read 2026-12-03)
+    title: Terra, How to Manage your Allowlist (read 2026-12-03, updated 2026-11-03)
 ---
 
 The map is OpenStreetMap; ratings must come from elsewhere. Only
@@ -75,7 +75,7 @@ checked on the provider's own page before implementation.
 | Foursquare Places API | 0–10, Premium field[^fsq-fields] | yes (`stats.total_ratings`, Premium) | no | rating and count are Premium: $18.75 per 1000 calls, no free calls[^fsq-pricing] | allowed with "Powered by Foursquare"; no mixing with other signals, no caching ([terms](provider-terms.md)) |
 | TomTom Search / Places Search | none | none | no | free allowance | not applicable: no rating data |
 | Yelp Fusion API | 1–5 | yes | no | free access ended 2024; paid plans or trial[^yelp-tc] | to confirm |
-| Tripadvisor Terra (the legacy Content API is deprecated) | 1–5 | yes (`traveler_ratings.overall.count`) | yes, count per star (`traveler_ratings.breakdowns`), restaurants, attractions and hotels | first 1,000 billable entities of the account free once, then $0.015 each; payment method needed (to confirm) | **no for the planned use**: re-sorting by our own score and other uses are forbidden, no caching ([check](#tripadvisor-terra-checked-on-2026-12-03)) |
+| Tripadvisor Terra (the legacy Content API is deprecated) | 1–5 | yes (`traveler_ratings.overall.count`) | yes, count per star (`traveler_ratings.breakdowns`), restaurants, attractions and hotels; whether the Discover package returns it is to confirm | first 1,000 billable entities of the account free once, then $0.015 each; payment method needed (to confirm) | **no for the planned use**: re-sorting by our own score and other uses are forbidden, no caching ([check](#tripadvisor-terra-checked-on-2026-12-03)) |
 | OpenStreetMap / Overpass | none | – | – | free | yes |
 
 # Decision for M1 and the result of the terms check
@@ -117,8 +117,8 @@ no search snippets); quotes are verbatim, `updatedAt` is the date in
 the page's front matter. Not legal advice. **Result: the planned use is
 not allowed. Per-star counts exist, but Tripadvisor's terms forbid
 re-sorting by our own score and a score computed from its data, and
-allow no caching. Question for the owner:
-[issue #58](https://github.com/nexumia-de/taberna/issues/58).**
+allow no caching. The owner decided on 2026-12-04: no Tripadvisor for
+now ([issue #58](https://github.com/nexumia-de/taberna/issues/58#issuecomment-7421865400)).**
 
 ## What the "Content API" is now
 
@@ -132,7 +132,7 @@ account and key will not be associated with the new one".[^ta-faq] The
 replacement is **Terra**, "Tripadvisor's comprehensive content delivery
 platform for partners", sold in tiered packages; the self-service entry
 package is **Discover**.[^ta-terra] The Master Terms below "are
-applicable for partners who leverage our Discover package. All other
+applicable for partners who leverage our Discover tiered package. All other
 customers should refer to their individually agreed terms with
 Tripadvisor."[^ta-terms] Sign-up is at tripadvisor.com/developers, which
 answered HTTP 403 to every automated request, so the sign-up form
@@ -153,7 +153,11 @@ restaurant or an attraction"; the nearby filter `category` takes
 is no shop kind**; whether a shop appears as an attraction was not
 checkable without a key. The catalog endpoints return "only the lightweight
 catalog projection of a Location": `overall_rating` with its count, no
-star counts.[^ta-catalog-nearby]
+star counts.[^ta-catalog-nearby] No page says which fields each package
+returns: Discover "gets you our most common, factual Location content,
+and a limited number of UGC (User Generated Content) such as Reviews and
+Photos".[^ta-terra] Whether a Discover key gets `breakdowns` must be
+confirmed with the first real call.
 
 ## Map, list, attribution, logo, links
 
@@ -244,8 +248,9 @@ between them in preferences would be allowed by these clauses.
   20 results costs 20 entities ($0.30), a full area of 60 results
   $0.90.[^ta-pricing]
 - Area search exists: `GET /locations/nearby` takes a bounding box or a
-  centre with a radius of at most 8 km, `size` at most 20, and "a single
-  center point returns at most 60 Locations"; sorting by distance is
+  centre with a radius of at most 8 km, `size` at most 20, and the
+  offset "must not exceed 40", so "a single center point returns at most
+  60 Locations" (a bounding box too); sorting by distance is
   for radius searches only. The catalog variant has no offset limit but
   returns no star counts.[^ta-nearby][^ta-catalog-nearby]
 - Rate: "1 request per second", burst 5, for the search and nearby
@@ -268,9 +273,12 @@ spot check of five places needs a key; none exists yet (#26).
 
 ## Consequences
 
-- #29 (the client) stays `blocked`: the trimmed score cannot be shown or
-  used for sorting under these terms. The owner chooses
-  ([issue #58](https://github.com/nexumia-de/taberna/issues/58)).
+- The trimmed score cannot be shown or used for sorting under these
+  terms. The owner's answer on 2026-12-04
+  ([issue #58](https://github.com/nexumia-de/taberna/issues/58#issuecomment-7421865400)):
+  no Tripadvisor for now; the trimmed score (#31, #32) stays out until a
+  provider allows it, #29 (the client) and #30 are to be closed, and work
+  continues with the Bayesian score on Foursquare.
 - Any Tripadvisor work needs a Terra account and key; the earlier plan
   of a "Content API" key with a free allowance is obsolete.
 

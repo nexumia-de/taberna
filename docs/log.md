@@ -3,8 +3,11 @@ type: Log
 title: Change log of the knowledge bundle
 description: What changed in docs/ and why, newest first.
 tags: [log]
-generated: { by: claude-code/2.1.330, at: 2026-12-03T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-05T12:00:00Z }
 ---
+
+## 2026-12-05
+* **Review**: PR #59 (issue #28): [data sources](data-sources.md) quotes checked again against Tripadvisor's pages; one quote corrected ("Discover tiered package"), the allowlist page date, the nearby offset limit and the open question whether Discover returns `breakdowns` added; the owner's answer on #58 (no Tripadvisor for now) recorded there and in [open questions](open-questions.md).
 
 ## 2026-12-03
 * **Research**: issue #28, Tripadvisor's terms read on its own pages: [data sources](data-sources.md) has a new section with the quoted answers. The legacy Content API is deprecated (replaced by Terra Discover); per-star counts exist, but the Master Terms forbid sorting by our own score (3.4.2(d)), allow only the Location ID to be stored, and forbid user-generated content on the same screen (3.4.5). Comparison table and [open questions](open-questions.md) updated; issue #58 asks the owner.

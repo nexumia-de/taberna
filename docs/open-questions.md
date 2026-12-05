@@ -1,13 +1,16 @@
 ---
 type: Concept
 title: Open questions
-description: Decisions the owner has made before or during M1 and the ones still open, with the answers and where they are recorded.
+description: Decisions the owner has made before or during M1 and after it, with the answers and where they are recorded.
 tags: [planning, owner]
-generated: { by: claude-code/2.1.330, at: 2026-12-03T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-05T12:00:00Z }
 sources:
   - id: issue-1
     resource: https://github.com/nexumia-de/taberna/issues/1#issuecomment-7262046067
     title: Issue #1, the owner's answers (2026-11-29)
+  - id: issue-58
+    resource: https://github.com/nexumia-de/taberna/issues/58#issuecomment-7421865400
+    title: Issue #58, the owner's answer on Tripadvisor (2026-12-04)
 ---
 
 1. **First rating provider**: answered 2026-11-30 in issue #3: **Foursquare
@@ -36,10 +39,13 @@ sources:
 7. **M2 to M4**: every goal is an issue since 2026-11-30; the owner's
    answers on Tripadvisor in M2, the confidence steps, favourites and
    offline results: [decision](decisions/m2-m4-plan.md).
-8. **Tripadvisor terms** (issue #28, read 2026-12-03, open for the owner):
-   per-star counts exist, but the Master Terms forbid re-sorting by our
-   own score, and caching and mixing with Foursquare ([terms
-   check](data-sources.md#tripadvisor-terra-checked-on-2026-12-03));
-   issue #58 asks which way to go.
+8. **Tripadvisor terms** (issue #28, read 2026-12-03): per-star counts
+   exist, but the Master Terms forbid re-sorting by our own score, and
+   caching and mixing with Foursquare ([terms
+   check](data-sources.md#tripadvisor-terra-checked-on-2026-12-03)).
+   Answered 2026-12-04 in issue #58: **no Tripadvisor for now**; the
+   trimmed score stays out until a provider allows it, #29 and #30 are to be
+   closed, work continues with the Bayesian score on Foursquare.[^issue-58]
 
 [^issue-1]: Issue #1, the owner's answers (2026-11-29)
+[^issue-58]: Issue #58, the owner's answer on Tripadvisor (2026-12-04)
