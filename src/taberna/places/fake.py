@@ -8,9 +8,17 @@ import json
 from pathlib import Path
 
 from taberna.places.place import BoundingBox, Place, Position
-from taberna.places.provider import Cancellable, ProviderError, SearchCancelled
+from taberna.places.provider import (
+    Cancellable,
+    KeyHelp,
+    KeyRejected,
+    ProviderError,
+    SearchCancelled,
+)
 
 DATA = Path(__file__).with_name("fake-places.json")
+# The only key the keyed fake provider accepts.
+SAMPLE_KEY = "sample-key"
 
 
 def _load() -> list[Place]:
@@ -38,16 +46,30 @@ class FakeProvider:
     """Answers from `fake-places.json`; every place there is invented.
 
     `error` makes every search raise it, to try the error states of the
-    UI without a real provider.
+    UI without a real provider. `requires_key` makes it behave like a
+    provider with a key: the only key it accepts is `SAMPLE_KEY`.
     """
 
     name = "Sample data"
     attribution = "Invented sample data, not real places"
+    key_help = KeyHelp(
+        text=f"Any real provider needs your own key. This sample provider accepts {SAMPLE_KEY}.",
+        link_label="Sample Data Page",
+        url="https://example.org/sample-data",
+    )
 
-    def __init__(self, error: ProviderError | None = None):
+    def __init__(self, error: ProviderError | None = None, requires_key: bool = False):
+        self.id = "fake-key" if requires_key else "fake"
+        self.requires_key = requires_key
         self._places = _load()
         self._error = error
         self.categories = tuple(sorted({place.category for place in self._places}))
+
+    def check_key(self, key: str) -> None:
+        if self._error is not None:
+            raise self._error.with_traceback(None)
+        if key != SAMPLE_KEY:
+            raise KeyRejected("The sample provider only accepts " + SAMPLE_KEY + ".")
 
     def search(
         self,

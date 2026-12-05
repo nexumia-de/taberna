@@ -1,5 +1,6 @@
 """The interface every rating provider implements, and its errors."""
 
+from dataclasses import dataclass
 from typing import Protocol
 
 from taberna.places.place import BoundingBox, Place
@@ -35,6 +36,15 @@ class Cancellable(Protocol):
     def is_cancelled(self) -> bool: ...
 
 
+@dataclass(frozen=True)
+class KeyHelp:
+    """How the user gets a key: shown under the key row in the preferences."""
+
+    text: str
+    link_label: str
+    url: str
+
+
 class Provider(Protocol):
     """One rating provider.
 
@@ -44,11 +54,24 @@ class Provider(Protocol):
     `cancellable` is cancelled and another `ProviderError` on the
     failures above. Results are never written to disk
     (docs/data-sources.md, "Rules for any provider").
+
+    A provider that `requires_key` works only with the user's own key;
+    `check_key` makes one cheap request with a key the user just typed,
+    before it is kept (`store/keys.py` keeps it).
     """
 
+    id: str
     name: str
     attribution: str
     categories: tuple[str, ...]
+    requires_key: bool
+    key_help: KeyHelp
+
+    def check_key(self, key: str) -> None:
+        """Blocks like `search`; returns when `key` works, else raises
+        `KeyRejected`, `QuotaExceeded` or `NetworkError` with a message
+        for the user."""
+        ...
 
     def search(
         self,

@@ -91,6 +91,20 @@ def test_window_has_one_navigation_view_with_the_main_page(app):
     assert win.get_size_request() == (360, 294)
 
 
+def test_window_swaps_the_key_request_for_the_page_when_the_key_is_saved(app, keys):
+    from taberna.places import FakeProvider
+    from taberna.window import Window
+
+    provider = FakeProvider(requires_key=True)
+    with mock.patch.object(app, "provider", provider), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        assert win.main.get_child().get_content().get_title() == "Add Your Key"
+        keys.set(provider.id, "sample-key")
+        assert win.main.get_child().get_content().get_title() == "Good Places"
+        keys.clear(provider.id)
+        assert win.main.get_child().get_content().get_title() == "Add Your Key"
+
+
 def test_about_dialog_has_version_license_links_and_issue_form(app):
     from taberna.ui import about
 
@@ -111,14 +125,14 @@ def test_about_dialog_shows_the_build_label_of_a_nightly(app):
         assert about.build().get_version() == "0.0.0 (main · 0fe52ac)"
 
 
-def test_preferences_dialog_has_the_style_row_showing_the_stored_style(tmp_path):
+def test_preferences_dialog_has_the_style_row_showing_the_stored_style(tmp_path, keys):
     from taberna.store.settings import Store
     from taberna.ui import preferences
 
     store = Store(tmp_path / "settings.json")
     store.set_style("dark")
     with mock.patch.object(Adw.PreferencesDialog, "present") as present:
-        dialog = preferences.present(None, store)
+        dialog = preferences.present(None, store, None, keys)
     present.assert_called_once()
     assert isinstance(dialog, Adw.PreferencesDialog)
     row = _find(dialog.get_visible_page(), Adw.ComboRow)
@@ -126,7 +140,7 @@ def test_preferences_dialog_has_the_style_row_showing_the_stored_style(tmp_path)
     assert row.get_selected() == 2
 
 
-def test_choosing_a_style_applies_it_at_once_and_keeps_it(tmp_path):
+def test_choosing_a_style_applies_it_at_once_and_keeps_it(tmp_path, keys):
     from taberna.store.settings import Store
     from taberna.ui import preferences
 
@@ -135,7 +149,10 @@ def test_choosing_a_style_applies_it_at_once_and_keeps_it(tmp_path):
     store = Store(tmp_path / "settings.json")
     try:
         with mock.patch.object(Adw.PreferencesDialog, "present"):
-            row = _find(preferences.present(None, store).get_visible_page(), Adw.ComboRow)
+            row = _find(
+                preferences.present(None, store, None, keys).get_visible_page(),
+                Adw.ComboRow,
+            )
         row.set_selected(1)
         assert manager.get_color_scheme() == Adw.ColorScheme.FORCE_LIGHT
         assert Store(tmp_path / "settings.json").load().style == "light"
