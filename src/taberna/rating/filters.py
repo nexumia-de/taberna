@@ -12,7 +12,7 @@ from typing import NamedTuple
 
 from taberna.places.distance import distance_metres
 from taberna.places.place import Place, Position
-from taberna.rating.bayes import bayesian_scores
+from taberna.rating.bayes import bayesian_score, confidence_weight, prior_mean
 
 
 class SortOrder(Enum):
@@ -30,6 +30,14 @@ class FilterSettings:
     min_count: int | None = 20
     min_score: float | None = None
     sort: SortOrder = SortOrder.SCORE
+
+    def __post_init__(self):
+        for name in ("min_rating", "min_score"):
+            value = getattr(self, name)
+            if value is not None and not 0 <= value <= 5:
+                raise ValueError(f"{name} {value} is outside 0-5")
+        if self.min_count is not None and self.min_count < 0:
+            raise ValueError(f"min_count {self.min_count} is negative")
 
 
 class RankedPlace(NamedTuple):
@@ -56,16 +64,17 @@ def rank(
     measured from; sorting by distance needs it.
 
     Places without rating are hidden by a minimum rating and come last
-    in every sort order otherwise. Ties keep the order of `places`.
+    in every sort order otherwise; in score order, rated places without
+    score come just before them. Ties keep the order of `places`.
     """
     if settings.sort is SortOrder.DISTANCE and origin is None:
         raise ValueError("sorting by distance needs an origin")
     places = list(places)
-    scores = bayesian_scores(places)
+    prior, weight = prior_mean(places), confidence_weight(places)
     ranked = [
         RankedPlace(
             p,
-            scores[p.id],
+            bayesian_score(p.rating, p.count, prior, weight),
             None if origin is None else distance_metres(origin, p.position),
         )
         for p in places
@@ -97,7 +106,7 @@ def _high_first(value: float | None, rated: bool = True) -> tuple[bool, float]:
 
 
 _SORT_KEYS = {
-    SortOrder.SCORE: lambda r: _high_first(r.score),
+    SortOrder.SCORE: lambda r: (r.place.rating is None, *_high_first(r.score)),
     SortOrder.RATING: lambda r: _high_first(r.place.rating),
     SortOrder.COUNT: lambda r: _high_first(r.place.count, r.place.rating is not None),
     SortOrder.DISTANCE: lambda r: (r.place.rating is None, r.distance),

@@ -44,8 +44,9 @@ without score by a minimum score.
 | count | most first |
 | distance | nearest first, from the origin the UI passes |
 
-In every order, places without rating come last. Ties keep the order
-the provider returned.
+In every order, places without rating come last; in score order, a
+place with a rating but no ratings behind it (no score) comes just
+before them. Ties keep the order the provider returned.
 
 `rank(places, settings, origin)` in `src/taberna/rating/filters.py` is
 the one function the UI calls: it takes all results of the search,

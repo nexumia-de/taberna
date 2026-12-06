@@ -211,3 +211,37 @@ def test_ties_among_places_without_rating_keep_the_input_order():
 
 def test_rank_accepts_any_iterable():
     assert ids(rank(iter([place("a"), place("b")]), NOTHING)) == ["a", "b"]
+
+
+def test_score_order_puts_rated_places_without_score_before_unrated():
+    places = [place("none", None, 0), place("zero", 4.9, 0), place("a", 4.0)]
+    assert ids(rank(places, NOTHING)) == ["a", "zero", "none"]
+
+
+def test_places_sharing_an_id_keep_their_own_score():
+    places = [place("x", 4.9, 500), place("x", 3.0, 25)]
+    first, second = rank(places, NOTHING)
+    assert first.place.rating == 4.9
+    assert first.score > second.score
+
+
+# Settings
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"min_rating": 5.1},
+        {"min_rating": -0.1},
+        {"min_score": 40.0},
+        {"min_count": -1},
+    ],
+)
+def test_settings_outside_the_range_are_rejected(wrong):
+    with pytest.raises(ValueError):
+        FilterSettings(**wrong)
+
+
+def test_settings_at_the_limits_are_accepted():
+    FilterSettings(min_rating=0.0, min_count=0, min_score=5.0)
+    FilterSettings(min_rating=5.0, min_score=0.0)
