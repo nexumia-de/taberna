@@ -3,7 +3,7 @@ type: Concept
 title: Rating maths
 description: Filters, Bayesian score and trimmed score used to rank places, with formulas, defaults and worked examples.
 tags: [rating, score, algorithm]
-generated: { by: claude-code/2.1.330, at: 2026-12-02T22:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-06T12:00:00Z }
 sources:
   - id: imdb
     resource: https://en.wikipedia.org/wiki/Bayesian_average
@@ -31,6 +31,27 @@ Applied before sorting; each can be switched off.
 | minimum rating | 4.0 | on the raw rating |
 | minimum count | 20 | hides places with too few ratings to judge |
 | minimum score | off | on the Bayesian score |
+
+A place without rating is hidden by a minimum rating, and a place
+without score by a minimum score.
+
+# Sort orders
+
+| Order | Direction |
+|---|---|
+| score (default) | highest first |
+| rating | highest first |
+| count | most first |
+| distance | nearest first, from the origin the UI passes |
+
+In every order, places without rating come last. Ties keep the order
+the provider returned.
+
+`rank(places, settings, origin)` in `src/taberna/rating/filters.py` is
+the one function the UI calls: it takes all results of the search,
+computes `m` and `C` from them before filtering, applies the filters and
+the sort order of `FilterSettings`, and returns each kept place with its
+score and its distance in metres. Open now and price level are M2.
 
 # Bayesian score (always available)
 
