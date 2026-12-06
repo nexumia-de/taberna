@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-06T12:00:00Z }
 ---
 
 ## 2026-12-06
+* **Update**: the reusable workflows and the pre-commit hooks of phosh-toolkit are pinned to v0.10.0 (`3cf8d3f`, before v0.9.1). Its Flatpak workflow takes each screenshot once (phone, light) on a pull request instead of at every size and colour scheme, and a newer push cancels the builds of the older one; release pull requests, pushes to the default branch and tags are unchanged. The `phosh-toolkit` module in the manifest stays at its tag.
 * **Review**: PR #62 (issue #7): [rating maths](rating.md) says where a rated place without score goes in score order; `rank()` scores each place itself, so places sharing an id keep their own score, and `FilterSettings` rejects limits outside 0-5 and negative counts.
 * **Code**: issue #7: `rating/filters.py` with `FilterSettings`, the sort orders and `rank()`, and `places/distance.py`, with tests; [rating maths](rating.md) describes the sort orders and where places without rating go, [architecture](architecture.md) lists the files.
 
