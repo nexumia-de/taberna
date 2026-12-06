@@ -32,6 +32,7 @@ src/taberna/
   places/
     __init__.py          public names
     place.py             Place, Position, BoundingBox
+    distance.py          distance between two positions (haversine)
     provider.py          Provider interface and its errors
     fake.py              fake provider, answers from fake-places.json
     fake-places.json     invented sample data, a few dozen places
@@ -44,7 +45,7 @@ src/taberna/
     __init__.py          public functions
     bayes.py             Bayesian score
     trimmed.py           trimmed score from a histogram (M2)
-    filters.py           filter settings and application
+    filters.py           filter settings, sort orders, rank()
     combined.py          combined score over providers (M3)
     hints.py             suspicion hints (M4)
   ui/

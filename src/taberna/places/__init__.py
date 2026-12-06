@@ -1,5 +1,6 @@
 """Places: the Place model, the Provider interface and the providers."""
 
+from taberna.places.distance import distance_metres
 from taberna.places.fake import FakeProvider
 from taberna.places.place import BoundingBox, Place, Position
 from taberna.places.provider import (
@@ -27,5 +28,6 @@ __all__ = [
     "ProviderError",
     "QuotaExceeded",
     "SearchCancelled",
+    "distance_metres",
     "provider_from_environment",
 ]

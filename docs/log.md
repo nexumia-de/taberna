@@ -3,8 +3,12 @@ type: Log
 title: Change log of the knowledge bundle
 description: What changed in docs/ and why, newest first.
 tags: [log]
-generated: { by: claude-code/2.1.330, at: 2026-12-05T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-06T12:00:00Z }
 ---
+
+## 2026-12-06
+* **Review**: PR #62 (issue #7): [rating maths](rating.md) says where a rated place without score goes in score order; `rank()` scores each place itself, so places sharing an id keep their own score, and `FilterSettings` rejects limits outside 0-5 and negative counts.
+* **Code**: issue #7: `rating/filters.py` with `FilterSettings`, the sort orders and `rank()`, and `places/distance.py`, with tests; [rating maths](rating.md) describes the sort orders and where places without rating go, [architecture](architecture.md) lists the files.
 
 ## 2026-12-05
 * **Review**: PR #59 (issue #28): [data sources](data-sources.md) quotes checked again against Tripadvisor's pages; one quote corrected ("Discover tiered package"), the allowlist page date, the nearby offset limit and the open question whether Discover returns `breakdowns` added; the owner's answer on #58 (no Tripadvisor for now) recorded there and in [open questions](open-questions.md).

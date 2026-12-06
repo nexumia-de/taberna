@@ -1,0 +1,113 @@
+"""Filters and sort orders of the results (docs/rating.md, "Filters").
+
+`rank()` is the one function the UI calls: it takes all results of the
+current search and the filter settings and returns what the result
+list shows, with score and distance per place.
+"""
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from enum import Enum
+from typing import NamedTuple
+
+from taberna.places.distance import distance_metres
+from taberna.places.place import Place, Position
+from taberna.rating.bayes import bayesian_score, confidence_weight, prior_mean
+
+
+class SortOrder(Enum):
+    SCORE = "score"
+    RATING = "rating"
+    COUNT = "count"
+    DISTANCE = "distance"
+
+
+@dataclass(frozen=True)
+class FilterSettings:
+    """What the user filters and sorts by; None switches a filter off."""
+
+    min_rating: float | None = 4.0
+    min_count: int | None = 20
+    min_score: float | None = None
+    sort: SortOrder = SortOrder.SCORE
+
+    def __post_init__(self):
+        for name in ("min_rating", "min_score"):
+            value = getattr(self, name)
+            if value is not None and not 0 <= value <= 5:
+                raise ValueError(f"{name} {value} is outside 0-5")
+        if self.min_count is not None and self.min_count < 0:
+            raise ValueError(f"min_count {self.min_count} is negative")
+
+
+class RankedPlace(NamedTuple):
+    """One place of the result list.
+
+    `score` is None when the place has no score (shown as "-");
+    `distance` is in metres, None when `rank()` got no origin.
+    """
+
+    place: Place
+    score: float | None
+    distance: float | None
+
+
+def rank(
+    places: Iterable[Place],
+    settings: FilterSettings = FilterSettings(),
+    origin: Position | None = None,
+) -> list[RankedPlace]:
+    """Filter and sort the results of one search.
+
+    `places` are all results before any filter, because the prior and
+    weight of the score come from them. `origin` is where distances are
+    measured from; sorting by distance needs it.
+
+    Places without rating are hidden by a minimum rating and come last
+    in every sort order otherwise; in score order, rated places without
+    score come just before them. Ties keep the order of `places`.
+    """
+    if settings.sort is SortOrder.DISTANCE and origin is None:
+        raise ValueError("sorting by distance needs an origin")
+    places = list(places)
+    prior, weight = prior_mean(places), confidence_weight(places)
+    ranked = [
+        RankedPlace(
+            p,
+            bayesian_score(p.rating, p.count, prior, weight),
+            None if origin is None else distance_metres(origin, p.position),
+        )
+        for p in places
+    ]
+    kept = [r for r in ranked if _passes(r, settings)]
+    return sorted(kept, key=_SORT_KEYS[settings.sort])
+
+
+def _passes(ranked: RankedPlace, settings: FilterSettings) -> bool:
+    place = ranked.place
+    if settings.min_rating is not None and (
+        place.rating is None or place.rating < settings.min_rating
+    ):
+        return False
+    if settings.min_count is not None and place.count < settings.min_count:
+        return False
+    if settings.min_score is not None and (
+        ranked.score is None or ranked.score < settings.min_score
+    ):
+        return False
+    return True
+
+
+def _high_first(value: float | None, rated: bool = True) -> tuple[bool, float]:
+    """A sort key: high values first, unrated places and None last."""
+    if value is None or not rated:
+        return (True, 0.0)
+    return (False, -value)
+
+
+_SORT_KEYS = {
+    SortOrder.SCORE: lambda r: (r.place.rating is None, *_high_first(r.score)),
+    SortOrder.RATING: lambda r: _high_first(r.place.rating),
+    SortOrder.COUNT: lambda r: _high_first(r.place.count, r.place.rating is not None),
+    SortOrder.DISTANCE: lambda r: (r.place.rating is None, r.distance),
+}
