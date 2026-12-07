@@ -95,8 +95,9 @@ When the window opens, `ProviderKeys.load` asks in a worker
 (`phosh_toolkit.tasks`): a locked keyring holds the lookup until its
 unlock prompt is answered, and the window must not wait for it. Until
 the keyring has answered, the main page shows its normal content, not
-"Add Your Key". The Preferences read the key directly (`get`): they open on the user's
-request, usually after the lookup. A key is never in `settings.json`, the repository, a log line
+"Add Your Key". Preferences opened before that say "Looking up the
+key…" and join the same lookup (`load` runs at most one per provider)
+instead of asking the keyring on the main thread. A key is never in `settings.json`, the repository, a log line
 (only provider id and "stored"/"removed" are logged) or a problem
 report (a report holds only the user's text, version and device).
 `PHOSH_TOOLKIT_TEST_KEYRING=memory` keeps tests and screenshots away

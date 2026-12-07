@@ -50,7 +50,21 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
         self._remove.connect("activated", self._on_remove)
         self.add(self._remove)
 
-        self._show_stored()
+        # Until the keyring answers (a locked one waits for its unlock
+        # prompt), the dialog must not block on `get`.
+        self._looking = not keys.known(provider.id)
+        if self._looking:
+            self._remove.set_sensitive(False)
+            self._say("Looking up the key…")
+            keys.load(provider.id, self._on_loaded)
+        else:
+            self._show_stored()
+
+    def _on_loaded(self) -> None:
+        # A key saved meanwhile already shows its own status.
+        if self._looking:
+            self._looking = False
+            self._show_stored()
 
     def _show_stored(self) -> None:
         stored = self._keys.get(self._provider.id) is not None
@@ -101,6 +115,7 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
             self._say("The key could not be checked.", ERROR)
 
     def _keep(self, key: str) -> None:
+        self._looking = False
         self._keys.set(self._provider.id, key)
         self._entry.set_text("")
         self._remove.set_sensitive(True)

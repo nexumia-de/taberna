@@ -34,6 +34,8 @@ class ProviderKeys:
         for provider in providers:
             self._keyring.labels.setdefault(self._kind(provider.id), label(provider))
         self._known: dict[str, str | None] = {}
+        # Callbacks of the lookups still running, per provider id.
+        self._waiting: dict[str, list[Callable[[], None]]] = {}
         self._listeners: list[Callable[[], None]] = []
 
     @staticmethod
@@ -43,16 +45,27 @@ class ProviderKeys:
     def _lookup(self, provider_id: str) -> str | None:
         return self._keyring.lookup(self._kind(provider_id)) or None
 
-    def load(self, provider_id: str) -> None:
-        """Look the key up in a worker; listeners hear when it is known."""
-        if provider_id not in self._known:
+    def load(self, provider_id: str, done: Callable[[], None] | None = None) -> None:
+        """Look the key up in a worker unless it is known, at most one
+        lookup per provider at a time; then call `done`. Listeners hear
+        when the lookup made the key known."""
+        if provider_id in self._known:
+            if done is not None:
+                done()
+            return
+        running = provider_id in self._waiting
+        self._waiting.setdefault(provider_id, []).extend([done] if done else [])
+        if not running:
             tasks.run(self._lookup, lambda key, _: self._loaded(provider_id, key), provider_id)
 
     def _loaded(self, provider_id: str, key: str | None) -> None:
+        waiting = self._waiting.pop(provider_id, [])
         # A key set or cleared while the lookup ran is newer.
         if provider_id not in self._known:
             self._known[provider_id] = key
             self._changed()
+        for done in waiting:
+            done()
 
     def known(self, provider_id: str) -> bool:
         """Whether `get` answers without asking the keyring."""

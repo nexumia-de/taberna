@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
 ## 2026-12-07
+* **Review**: PR #66: [architecture](architecture.md#provider-key): Preferences opened while the keyring is still locked no longer ask it on the main thread; they say "Looking up the key…" and wait for the window's lookup, and `ProviderKeys.load` runs at most one lookup per provider.
 * **Code**: issue #61 (items 3 and 4): [architecture](architecture.md#provider-key): the window looks the provider key up in a worker, so a locked keyring no longer holds the window until its unlock prompt is answered; keys are then answered from memory. The keyring entry is named "Good Places <provider> key" instead of `provider-key-<id>`. Items 1 (say "Saved for this session only", needs nexumia-de/phosh-toolkit#96 and a toolkit tag) and 2 (test the Secret portal on Phosh) moved to issue #65.
 
 ## 2026-12-06
