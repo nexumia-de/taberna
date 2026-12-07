@@ -15,12 +15,15 @@ CONFIGURED = {"config.py.in"}
 INSTALL_SOURCES = re.compile(r"python\.install_sources\((.*?)\)", re.S)
 QUOTED = re.compile(r"'([^']*)'")
 SUBDIR = re.compile(r"subdir:\s*'([^']*)'")
+# A commented-out path is not installed; no path in meson.build has a '#'.
+COMMENT = re.compile(r"#[^\n]*")
 
 
 def _installed():
     """Map each file meson installs from src/ to the subdir it goes to."""
     installed = {}
-    for call in INSTALL_SOURCES.findall((ROOT / "meson.build").read_text()):
+    meson = COMMENT.sub("", (ROOT / "meson.build").read_text())
+    for call in INSTALL_SOURCES.findall(meson):
         subdir = SUBDIR.search(call).group(1)
         for path in QUOTED.findall(SUBDIR.sub("", call)):
             installed[path] = subdir
