@@ -3,8 +3,12 @@ type: Log
 title: Change log of the knowledge bundle
 description: What changed in docs/ and why, newest first.
 tags: [log]
-generated: { by: claude-code/2.1.330, at: 2026-12-06T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
+
+## 2026-12-07
+* **Review**: PR #66: [architecture](architecture.md#provider-key): Preferences opened while the keyring is still locked no longer ask it on the main thread; they say "Looking up the key…" and wait for the window's lookup, and `ProviderKeys.load` runs at most one lookup per provider.
+* **Code**: issue #61 (items 3 and 4): [architecture](architecture.md#provider-key): the window looks the provider key up in a worker, so a locked keyring no longer holds the window until its unlock prompt is answered; keys are then answered from memory. The keyring entry is named "Good Places <provider> key" instead of `provider-key-<id>`. Items 1 (say "Saved for this session only", needs nexumia-de/phosh-toolkit#96 and a toolkit tag) and 2 (test the Secret portal on Phosh) moved to issue #65.
 
 ## 2026-12-06
 * **Update**: the reusable workflows and the pre-commit hooks of phosh-toolkit are pinned to v0.10.0 (`3cf8d3f`, before v0.9.1). Its Flatpak workflow takes each screenshot once (phone, light) on a pull request instead of at every size and colour scheme, and a newer push cancels the builds of the older one; release pull requests, pushes to the default branch and tags are unchanged. The `phosh-toolkit` module in the manifest stays at its tag.

@@ -10,9 +10,12 @@ class FakeKeyring:
 
     def __init__(self):
         self.secrets = {}
+        self.labels = {}
+        self.stored_labels = {}
 
     def store(self, kind, value):
         self.secrets[kind] = value
+        self.stored_labels[kind] = self.labels.get(kind, kind)
 
     def lookup(self, kind):
         return self.secrets.get(kind)

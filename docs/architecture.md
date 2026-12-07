@@ -84,7 +84,20 @@ a provider key. It keeps one key per provider id in the keyring through
 `phosh_toolkit.keyring` (Secret Service; in the Flatpak libsecret uses
 the Secret portal, so the manifest needs no `--talk-name`). Without a
 keyring daemon the toolkit keeps the key in memory for the session
-only. A key is never in `settings.json`, the repository, a log line
+only; saying so in the Preferences and a test of the portal on Phosh are
+issue #65. The entry is named "Good Places <provider> key" (e.g. "Good
+Places Foursquare key"), the name Passwords and Keys shows outside the
+Flatpak; it is set when a key is saved, so an entry saved before keeps
+its old name `provider-key-<id>` until the key is saved again.
+
+Each key is asked of the keyring once and then answered from memory.
+When the window opens, `ProviderKeys.load` asks in a worker
+(`phosh_toolkit.tasks`): a locked keyring holds the lookup until its
+unlock prompt is answered, and the window must not wait for it. Until
+the keyring has answered, the main page shows its normal content, not
+"Add Your Key". Preferences opened before that say "Looking up the
+key…" and join the same lookup (`load` runs at most one per provider)
+instead of asking the keyring on the main thread. A key is never in `settings.json`, the repository, a log line
 (only provider id and "stored"/"removed" are logged) or a problem
 report (a report holds only the user's text, version and device).
 `PHOSH_TOOLKIT_TEST_KEYRING=memory` keeps tests and screenshots away
