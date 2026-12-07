@@ -227,6 +227,7 @@ def test_a_key_entered_once_is_used_after_a_restart_and_appears_in_no_report(
 def test_main_page_without_a_key_asks_for_it_with_a_button_to_the_preferences(keys, provider):
     from taberna import window
 
+    keys.get(provider.id)
     status = window.content(provider, keys)
     assert status.get_title() == "Add Your Key"
     button = status.get_child()
@@ -237,6 +238,7 @@ def test_main_page_without_a_key_asks_for_it_with_a_button_to_the_preferences(ke
 def test_main_page_shows_no_error_without_a_key(keys, provider):
     from taberna import window
 
+    keys.get(provider.id)
     status = window.content(provider, keys)
     assert "error" not in status.get_css_classes()
     assert "failed" not in status.get_description().lower()
@@ -244,6 +246,12 @@ def test_main_page_shows_no_error_without_a_key(keys, provider):
 
 @pytest.mark.parametrize("provider", [None, FakeProvider()], ids=["none", "no key needed"])
 def test_main_page_is_the_placeholder_where_no_key_is_needed(keys, provider):
+    from taberna import window
+
+    assert window.content(provider, keys).get_title() == "Good Places"
+
+
+def test_main_page_asks_for_no_key_before_the_keyring_answered(keys, provider):
     from taberna import window
 
     assert window.content(provider, keys).get_title() == "Good Places"

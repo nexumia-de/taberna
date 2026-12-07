@@ -1,7 +1,10 @@
 """The provider keys: kept per provider, over a restart, only in the keyring."""
 
 import logging
+from unittest import mock
 
+from taberna.places import FakeProvider
+from taberna.store import keys as keys_module
 from taberna.store.keys import ProviderKeys
 from taberna.store.settings import Store
 
@@ -59,3 +62,37 @@ def test_default_keyring_in_memory_mode_never_touches_the_host(monkeypatch):
     assert keys.get("fake-key") == KEY
     keys.clear("fake-key")
     assert keys.get("fake-key") is None
+
+
+def run_at_once(fn, done=None, *args):
+    done(fn(*args), None)
+
+
+def test_load_asks_the_keyring_once_and_tells_the_listeners(keyring):
+    keyring.secrets["provider-key-fake-key"] = KEY
+    keys = ProviderKeys(keyring)
+    heard = []
+    keys.connect(lambda: heard.append(keys.get("fake-key")))
+    assert not keys.known("fake-key")
+    with mock.patch.object(keys_module.tasks, "run", run_at_once):
+        keys.load("fake-key")
+    assert keys.known("fake-key")
+    assert heard == [KEY]
+    keyring.secrets.clear()
+    assert keys.get("fake-key") == KEY
+
+
+def test_a_key_saved_while_the_lookup_runs_is_kept(keys):
+    pending = []
+    with mock.patch.object(keys_module.tasks, "run", lambda *call: pending.append(call)):
+        keys.load("fake-key")
+    keys.set("fake-key", KEY)
+    fn, done, *args = pending[0]
+    done(None, None)
+    assert keys.get("fake-key") == KEY
+
+
+def test_the_keyring_entry_is_named_after_the_app_and_provider(keyring):
+    provider = FakeProvider(requires_key=True)
+    ProviderKeys(keyring, providers=[provider]).set(provider.id, KEY)
+    assert keyring.stored_labels == {"provider-key-fake-key": "Good Places Sample data key"}
