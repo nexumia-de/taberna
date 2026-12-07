@@ -33,5 +33,15 @@
     <control>keyboard</control>
     <control>touch</control>
   </supports>
-  <releases/>
+  <releases>
+    <release version="0.1.0" date="2026-12-07">
+      <description>
+        <ul>
+          <li>Good Places has a main menu with Preferences, Report a Problem and About.</li>
+          <li>The Preferences have a Provider Key row: your own key is checked when you save it, kept in the system keyring and removable with Undo; without it the main page asks for it.</li>
+          <li>The Preferences have a Style row: Follow System, Light or Dark, applied at once and kept over a restart.</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
 </component>
