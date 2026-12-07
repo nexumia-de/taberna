@@ -17,6 +17,12 @@ metainfo, icon and licence directory renamed from the stable files in
 `data/`; `taberna.config` holds `APP_ID` and `BUILD_LABEL` for the code
 (phosh-toolkit `docs/flatpak-workflow.md`, "Release channels").
 
+`meson.build` lists every file of `src/taberna/` by name in
+`python.install_sources()`; a new module must be added there, or the
+installed app fails with `ModuleNotFoundError` while the tests, which run
+from the source tree, still pass. `tests/test_meson_install.py` compares
+the list with the files (issue #64).
+
 # Modules (planned)
 
 ```
