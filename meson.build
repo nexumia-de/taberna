@@ -24,10 +24,12 @@ python.install_sources(
   'src/taberna/ui/__init__.py',
   'src/taberna/ui/about.py',
   'src/taberna/ui/preferences.py',
+  'src/taberna/ui/provider_key.py',
   subdir: 'taberna/ui',
 )
 python.install_sources(
   'src/taberna/places/__init__.py',
+  'src/taberna/places/distance.py',
   'src/taberna/places/fake.py',
   'src/taberna/places/fake-places.json',
   'src/taberna/places/place.py',
@@ -37,12 +39,14 @@ python.install_sources(
 )
 python.install_sources(
   'src/taberna/store/__init__.py',
+  'src/taberna/store/keys.py',
   'src/taberna/store/settings.py',
   subdir: 'taberna/store',
 )
 python.install_sources(
   'src/taberna/rating/__init__.py',
   'src/taberna/rating/bayes.py',
+  'src/taberna/rating/filters.py',
   subdir: 'taberna/rating',
 )
 
