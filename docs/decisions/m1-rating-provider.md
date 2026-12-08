@@ -35,6 +35,8 @@ be shown on an OpenStreetMap map, but the second condition fails:
 ranking signals with other signals and pay-as-you-go forbids caching.
 As this decision requires, the owner is asked for the way forward in
 issue #48; until the answer, this decision stands but is not confirmed.
+The owner answered on 2026-12-04: Foursquare stays, without our score
+until Foursquare allows it ([decision](score-hidden.md)).
 
 # Consequences
 

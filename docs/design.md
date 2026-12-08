@@ -77,10 +77,12 @@ Re-check these numbers when the accent or the libadwaita version changes.
   (thumb reach). Filter button and "my location" in the bottom bar.
 - **Filters**: pushed page with category, minimum rating (stepped
   slider 3.0–4.8), minimum count (0, 10, 20, 50, 100, 500), open now,
-  sort (score, rating, count, distance).
-- **Place**: pushed page with name, score badge, raw rating and count,
-  histogram if available, address, hours, distance, buttons "Open at
-  <provider>" and "Directions" (`geo:`), favourite toggle.
+  sort (provider order, rating, count, distance; score only once it is
+  shown, [decision](decisions/score-hidden.md)).
+- **Place**: pushed page with name, score badge (once the score is
+  shown), raw rating and count, histogram if available, address, hours,
+  distance, buttons "Open at <provider>", "Directions" (`geo:`) and
+  "Open in Google Maps", favourite toggle.
 - **Preferences**: provider and key, confidence weight, style.
 
 Desktop width: `AdwBreakpoint` shows the list as a sidebar beside the
