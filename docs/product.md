@@ -29,11 +29,11 @@ which has no ratings.
    place with few perfect ratings does not beat a place many people
    rated highly. Until Foursquare allows a score computed from its
    rating, the app sorts by Foursquare's own order instead and shows no
-   score ([decision](decisions/score-hidden.md)). From M2, where the provider gives the distribution of
-   stars, also by a score without the 1★ and 5★ extremes
+   score ([decision](decisions/score-hidden.md)). From M2, where the
+   provider gives the distribution of stars, also by a score without the 1★ and 5★ extremes
    ([roadmap](roadmap.md)).
 5. Shows results as pins on the map and as a list below it; a place
-   page shows name, scores, raw rating and count, address, hours,
+   page shows name, scores (once shown), raw rating and count, address, hours,
    distance and a link to the provider's page, to directions in
    another app (`geo:` URI) and to the place in Google Maps.
 6. Keeps favourites and the last filter settings locally.

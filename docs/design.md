@@ -83,7 +83,8 @@ Re-check these numbers when the accent or the libadwaita version changes.
   shown), raw rating and count, histogram if available, address, hours,
   distance, buttons "Open at <provider>", "Directions" (`geo:`) and
   "Open in Google Maps", favourite toggle.
-- **Preferences**: provider and key, confidence weight, style.
+- **Preferences**: provider and key, confidence weight (once the score
+  is shown), style.
 
 Desktop width: `AdwBreakpoint` shows the list as a sidebar beside the
 map instead of the bottom sheet.

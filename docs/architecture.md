@@ -153,7 +153,10 @@ network, no key. Its data is invented (34 places around an invented
 town, categories restaurant, cafe, bar, bakery and shop) and has what
 the Bayesian sort needs to show: places with 2 to 15 ratings at 4.8 to
 5.0, places with 400 to 3 100 ratings at 4.2 to 4.7, middling and bad
-ones, and two without ratings. Tests run against it
+ones, and two without ratings. Like Foursquare's `sort=RATING`, it
+returns the best-rated places first (more ratings break ties) and those
+without rating last, because the default sort keeps the provider's
+order ([decision](decisions/score-hidden.md)). Tests run against it
 (`tests/places/`).
 
 # Shared code

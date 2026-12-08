@@ -159,3 +159,11 @@ def test_keyed_fake_provider_accepts_only_the_sample_key():
 def test_plain_fake_provider_needs_no_key(provider):
     assert not provider.requires_key and provider.id == "fake"
     assert provider.key_help.url.startswith("https://")
+
+
+def test_places_come_in_the_providers_best_first_order(places):
+    # The default sort keeps this order (docs/decisions/score-hidden.md).
+    rated = [place for place in places if place.rating is not None]
+    assert places[: len(rated)] == rated
+    keys = [(-place.rating, -place.count) for place in rated]
+    assert keys == sorted(keys)
