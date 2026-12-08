@@ -15,7 +15,14 @@ from taberna.places.place import Place, Position
 from taberna.rating.bayes import bayesian_score, confidence_weight, prior_mean
 
 
+# Foursquare's terms may forbid showing a score computed from its
+# rating (docs/decisions/score-hidden.md). Until Foursquare says it is
+# allowed, the UI offers no score sort or filter and shows no score.
+SCORE_SHOWN = False
+
+
 class SortOrder(Enum):
+    PROVIDER = "provider"
     SCORE = "score"
     RATING = "rating"
     COUNT = "count"
@@ -29,7 +36,7 @@ class FilterSettings:
     min_rating: float | None = 4.0
     min_count: int | None = 20
     min_score: float | None = None
-    sort: SortOrder = SortOrder.SCORE
+    sort: SortOrder = SortOrder.PROVIDER
 
     def __post_init__(self):
         for name in ("min_rating", "min_score"):
@@ -40,10 +47,24 @@ class FilterSettings:
             raise ValueError(f"min_count {self.min_count} is negative")
 
 
+def offered_sort_orders(origin_known: bool) -> tuple[SortOrder, ...]:
+    """The sort orders the filter page offers, in the order it lists them.
+
+    Distance needs the own position; score only once `SCORE_SHOWN`.
+    """
+    return tuple(
+        order
+        for order in SortOrder
+        if (order is not SortOrder.SCORE or SCORE_SHOWN)
+        and (order is not SortOrder.DISTANCE or origin_known)
+    )
+
+
 class RankedPlace(NamedTuple):
     """One place of the result list.
 
-    `score` is None when the place has no score (shown as "-");
+    `score` is None when the place has no score (shown as "-" once
+    `SCORE_SHOWN`; never shown before);
     `distance` is in metres, None when `rank()` got no origin.
     """
 
@@ -63,9 +84,11 @@ def rank(
     weight of the score come from them. `origin` is where distances are
     measured from; sorting by distance needs it.
 
-    Places without rating are hidden by a minimum rating and come last
-    in every sort order otherwise; in score order, rated places without
-    score come just before them. Ties keep the order of `places`.
+    Provider order keeps the order of `places`, which is the provider's
+    own sort (Foursquare: `sort=RATING`). Places without rating are
+    hidden by a minimum rating and come last in every other sort order;
+    in score order, rated places without score come just before them.
+    Ties keep the order of `places`.
     """
     if settings.sort is SortOrder.DISTANCE and origin is None:
         raise ValueError("sorting by distance needs an origin")
@@ -106,6 +129,7 @@ def _high_first(value: float | None, rated: bool = True) -> tuple[bool, float]:
 
 
 _SORT_KEYS = {
+    SortOrder.PROVIDER: lambda r: 0,
     SortOrder.SCORE: lambda r: (r.place.rating is None, *_high_first(r.score)),
     SortOrder.RATING: lambda r: _high_first(r.place.rating),
     SortOrder.COUNT: lambda r: _high_first(r.place.count, r.place.rating is not None),

@@ -8,9 +8,8 @@
   <description>
     <p>
       Good Places shows restaurants, cafés and shops on an OpenStreetMap
-      map and filters them by rating and number of ratings. A corrected
-      score keeps places with only a handful of perfect ratings from
-      outranking places that many people rated highly.
+      map, filters them by rating and number of ratings and lists them
+      in the rating service's own order, best first.
     </p>
     <p>
       Ratings come from a rating service's official interface, used

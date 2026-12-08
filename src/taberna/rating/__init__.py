@@ -6,15 +6,24 @@ from taberna.rating.bayes import (
     confidence_weight,
     prior_mean,
 )
-from taberna.rating.filters import FilterSettings, RankedPlace, SortOrder, rank
+from taberna.rating.filters import (
+    SCORE_SHOWN,
+    FilterSettings,
+    RankedPlace,
+    SortOrder,
+    offered_sort_orders,
+    rank,
+)
 
 __all__ = [
+    "SCORE_SHOWN",
     "FilterSettings",
     "RankedPlace",
     "SortOrder",
     "bayesian_score",
     "bayesian_scores",
     "confidence_weight",
+    "offered_sort_orders",
     "prior_mean",
     "rank",
 ]

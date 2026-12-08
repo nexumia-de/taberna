@@ -30,7 +30,7 @@ Applied before sorting; each can be switched off.
 |---|---|---|
 | minimum rating | 4.0 | on the raw rating |
 | minimum count | 20 | hides places with too few ratings to judge |
-| minimum score | off | on the Bayesian score |
+| minimum score | off | on the Bayesian score; not offered while the score is hidden |
 
 A place without rating is hidden by a minimum rating, and a place
 without score by a minimum score.
@@ -39,12 +39,14 @@ without score by a minimum score.
 
 | Order | Direction |
 |---|---|
-| score (default) | highest first |
+| provider (default) | the provider's own order: Foursquare's `sort=RATING` |
+| score | highest first; not offered while the score is hidden |
 | rating | highest first |
 | count | most first |
 | distance | nearest first, from the origin the UI passes |
 
-In every order, places without rating come last; in score order, a
+Provider order keeps the results exactly as the provider returned them.
+In every other order, places without rating come last; in score order, a
 place with a rating but no ratings behind it (no score) comes just
 before them. Ties keep the order the provider returned.
 
@@ -53,6 +55,14 @@ the one function the UI calls: it takes all results of the search,
 computes `m` and `C` from them before filtering, applies the filters and
 the sort order of `FilterSettings`, and returns each kept place with its
 score and its distance in metres. Open now and price level are M2.
+
+**The score is not shown yet.** Foursquare's terms may forbid a score
+computed from its rating ([decision](decisions/score-hidden.md)), so
+`SCORE_SHOWN` in `filters.py` is false: `offered_sort_orders()` gives
+the filter page every order but score (distance only with the own
+position), and the UI shows no score badge and no minimum score. The
+score is still computed and tested; issue #72 turns it on once
+Foursquare allows it.
 
 # Bayesian score (always available)
 

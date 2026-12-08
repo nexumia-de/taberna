@@ -50,7 +50,9 @@ class Provider(Protocol):
 
     `search` blocks, so the caller runs it off the main thread. It
     returns the places in `box` of the given category (None: every
-    category the provider knows), raises `SearchCancelled` once
+    category the provider knows) in the provider's own best-first order
+    (Foursquare: `sort=RATING`), which the provider sort order keeps
+    (docs/decisions/score-hidden.md); it raises `SearchCancelled` once
     `cancellable` is cancelled and another `ProviderError` on the
     failures above. Results are never written to disk
     (docs/data-sources.md, "Rules for any provider").

@@ -13,8 +13,10 @@ Goals only; work items become issues in milestones `M<n> – <goal>`
   this plan. *Done.*
 - **[M1 – Map and one provider](https://github.com/nexumia-de/taberna/milestone/1)**:
   OSM map with own location, area search at the chosen provider, pins
-  and result list, minimum rating and minimum count filters, Bayesian
-  sort (no trimmed score yet), place page with attribution, key in
+  and result list, minimum rating and minimum count filters,
+  Foursquare's own sort (the Bayesian score is built but hidden until
+  Foursquare allows it, [decision](decisions/score-hidden.md)), place
+  page with attribution and an "Open in Google Maps" link, key in
   preferences, Report a Problem, About, style row. First release.
 - **[M2 – Better ranking](https://github.com/nexumia-de/taberna/milestone/2)**:
   Tripadvisor as a second provider for per-star counts (one provider

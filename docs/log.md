@@ -6,6 +6,10 @@ tags: [log]
 generated: { by: claude-code/2.1.330, at: 2026-12-06T12:00:00Z }
 ---
 
+## 2026-12-08
+* **Decision**: issue #48, the owner's answer of 2026-12-04: new [decision](decisions/score-hidden.md) (score hidden until Foursquare allows it, Google only as a link); `rating/filters.py` gets `SCORE_SHOWN = False`, the default sort `SortOrder.PROVIDER` (Foursquare's own order) and `offered_sort_orders()`; [rating maths](rating.md), [roadmap](roadmap.md), [product](product.md), [design](design.md), [open questions](open-questions.md), [provider terms](provider-terms.md), [data sources](data-sources.md) and the [M1 provider decision](decisions/m1-rating-provider.md) updated. Follow-ups: issue #71 (Google link), issue #72 (show the score once Foursquare allows it).
+* **Review**: PR #73 (issue #48): `FakeProvider.search` returns its places best-first like Foursquare's `sort=RATING`, since the default sort now keeps the provider's order (sample data and screenshots were unsorted); the metainfo description no longer promises the corrected score; [architecture](architecture.md), [product](product.md) and [design](design.md) follow.
+
 ## 2026-12-07
 * **Code**: issue #64: `meson.build` installs `rating/filters.py`, `places/distance.py` (both #62), `store/keys.py` and `ui/provider_key.py` (both #57); without the last two the installed nightly failed at start. `tests/test_meson_install.py` checks that meson installs every file of the package into its own directory; [architecture](architecture.md) notes the rule.
 * **Review**: PR #67 (issue #64): `tests/test_meson_install.py` drops meson comments before it reads the `install_sources()` lists, so a commented-out path counts as not installed.
