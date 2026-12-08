@@ -18,7 +18,7 @@ item is issue #31.[^issue-31] It replaces the postponement recorded on
 
 # Decision
 
-Of the two variants in [rating maths](../rating.md#trimmed-score-only-with-a-histogram-m2)
+Of the two variants in [rating maths](../rating.md#trimmed-score-only-with-a-histogram-not-built-yet)
 the owner chose the second: drop **only the unusual share** of 1★ and 5★
 ratings, the part above the median share of the current search, instead
 of all 1★ and 5★ ratings.
@@ -33,7 +33,8 @@ reviews, which show as a share far above what is normal nearby.
 # Consequences
 
 - Needs per-star counts, which Foursquare does not deliver; Tripadvisor
-  comes into M2 for this ([plan](m2-m4-plan.md)).
+  has them but its terms forbid the score, so the score waits for a
+  provider that allows it ([decision](no-tripadvisor.md)).
 - A search needs at least 10 places with a histogram for a meaningful
   median; below that no trimmed score is shown.
 

@@ -24,8 +24,9 @@ sources:
    ([decision](decisions/visible-name.md)).[^issue-1]
 3. **Trim rule**: decided 2026-11-30: drop only the unusual share of
    1★ and 5★ ([decision](decisions/trim-rule.md), issue #31). It needs
-   per-star counts, so Tripadvisor comes into M2
-   ([plan](decisions/m2-m4-plan.md)).
+   per-star counts; Tripadvisor has them but its terms forbid the score,
+   so it waits for a provider that allows it
+   ([decision](decisions/no-tripadvisor.md)).
 4. **Provider key**: every user enters their own key in the preferences;
    the app ships no key. Development and tests use recorded or fake
    provider responses; the owner adds a real key later for the manual
@@ -51,8 +52,9 @@ sources:
    caching and mixing with Foursquare ([terms
    check](data-sources.md#tripadvisor-terra-checked-on-2026-12-03)).
    Answered 2026-12-04 in issue #58: **no Tripadvisor for now**; the
-   trimmed score stays out until a provider allows it, #29 and #30 are to be
-   closed, work continues with the Bayesian score on Foursquare.[^issue-58]
+   trimmed score stays out until a provider allows it, #29 and #30 are
+   closed, work continues with the Bayesian score on Foursquare
+   ([decision](decisions/no-tripadvisor.md)).[^issue-58]
 
 [^issue-1]: Issue #1, the owner's answers (2026-11-29)
 [^issue-58]: Issue #58, the owner's answer on Tripadvisor (2026-12-04)

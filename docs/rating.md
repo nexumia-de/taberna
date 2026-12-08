@@ -86,11 +86,12 @@ unrounded scores; the UI rounds them to two digits. It lives in
 Example (m = 4.1, C = 50): 12 ratings at 5.0 → 4.27; 2 000 ratings at
 4.6 → 4.59. The well-known place ranks first.[^imdb]
 
-# Trimmed score (only with a histogram, M2)
+# Trimmed score (only with a histogram, not built yet)
 
-Not part of M1: M1 ranks by the Bayesian score only, because
-Foursquare, the M1 provider, delivers no per-star counts. M2 brings
-Tripadvisor for them ([plan](decisions/m2-m4-plan.md)).
+Not built yet: Foursquare, the only provider, delivers no per-star
+counts, and Tripadvisor, which has them, forbids a re-computed score
+and re-sorting. The score waits for a provider whose terms allow it
+([decision](decisions/no-tripadvisor.md)); the rule below stays fixed.
 
 What the owner asked for: recompute the average without the 1★ and 5★
 ratings, to drop bots and revenge reviews. Dropping all of them,

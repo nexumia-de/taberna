@@ -44,13 +44,12 @@ src/taberna/
     fake-places.json     invented sample data, a few dozen places
     registry.py          TABERNA_PROVIDER picks the provider (fake, fake-key)
     foursquare.py        Foursquare client (first provider)
-    tripadvisor.py       Tripadvisor client with per-star counts (M2)
     matching.py          same place across providers (M3)
     search.py            debounced area search, cancel on map move
   rating/
     __init__.py          public functions
     bayes.py             Bayesian score
-    trimmed.py           trimmed score from a histogram (M2)
+    trimmed.py           trimmed score from a histogram (waits for a provider)
     filters.py           filter settings, sort orders, rank()
     combined.py          combined score over providers (M3)
     hints.py             suspicion hints (M4)
@@ -117,8 +116,9 @@ The Preferences show a **Provider Key** group for the provider
 Without a key the main page shows an `AdwStatusPage` "Add Your Key" with
 a button to the Preferences, and switches to the normal content when the
 key is saved. The group is built with libadwaita 1.5 widgets only (CI
-runs Ubuntu 24.04). One key per provider and the provider choice are
-issue #30.
+runs Ubuntu 24.04). One key per provider and a provider choice come
+with a second provider, which is not chosen yet
+([decision](decisions/no-tripadvisor.md)).
 
 # Data flow
 
