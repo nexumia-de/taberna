@@ -279,8 +279,9 @@ spot check of five places needs a key; none exists yet (#26).
   terms. The owner's answer on 2026-12-04
   ([issue #58](https://github.com/nexumia-de/taberna/issues/58#issuecomment-7421865400)):
   no Tripadvisor for now; the trimmed score (#31, #32) stays out until a
-  provider allows it, #29 (the client) and #30 are to be closed, and work
-  continues with the Bayesian score on Foursquare.
+  provider allows it, #29 (the client) and #30 are closed, and work
+  continues with the Bayesian score on Foursquare
+  ([decision](decisions/no-tripadvisor.md)).
 - Any Tripadvisor work needs a Terra account and key; the earlier plan
   of a "Content API" key with a free allowance is obsolete.
 

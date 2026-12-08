@@ -33,7 +33,8 @@ reviews, which show as a share far above what is normal nearby.
 # Consequences
 
 - Needs per-star counts, which Foursquare does not deliver; Tripadvisor
-  comes into M2 for this ([plan](m2-m4-plan.md)).
+  has them but its terms forbid the score, so the score waits for a
+  provider that allows it ([decision](no-tripadvisor.md)).
 - A search needs at least 10 places with a histogram for a meaningful
   median; below that no trimmed score is shown.
 

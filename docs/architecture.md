@@ -44,13 +44,12 @@ src/taberna/
     fake-places.json     invented sample data, a few dozen places
     registry.py          TABERNA_PROVIDER picks the provider (fake, fake-key)
     foursquare.py        Foursquare client (first provider)
-    tripadvisor.py       Tripadvisor client with per-star counts (M2)
     matching.py          same place across providers (M3)
     search.py            debounced area search, cancel on map move
   rating/
     __init__.py          public functions
     bayes.py             Bayesian score
-    trimmed.py           trimmed score from a histogram (M2)
+    trimmed.py           trimmed score from a histogram (waits for a provider)
     filters.py           filter settings, sort orders, rank()
     combined.py          combined score over providers (M3)
     hints.py             suspicion hints (M4)

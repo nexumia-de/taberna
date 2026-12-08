@@ -29,6 +29,7 @@ bundle; shared knowledge is in phosh-toolkit's `docs/`. Changes:
 * [Own app on libshumate](decisions/own-app.md) - Build a new app instead of forking GNOME Maps or another maps app.
 * [The visible name is Good Places](decisions/visible-name.md) - Code name Taberna stays; users see Good Places. Owner decision of 2026-11-29.
 * [The trimmed score drops only the unusual share](decisions/trim-rule.md) - Not all 1★ and 5★ ratings, only those above the area's median share. Owner decision of 2026-11-30.
-* [Scope of M2 to M4](decisions/m2-m4-plan.md) - Tripadvisor in M2, three confidence steps, favourites with pins, offline only where terms allow. Owner decisions of 2026-11-30.
+* [No Tripadvisor for now](decisions/no-tripadvisor.md) - Its terms forbid the trimmed score and re-sorting; the trimmed score waits for a provider that allows it. Owner decision of 2026-12-04.
+* [Scope of M2 to M4](decisions/m2-m4-plan.md) - Tripadvisor in M2 (replaced by the decision above), three confidence steps, favourites with pins, offline only where terms allow. Owner decisions of 2026-11-30.
 * [Foursquare is the M1 rating provider](decisions/m1-rating-provider.md) - Owner decision of 2026-11-30, with two conditions.
 * [The score stays hidden until Foursquare allows it](decisions/score-hidden.md) - Raw rating, count and Foursquare's own sort; Google only as a link. Owner decision of 2026-12-04.

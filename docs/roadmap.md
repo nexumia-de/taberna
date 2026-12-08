@@ -19,10 +19,10 @@ Goals only; work items become issues in milestones `M<n> – <goal>`
   page with attribution and an "Open in Google Maps" link, key in
   preferences, Report a Problem, About, style row. First release.
 - **[M2 – Better ranking](https://github.com/nexumia-de/taberna/milestone/2)**:
-  Tripadvisor as a second provider for per-star counts (one provider
-  active at a time), trimmed score without the unusual share of 1★ and
-  5★, confidence weight in three steps, open-now and price filters,
-  favourites as star, list and pins.
+  confidence weight in three steps, open-now and price filters,
+  favourites as star, list and pins. No Tripadvisor; the trimmed score
+  without the unusual share of 1★ and 5★ waits for a provider whose
+  terms allow it ([decision](decisions/no-tripadvisor.md)).
 - **[M3 – Several providers](https://github.com/nexumia-de/taberna/milestone/3)**:
   all providers with a key searched in parallel, place matching,
   combined score.

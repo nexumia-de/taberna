@@ -51,8 +51,9 @@ sources:
    caching and mixing with Foursquare ([terms
    check](data-sources.md#tripadvisor-terra-checked-on-2026-12-03)).
    Answered 2026-12-04 in issue #58: **no Tripadvisor for now**; the
-   trimmed score stays out until a provider allows it, #29 and #30 are to be
-   closed, work continues with the Bayesian score on Foursquare.[^issue-58]
+   trimmed score stays out until a provider allows it, #29 and #30 are
+   closed, work continues with the Bayesian score on Foursquare
+   ([decision](decisions/no-tripadvisor.md)).[^issue-58]
 
 [^issue-1]: Issue #1, the owner's answers (2026-11-29)
 [^issue-58]: Issue #58, the owner's answer on Tripadvisor (2026-12-04)
