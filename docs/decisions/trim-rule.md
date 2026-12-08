@@ -18,7 +18,7 @@ item is issue #31.[^issue-31] It replaces the postponement recorded on
 
 # Decision
 
-Of the two variants in [rating maths](../rating.md#trimmed-score-only-with-a-histogram-m2)
+Of the two variants in [rating maths](../rating.md#trimmed-score-only-with-a-histogram-not-built-yet)
 the owner chose the second: drop **only the unusual share** of 1★ and 5★
 ratings, the part above the median share of the current search, instead
 of all 1★ and 5★ ratings.

@@ -86,7 +86,7 @@ unrounded scores; the UI rounds them to two digits. It lives in
 Example (m = 4.1, C = 50): 12 ratings at 5.0 → 4.27; 2 000 ratings at
 4.6 → 4.59. The well-known place ranks first.[^imdb]
 
-# Trimmed score (only with a histogram, M2)
+# Trimmed score (only with a histogram, not built yet)
 
 Not built yet: Foursquare, the only provider, delivers no per-star
 counts, and Tripadvisor, which has them, forbids a re-computed score
