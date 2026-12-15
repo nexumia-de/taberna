@@ -1,5 +1,7 @@
 """The app shell: actions, main menu, About dialog and Preferences dialog."""
 
+import threading
+import time
 from pathlib import Path
 from unittest import mock
 from urllib.parse import parse_qs, urlsplit
@@ -14,7 +16,7 @@ try:
 except ValueError:
     pytest.skip("GTK, libadwaita or libsoup typelibs missing", allow_module_level=True)
 
-from gi.repository import Adw, Gio  # noqa: E402
+from gi.repository import Adw, Gio, GLib  # noqa: E402
 
 import taberna  # noqa: E402
 
@@ -91,6 +93,42 @@ def test_window_has_one_navigation_view_with_the_main_page(app):
     assert win.get_size_request() == (360, 294)
 
 
+def _wait(condition, seconds=5):
+    context = GLib.MainContext.default()
+    deadline = time.monotonic() + seconds
+    while not condition() and time.monotonic() < deadline:
+        context.iteration(False)
+        time.sleep(0.01)
+    assert condition()
+
+
+def test_window_looks_the_key_up_in_a_worker_and_asks_for_it_then(app, keyring):
+    """A locked keyring holds its lookup until the unlock prompt is
+    answered; the window opens without waiting for it."""
+    from taberna.places import FakeProvider
+    from taberna.store.keys import ProviderKeys
+    from taberna.window import Window
+
+    unlocked = threading.Event()
+    threads = []
+
+    def lookup(kind):
+        threads.append(threading.current_thread())
+        unlocked.wait(5)
+        return None
+
+    keyring.lookup = lookup
+    keys = ProviderKeys(keyring)
+    provider = FakeProvider(requires_key=True)
+    with mock.patch.object(app, "provider", provider), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        assert win.main.get_child().get_content().get_title() == "Good Places"
+        unlocked.set()
+        _wait(lambda: keys.known(provider.id))
+        assert win.main.get_child().get_content().get_title() == "Add Your Key"
+    assert threads and threading.main_thread() not in threads
+
+
 def test_window_swaps_the_key_request_for_the_page_when_the_key_is_saved(app, keys):
     from taberna.places import FakeProvider
     from taberna.window import Window
@@ -98,6 +136,7 @@ def test_window_swaps_the_key_request_for_the_page_when_the_key_is_saved(app, ke
     provider = FakeProvider(requires_key=True)
     with mock.patch.object(app, "provider", provider), mock.patch.object(app, "keys", keys):
         win = Window(app)
+        _wait(lambda: keys.known(provider.id))
         assert win.main.get_child().get_content().get_title() == "Add Your Key"
         keys.set(provider.id, "sample-key")
         assert win.main.get_child().get_content().get_title() == "Good Places"

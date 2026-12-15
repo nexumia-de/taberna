@@ -1,7 +1,8 @@
 """The main window: one AdwNavigationView with the main page.
 
 The content is a placeholder until the map arrives (issue #11); without
-the key a provider needs it asks for the key instead.
+the key a provider needs it asks for the key instead, once the keyring
+has answered (a locked keyring waits for its unlock prompt).
 """
 
 from gi.repository import Adw, Gio, Gtk
@@ -25,7 +26,13 @@ def main_menu() -> Gio.Menu:
 
 
 def needs_key(provider: Provider | None, keys: ProviderKeys) -> bool:
-    return provider is not None and provider.requires_key and keys.get(provider.id) is None
+    """Only once the key is known: the window never waits for the keyring."""
+    return (
+        provider is not None
+        and provider.requires_key
+        and keys.known(provider.id)
+        and keys.get(provider.id) is None
+    )
 
 
 def content(provider: Provider | None, keys: ProviderKeys) -> Adw.StatusPage:
@@ -77,3 +84,5 @@ class Window(Adw.ApplicationWindow):
         self.navigation.add(self.main)
         self.set_content(self.navigation)
         app.keys.connect(lambda: self.main.get_child().set_content(content(app.provider, app.keys)))
+        if app.provider is not None and app.provider.requires_key:
+            app.keys.load(app.provider.id)

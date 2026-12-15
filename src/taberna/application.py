@@ -22,7 +22,7 @@ class Application(Adw.Application):
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.store = Store()
         self.provider = provider_from_environment()
-        self.keys = ProviderKeys()
+        self.keys = ProviderKeys(providers=[self.provider] if self.provider else [])
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)

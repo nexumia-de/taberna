@@ -81,6 +81,42 @@ def test_group_without_a_key_says_so_and_cannot_remove(group):
     assert not group._remove.get_sensitive()
 
 
+def _deferred(pending):
+    """A `tasks.run` that keeps each call until the test delivers it."""
+    return lambda fn, done=None, *args: pending.append(lambda: done(fn(*args), None))
+
+
+def test_group_opened_while_the_keyring_is_locked_does_not_wait(keys, keyring, provider):
+    keyring.secrets["provider-key-fake-key"] = KEY
+    keyring.lookup = mock.Mock(wraps=keyring.lookup)
+    pending = []
+    with mock.patch.object(provider_key.tasks, "run", _deferred(pending)):
+        group = provider_key.ProviderKeyGroup(provider, keys, [].append)
+        again = provider_key.ProviderKeyGroup(provider, keys, [].append)
+    assert keyring.lookup.call_count == 0
+    assert len(pending) == 1
+    assert group._status.get_title() == "Looking up the key…"
+    assert not group._remove.get_sensitive()
+    pending.pop()()
+    assert keyring.lookup.call_count == 1
+    for opened in (group, again):
+        assert opened._status.get_title() == "A key is saved."
+        assert opened._remove.get_sensitive()
+
+
+def test_a_key_saved_while_the_keyring_is_locked_keeps_its_status(keys, provider):
+    pending = []
+    with mock.patch.object(provider_key.tasks, "run", _deferred(pending)):
+        group = provider_key.ProviderKeyGroup(provider, keys, [].append)
+        _enter(group, KEY)
+    lookup, check = pending
+    check()
+    lookup()
+    assert keys.get(provider.id) == KEY
+    assert group._status.get_title() == "Key works"
+    assert group._remove.get_sensitive()
+
+
 def test_a_working_key_is_kept_and_reported(group, keys, provider):
     _enter(group, f"  {KEY} ")
     assert keys.get(provider.id) == KEY
@@ -227,6 +263,7 @@ def test_a_key_entered_once_is_used_after_a_restart_and_appears_in_no_report(
 def test_main_page_without_a_key_asks_for_it_with_a_button_to_the_preferences(keys, provider):
     from taberna import window
 
+    keys.get(provider.id)
     status = window.content(provider, keys)
     assert status.get_title() == "Add Your Key"
     button = status.get_child()
@@ -237,6 +274,7 @@ def test_main_page_without_a_key_asks_for_it_with_a_button_to_the_preferences(ke
 def test_main_page_shows_no_error_without_a_key(keys, provider):
     from taberna import window
 
+    keys.get(provider.id)
     status = window.content(provider, keys)
     assert "error" not in status.get_css_classes()
     assert "failed" not in status.get_description().lower()
@@ -244,6 +282,12 @@ def test_main_page_shows_no_error_without_a_key(keys, provider):
 
 @pytest.mark.parametrize("provider", [None, FakeProvider()], ids=["none", "no key needed"])
 def test_main_page_is_the_placeholder_where_no_key_is_needed(keys, provider):
+    from taberna import window
+
+    assert window.content(provider, keys).get_title() == "Good Places"
+
+
+def test_main_page_asks_for_no_key_before_the_keyring_answered(keys, provider):
     from taberna import window
 
     assert window.content(provider, keys).get_title() == "Good Places"

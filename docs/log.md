@@ -3,7 +3,7 @@ type: Log
 title: Change log of the knowledge bundle
 description: What changed in docs/ and why, newest first.
 tags: [log]
-generated: { by: claude-code/2.1.330, at: 2026-12-06T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
 ## 2026-12-08
@@ -15,6 +15,8 @@ generated: { by: claude-code/2.1.330, at: 2026-12-06T12:00:00Z }
 ## 2026-12-07
 * **Code**: issue #64: `meson.build` installs `rating/filters.py`, `places/distance.py` (both #62), `store/keys.py` and `ui/provider_key.py` (both #57); without the last two the installed nightly failed at start. `tests/test_meson_install.py` checks that meson installs every file of the package into its own directory; [architecture](architecture.md) notes the rule.
 * **Review**: PR #67 (issue #64): `tests/test_meson_install.py` drops meson comments before it reads the `install_sources()` lists, so a commented-out path counts as not installed.
+* **Review**: PR #66: [architecture](architecture.md#provider-key): Preferences opened while the keyring is still locked no longer ask it on the main thread; they say "Looking up the key…" and wait for the window's lookup, and `ProviderKeys.load` runs at most one lookup per provider.
+* **Code**: issue #61 (items 3 and 4): [architecture](architecture.md#provider-key): the window looks the provider key up in a worker, so a locked keyring no longer holds the window until its unlock prompt is answered; keys are then answered from memory. The keyring entry is named "Good Places <provider> key" instead of `provider-key-<id>`. Items 1 (say "Saved for this session only", needs nexumia-de/phosh-toolkit#96 and a toolkit tag) and 2 (test the Secret portal on Phosh) moved to issue #65.
 
 ## 2026-12-06
 * **Update**: the reusable workflows and the pre-commit hooks of phosh-toolkit are pinned to v0.10.0 (`3cf8d3f`, before v0.9.1). Its Flatpak workflow takes each screenshot once (phone, light) on a pull request instead of at every size and colour scheme, and a newer push cancels the builds of the older one; release pull requests, pushes to the default branch and tags are unchanged. The `phosh-toolkit` module in the manifest stays at its tag.
