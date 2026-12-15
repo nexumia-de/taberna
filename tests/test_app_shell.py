@@ -122,10 +122,10 @@ def test_window_looks_the_key_up_in_a_worker_and_asks_for_it_then(app, keyring):
     provider = FakeProvider(requires_key=True)
     with mock.patch.object(app, "provider", provider), mock.patch.object(app, "keys", keys):
         win = Window(app)
-        assert win.main.get_child().get_content().get_title() == "Good Places"
+        assert not win.main_page.key_banner.get_revealed()
         unlocked.set()
         _wait(lambda: keys.known(provider.id))
-        assert win.main.get_child().get_content().get_title() == "Add Your Key"
+        assert win.main_page.key_banner.get_revealed()
     assert threads and threading.main_thread() not in threads
 
 
@@ -137,11 +137,11 @@ def test_window_swaps_the_key_request_for_the_page_when_the_key_is_saved(app, ke
     with mock.patch.object(app, "provider", provider), mock.patch.object(app, "keys", keys):
         win = Window(app)
         _wait(lambda: keys.known(provider.id))
-        assert win.main.get_child().get_content().get_title() == "Add Your Key"
+        assert win.main_page.key_banner.get_revealed()
         keys.set(provider.id, "sample-key")
-        assert win.main.get_child().get_content().get_title() == "Good Places"
+        assert not win.main_page.key_banner.get_revealed()
         keys.clear(provider.id)
-        assert win.main.get_child().get_content().get_title() == "Add Your Key"
+        assert win.main_page.key_banner.get_revealed()
 
 
 def test_about_dialog_has_version_license_links_and_issue_form(app):

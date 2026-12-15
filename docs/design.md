@@ -74,7 +74,10 @@ Re-check these numbers when the accent or the libadwaita version changes.
 
 - **Main**: map fills the window; header bar with title, search and
   main menu; a bottom sheet with the result list that can be pulled up
-  (thumb reach). Filter button and "my location" in the bottom bar.
+  (thumb reach). Filter button and "My Location" in the bottom bar:
+  "My Location" is an icon button (`find-location-symbolic`) at the end
+  of the bar; the own position is a dot in the accent colour inside a
+  circle of the fix's accuracy; a refusal shows a toast.
 - **Filters**: pushed page with category, minimum rating (stepped
   slider 3.0–4.8), minimum count (0, 10, 20, 50, 100, 500), open now,
   sort (provider order, rating, count, distance; score only once it is
