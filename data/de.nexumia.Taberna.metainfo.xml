@@ -32,7 +32,26 @@
     <control>keyboard</control>
     <control>touch</control>
   </supports>
+  <screenshots>
+    <screenshot type="default">
+      <caption>OpenStreetMap map with its attribution</caption>
+      <image>https://github.com/nexumia-de/taberna/releases/download/v0.2.0/map-phone-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>OpenStreetMap map with its attribution</caption>
+      <image>https://github.com/nexumia-de/taberna/releases/download/v0.2.0/map-desktop-light.png</image>
+    </screenshot>
+  </screenshots>
   <releases>
+    <release version="0.2.0" date="2026-12-15">
+      <description>
+        <ul>
+          <li>Search the visible map area with one or more rating providers, including Google Places with your own key, and see each provider's places as pins, in a list and on a place page.</li>
+          <li>Good Places shows an OpenStreetMap map that you move with one finger and zoom with two, and remembers where you left it.</li>
+          <li>Good Places has a "My Location" button in a new bottom bar: one tap asks for your location, shows where you are on the map with the accuracy of the fix, and centres the map there.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.1.0" date="2026-12-07">
       <description>
         <ul>
