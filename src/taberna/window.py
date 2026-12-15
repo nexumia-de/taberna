@@ -93,7 +93,7 @@ class MainPage(Adw.NavigationPage):
         self.category.set_tooltip_text("Category")
         self.category.update_property([Gtk.AccessibleProperty.LABEL], ["Category"])
         self.bottom_bar.pack_start(self.category)
-        self.search_button = Gtk.Button(label="Search Here", css_classes=["suggested-action", "pill"])
+        self.search_button = Gtk.Button(label="Search Here", css_classes=["suggested-action"])
         self.search_button.set_tooltip_text("Search the visible area")
         self.search_button.connect("clicked", self._on_search)
         self.bottom_bar.set_center_widget(self.search_button)

@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
 ## 2026-12-15
+* **Fix**: the v0.2.0 release screenshots overflowed 360 px with "Restaurant" chosen: the pill-shaped Search Here made the bottom bar too wide for CI's fonts. Search Here is a plain suggested button now; a test keeps the main page's minimum width at 300 px or less for every category.
 * **Review fixes** of PR #76: a provider without the chosen category is neither asked nor counted against its free allowance; Search Here stays off until the calls answer; the Google answer stream is closed on errors; a map zoomed out past the world's width searches the whole world instead of an invalid rectangle (`map/view.py`, `clamp_box`).
 * **Decision**: [free providers first, Google as a test provider](decisions/google-test-provider.md) (owner, in a session on the phone): Foursquare is not built for now; Google Places is offered with the user's own key despite the EEA terms; several providers can be on, results stay apart; searches only on Search Here, counted against the free allowance.
 * **Code**: [search](architecture.md#search): Google Places (New) provider, provider switches and one key group per provider in the Preferences, **Search Here** with a category in the bottom bar, pins with the rating, result list per provider and place page; monthly search count per provider. Checked at 360×720 and 1000×700 with the sample provider (headless on the phone).

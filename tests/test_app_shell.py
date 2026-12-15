@@ -16,7 +16,7 @@ try:
 except ValueError:
     pytest.skip("GTK, libadwaita or libsoup typelibs missing", allow_module_level=True)
 
-from gi.repository import Adw, Gio, GLib  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 import taberna  # noqa: E402
 
@@ -268,3 +268,15 @@ def test_without_a_provider_switched_on_the_banner_asks_for_one(app, keys):
         win = Window(app)
     assert win.main_page.key_banner.get_revealed()
     assert "provider" in win.main_page.key_banner.get_title()
+
+
+@pytest.mark.parametrize("category", ["restaurant", "cafe", "bar", "bakery", "shop"])
+def test_the_main_page_fits_a_phone_with_every_category(category):
+    from taberna.window import MainPage
+
+    page = MainPage()
+    page.select_category(category)
+    minimum, _natural, _b, _b2 = page.measure(Gtk.Orientation.HORIZONTAL, -1)
+    # 360 px is the phone; the margin covers wider fonts (CI's screenshots
+    # of v0.2.0 overflowed with a bar that measured 288 px here).
+    assert minimum <= 300
