@@ -17,6 +17,15 @@ SAVE_DELAY_MS = 1000
 LOCATE_ZOOM = 15.0
 
 
+def clamp_box(south: float, west: float, north: float, east: float) -> BoundingBox:
+    """A valid area from the corners: latitudes within ±90, and the whole
+    world's width when the map shows more than one turn of the globe."""
+    south, north = max(min(south, north), -90.0), min(max(south, north), 90.0)
+    if east - west >= 360 or west < -180 or east > 180:
+        west, east = -180.0, 180.0
+    return BoundingBox(south=south, west=west, north=north, east=east)
+
+
 class MapView(Gtk.Box):
     """A `Shumate.SimpleMap` with the OSM attribution; touch gestures are the map's own."""
 
@@ -95,7 +104,7 @@ class MapView(Gtk.Box):
         width, height = max(widget.get_width(), 1), max(widget.get_height(), 1)
         north, west = viewport.widget_coords_to_location(widget, 0, 0)
         south, east = viewport.widget_coords_to_location(widget, width, height)
-        return BoundingBox(south=south, west=west, north=north, east=east)
+        return clamp_box(south, west, north, east)
 
     def show_own_location(self, latitude: float, longitude: float, accuracy: float) -> None:
         """Put the own-position marker on the map; it stays until the next call."""

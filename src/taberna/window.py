@@ -216,7 +216,9 @@ class Window(Adw.ApplicationWindow):
             self.main_page.search_button.set_sensitive(True)
 
     def _on_result(self, provider: Provider, places, error) -> None:
-        if self.search.pending == 0:
+        # Answers that came without a call (allowance, category) arrive
+        # while the run is still starting; the button waits for the calls.
+        if self.search.pending == 0 and not self.search.starting:
             self.main_page.search_button.set_sensitive(True)
         if error is not None:
             self.main_page.show_toast(f"{provider.name}: {error}")

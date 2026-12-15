@@ -186,12 +186,14 @@ def _soup_transport(url, headers, body, cancellable):
             "POST", url, headers, body, "application/json", gio_cancellable
         )
         chunks = []
-        while True:
-            chunk = stream.read_bytes(65536, gio_cancellable)
-            if chunk.get_size() == 0:
-                break
-            chunks.append(chunk.get_data())
-        stream.close(None)
+        try:
+            while True:
+                chunk = stream.read_bytes(65536, gio_cancellable)
+                if chunk.get_size() == 0:
+                    break
+                chunks.append(chunk.get_data())
+        finally:
+            stream.close(None)
     except http.HttpError as error:
         if error.kind == http.CANCELLED:
             raise SearchCancelled() from None

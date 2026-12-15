@@ -72,3 +72,11 @@ def test_a_new_search_drops_the_answers_of_the_last(tmp_path):
     time.sleep(0.2)
     GLib.MainContext.default().iteration(False)
     assert len(results) == 1 and all(p.category == "cafe" for p in results[0])
+
+
+def test_a_category_the_provider_does_not_know_is_not_counted(tmp_path):
+    store = Store(tmp_path / "s.json")
+    results = []
+    Search(store, lambda p, places, error: results.append(places)).run([Metered()], ALL, "no-such-category")
+    assert results == [[]]
+    assert store.searches_this_month("metered") == 0
