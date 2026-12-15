@@ -56,5 +56,8 @@ needs a billing account, and its EEA terms do not allow Places content
 - Searching a visible area is one Text Search call with
   `locationRestriction.rectangle`, the category as `includedType` with
   `strictTypeFiltering`, 20 places at most (no further pages).
-- Before a public release the Google provider needs a fresh decision: as
-  it stands it breaks Google's EEA terms.
+- Public release (owner, 2026-12-15): asked whether Google should stay
+  in stable releases or only in the nightly, the owner let v0.2.0 ship
+  with Google switchable for every user ("du darfst mergen"). Each user
+  uses their own key; the key help names the EEA terms. Revisit when
+  Google changes its terms or a free provider without this limit appears.
