@@ -32,12 +32,19 @@ class Search:
         self._on_result = on_result
         self._cancellable: Gio.Cancellable | None = None
         self.pending = 0
+        # True while run() hands out its answers that need no call.
+        self.starting = False
 
     def run(self, providers: Sequence[Provider], box: BoundingBox, category: str | None) -> None:
         self.cancel()
         cancellable = self._cancellable = Gio.Cancellable()
         self.pending = 0
+        self.starting = True
         for provider in providers:
+            if category is not None and category not in provider.categories:
+                # Nothing to ask: no call, nothing counted.
+                self._on_result(provider, [], None)
+                continue
             free = getattr(provider, "free_searches_per_month", None)
             used = self._store.searches_this_month(provider.id)
             if usage.allowance_left(used, free) == 0:
@@ -62,6 +69,7 @@ class Search:
                 category,
                 cancellable,
             )
+        self.starting = False
 
     def cancel(self) -> None:
         if self._cancellable is not None:
@@ -82,8 +90,6 @@ def _search(provider: Provider, box: BoundingBox, category: str | None, cancella
     """(places, None) or (None, error): returned, not raised, so the worker
     does not log a traceback for an expected failure."""
     try:
-        if category is not None and category not in provider.categories:
-            return [], None
         return provider.search(box, category, cancellable), None
     except ProviderError as error:
         log.info("search of %s failed: %s", provider.id, type(error).__name__)

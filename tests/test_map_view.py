@@ -192,3 +192,12 @@ def test_map_has_no_zoom_buttons_and_metric_scale(adw, tmp_path):
     simple_map = _make(tmp_path, NO_TILES).simple_map
     assert not simple_map.get_property("show-zoom-buttons")
     assert simple_map.get_scale().get_unit() == Shumate.Unit.METRIC
+
+
+def test_a_zoomed_out_map_searches_a_valid_area():
+    from taberna.map.view import clamp_box
+
+    box = clamp_box(-95.0, -250.0, 95.0, 250.0)
+    assert (box.south, box.west, box.north, box.east) == (-90.0, -180.0, 90.0, 180.0)
+    box = clamp_box(48.5, 9.0, 48.6, 9.1)
+    assert (box.south, box.west, box.north, box.east) == (48.5, 9.0, 48.6, 9.1)
