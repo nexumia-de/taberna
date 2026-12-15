@@ -30,7 +30,7 @@ Applied before sorting; each can be switched off.
 |---|---|---|
 | minimum rating | 4.0 | on the raw rating |
 | minimum count | 20 | hides places with too few ratings to judge |
-| minimum score | off | on the Bayesian score |
+| minimum score | off | on the Bayesian score; not offered while the score is hidden |
 
 A place without rating is hidden by a minimum rating, and a place
 without score by a minimum score.
@@ -39,12 +39,14 @@ without score by a minimum score.
 
 | Order | Direction |
 |---|---|
-| score (default) | highest first |
+| provider (default) | the provider's own order: Foursquare's `sort=RATING` |
+| score | highest first; not offered while the score is hidden |
 | rating | highest first |
 | count | most first |
 | distance | nearest first, from the origin the UI passes |
 
-In every order, places without rating come last; in score order, a
+Provider order keeps the results exactly as the provider returned them.
+In every other order, places without rating come last; in score order, a
 place with a rating but no ratings behind it (no score) comes just
 before them. Ties keep the order the provider returned.
 
@@ -53,6 +55,14 @@ the one function the UI calls: it takes all results of the search,
 computes `m` and `C` from them before filtering, applies the filters and
 the sort order of `FilterSettings`, and returns each kept place with its
 score and its distance in metres. Open now and price level are M2.
+
+**The score is not shown yet.** Foursquare's terms may forbid a score
+computed from its rating ([decision](decisions/score-hidden.md)), so
+`SCORE_SHOWN` in `filters.py` is false: `offered_sort_orders()` gives
+the filter page every order but score (distance only with the own
+position), and the UI shows no score badge and no minimum score. The
+score is still computed and tested; issue #72 turns it on once
+Foursquare allows it.
 
 # Bayesian score (always available)
 
@@ -76,11 +86,12 @@ unrounded scores; the UI rounds them to two digits. It lives in
 Example (m = 4.1, C = 50): 12 ratings at 5.0 → 4.27; 2 000 ratings at
 4.6 → 4.59. The well-known place ranks first.[^imdb]
 
-# Trimmed score (only with a histogram, M2)
+# Trimmed score (only with a histogram, not built yet)
 
-Not part of M1: M1 ranks by the Bayesian score only, because
-Foursquare, the M1 provider, delivers no per-star counts. M2 brings
-Tripadvisor for them ([plan](decisions/m2-m4-plan.md)).
+Not built yet: Foursquare, the only provider, delivers no per-star
+counts, and Tripadvisor, which has them, forbids a re-computed score
+and re-sorting. The score waits for a provider whose terms allow it
+([decision](decisions/no-tripadvisor.md)); the rule below stays fixed.
 
 What the owner asked for: recompute the average without the 1★ and 5★
 ratings, to drop bots and revenge reviews. Dropping all of them,

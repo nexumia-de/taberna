@@ -25,7 +25,9 @@ answers are written into the issues they shaped.[^milestones]
   them ([data sources](../data-sources.md)). #28 checks its terms first;
   a blocking clause goes back to the owner. Until M3 one provider is
   active at a time; M3 keeps parallel search, matching and the combined
-  score (#37 to #40).
+  score (#37 to #40). *Replaced on 2026-12-04: Tripadvisor's terms
+  forbid the trimmed score, so there is no Tripadvisor
+  ([decision](no-tripadvisor.md)).*
 - **Trim rule**: only the unusual share ([decision](trim-rule.md),
   #31, #32).
 - **Confidence weight in three steps** instead of a slider: High,

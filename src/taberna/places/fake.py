@@ -48,6 +48,8 @@ class FakeProvider:
     `error` makes every search raise it, to try the error states of the
     UI without a real provider. `requires_key` makes it behave like a
     provider with a key: the only key it accepts is `SAMPLE_KEY`.
+    Like Foursquare's `sort=RATING`, it returns the best-rated places
+    first and places without rating last.
     """
 
     name = "Sample data"
@@ -82,8 +84,14 @@ class FakeProvider:
         if self._error is not None:
             # Drop the traceback of the last search, or it grows each time.
             raise self._error.with_traceback(None)
-        return [
+        found = [
             place
             for place in self._places
             if box.contains(place.position) and category in (None, place.category)
         ]
+        return sorted(found, key=_best_first)
+
+
+def _best_first(place: Place) -> tuple[bool, float, int]:
+    """The provider's own order: highest rating, then most ratings."""
+    return (place.rating is None, -(place.rating or 0.0), -place.count)

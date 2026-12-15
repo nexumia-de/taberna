@@ -89,8 +89,10 @@ $18.75 per 1000 calls from the first call, and the Master Terms 7.5.7
 forbid to "co-mingle any ranking and/or signal information obtained
 from the Foursquare Service with your own and/or third party signal
 information". That conflicts with a corrected score, a combined score
-and offline results. The owner decides how to go on
-([open questions](open-questions.md)). The earlier decision:
+and offline results. The owner decided on 2026-12-04 (issue #48):
+Google only as a link, Foursquare's raw rating, count and own sort, and
+the score hidden until Foursquare allows it in writing
+([decision](decisions/score-hidden.md)). The earlier decision:
 
 The owner chose **Foursquare Places API** on 2026-11-30 (issue #3,
 [decision](decisions/m1-rating-provider.md)). Conditions: issue #2 must
@@ -277,8 +279,9 @@ spot check of five places needs a key; none exists yet (#26).
   terms. The owner's answer on 2026-12-04
   ([issue #58](https://github.com/nexumia-de/taberna/issues/58#issuecomment-7421865400)):
   no Tripadvisor for now; the trimmed score (#31, #32) stays out until a
-  provider allows it, #29 (the client) and #30 are to be closed, and work
-  continues with the Bayesian score on Foursquare.
+  provider allows it, #29 (the client) and #30 are closed, and work
+  continues with the Bayesian score on Foursquare
+  ([decision](decisions/no-tripadvisor.md)).
 - Any Tripadvisor work needs a Terra account and key; the earlier plan
   of a "Content API" key with a free allowance is obsolete.
 

@@ -4,14 +4,18 @@ import pytest
 
 from taberna.places import Place, Position
 from taberna.rating import (
+    SCORE_SHOWN,
     FilterSettings,
     SortOrder,
     bayesian_scores,
+    offered_sort_orders,
     rank,
 )
 
 ORIGIN = Position(48.5, 9.0)
-NOTHING = FilterSettings(min_rating=None, min_count=None, min_score=None)
+NOTHING = FilterSettings(
+    min_rating=None, min_count=None, min_score=None, sort=SortOrder.SCORE
+)
 
 
 def place(id, rating=4.5, count=50, north_metres=0.0):
@@ -47,7 +51,7 @@ def test_defaults_are_those_of_the_docs():
     assert settings.min_rating == 4.0
     assert settings.min_count == 20
     assert settings.min_score is None
-    assert settings.sort is SortOrder.SCORE
+    assert settings.sort is SortOrder.PROVIDER
 
 
 def test_rank_uses_the_default_settings():
@@ -156,6 +160,16 @@ def test_score_order_ranks_the_well_known_place_first():
     assert [r.score for r in ranked] == sorted((r.score for r in ranked), reverse=True)
 
 
+def test_provider_order_keeps_the_order_of_the_results():
+    places = [
+        place("b", 4.1, 30),
+        place("none", None, 0),
+        place("a", 4.9, 3000),
+        place("c", 3.0, 1),
+    ]
+    assert ids(rank(places, only(SortOrder.PROVIDER))) == ["b", "none", "a", "c"]
+
+
 def test_rating_order_is_highest_first():
     places = [place("a", 4.1), place("b", 4.9), place("c", 3.0)]
     assert ids(rank(places, only(SortOrder.RATING))) == ["b", "a", "c"]
@@ -183,7 +197,7 @@ def test_without_origin_there_is_no_distance():
     assert ranked.distance is None
 
 
-@pytest.mark.parametrize("sort", list(SortOrder))
+@pytest.mark.parametrize("sort", [s for s in SortOrder if s is not SortOrder.PROVIDER])
 def test_places_without_rating_come_last(sort):
     places = [
         place("none-near", None, 0, north_metres=10),
@@ -245,3 +259,31 @@ def test_settings_outside_the_range_are_rejected(wrong):
 def test_settings_at_the_limits_are_accepted():
     FilterSettings(min_rating=0.0, min_count=0, min_score=5.0)
     FilterSettings(min_rating=5.0, min_score=0.0)
+
+
+# Offered sort orders (docs/decisions/score-hidden.md)
+
+
+def test_the_score_is_hidden_until_foursquare_allows_it():
+    assert SCORE_SHOWN is False
+    assert FilterSettings().sort is not SortOrder.SCORE
+    assert FilterSettings().min_score is None
+
+
+def test_offered_sort_orders_without_score_and_distance_only_with_position():
+    assert offered_sort_orders(origin_known=True) == (
+        SortOrder.PROVIDER,
+        SortOrder.RATING,
+        SortOrder.COUNT,
+        SortOrder.DISTANCE,
+    )
+    assert offered_sort_orders(origin_known=False) == (
+        SortOrder.PROVIDER,
+        SortOrder.RATING,
+        SortOrder.COUNT,
+    )
+
+
+def test_offered_sort_orders_include_the_score_once_shown(monkeypatch):
+    monkeypatch.setattr("taberna.rating.filters.SCORE_SHOWN", True)
+    assert SortOrder.SCORE in offered_sort_orders(origin_known=False)

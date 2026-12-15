@@ -8,9 +8,8 @@
   <description>
     <p>
       Good Places shows restaurants, cafés and shops on an OpenStreetMap
-      map and filters them by rating and number of ratings. A corrected
-      score keeps places with only a handful of perfect ratings from
-      outranking places that many people rated highly.
+      map, filters them by rating and number of ratings and lists them
+      in the rating service's own order, best first.
     </p>
     <p>
       Ratings come from a rating service's official interface, used
@@ -33,5 +32,15 @@
     <control>keyboard</control>
     <control>touch</control>
   </supports>
-  <releases/>
+  <releases>
+    <release version="0.1.0" date="2026-12-07">
+      <description>
+        <ul>
+          <li>Good Places has a main menu with Preferences, Report a Problem and About.</li>
+          <li>The Preferences have a Provider Key row: your own key is checked when you save it, kept in the system keyring and removable with Undo; without it the main page asks for it.</li>
+          <li>The Preferences have a Style row: Follow System, Light or Dark, applied at once and kept over a restart.</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
 </component>

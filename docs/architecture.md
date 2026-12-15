@@ -17,6 +17,12 @@ metainfo, icon and licence directory renamed from the stable files in
 `data/`; `taberna.config` holds `APP_ID` and `BUILD_LABEL` for the code
 (phosh-toolkit `docs/flatpak-workflow.md`, "Release channels").
 
+`meson.build` lists every file of `src/taberna/` by name in
+`python.install_sources()`; a new module must be added there, or the
+installed app fails with `ModuleNotFoundError` while the tests, which run
+from the source tree, still pass. `tests/test_meson_install.py` compares
+the list with the files (issue #64).
+
 # Modules (planned)
 
 ```
@@ -38,13 +44,12 @@ src/taberna/
     fake-places.json     invented sample data, a few dozen places
     registry.py          TABERNA_PROVIDER picks the provider (fake, fake-key)
     foursquare.py        Foursquare client (first provider)
-    tripadvisor.py       Tripadvisor client with per-star counts (M2)
     matching.py          same place across providers (M3)
     search.py            debounced area search, cancel on map move
   rating/
     __init__.py          public functions
     bayes.py             Bayesian score
-    trimmed.py           trimmed score from a histogram (M2)
+    trimmed.py           trimmed score from a histogram (waits for a provider)
     filters.py           filter settings, sort orders, rank()
     combined.py          combined score over providers (M3)
     hints.py             suspicion hints (M4)
@@ -124,8 +129,9 @@ The Preferences show a **Provider Key** group for the provider
 Without a key the main page shows an `AdwStatusPage` "Add Your Key" with
 a button to the Preferences, and switches to the normal content when the
 key is saved. The group is built with libadwaita 1.5 widgets only (CI
-runs Ubuntu 24.04). One key per provider and the provider choice are
-issue #30.
+runs Ubuntu 24.04). One key per provider and a provider choice come
+with a second provider, which is not chosen yet
+([decision](decisions/no-tripadvisor.md)).
 
 # Data flow
 
@@ -160,7 +166,10 @@ network, no key. Its data is invented (34 places around an invented
 town, categories restaurant, cafe, bar, bakery and shop) and has what
 the Bayesian sort needs to show: places with 2 to 15 ratings at 4.8 to
 5.0, places with 400 to 3 100 ratings at 4.2 to 4.7, middling and bad
-ones, and two without ratings. Tests run against it
+ones, and two without ratings. Like Foursquare's `sort=RATING`, it
+returns the best-rated places first (more ratings break ties) and those
+without rating last, because the default sort keeps the provider's
+order ([decision](decisions/score-hidden.md)). Tests run against it
 (`tests/places/`).
 
 # Shared code

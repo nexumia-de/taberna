@@ -5,7 +5,7 @@ try:
 except ImportError:  # run from the source tree, config.py is not built
     APP_ID = "de.nexumia.Taberna"
     BUILD_LABEL = ""
-VERSION = "0.0.0"
+VERSION = "0.1.0"
 # The nightly app is built from every push to main (phosh-toolkit
 # docs/flatpak-workflow.md, "Release channels").
 NIGHTLY = APP_ID.endswith(".Devel")

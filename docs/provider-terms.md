@@ -86,6 +86,9 @@ owner decides ([question](open-questions.md)).
 | TomTom | not applicable: **no rating field** | free allowance | – | – |
 
 Recommendation: Foursquare ranks the map, Google only as variant C.
+The owner agreed on 2026-12-04 (issue #48): Google only as variant C,
+and Foursquare's raw rating, count and own sort without our score until
+Foursquare allows it ([decision](decisions/score-hidden.md)).
 
 # Google
 

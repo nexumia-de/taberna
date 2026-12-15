@@ -3,7 +3,9 @@
 Find well-rated restaurants, cafés and shops on a map, on a Linux phone
 with Phosh or on the desktop. Filter by minimum rating and minimum number
 of ratings, and sort by a corrected score that does not let a place with
-five 5-star ratings beat one with two thousand 4.6-star ratings.
+five 5-star ratings beat one with two thousand 4.6-star ratings (once the
+rating provider confirms its terms allow it; until then the provider's
+own order).
 
 **Status:** planning. Nothing works yet; the plan is in
 [docs/index.md](docs/index.md).
