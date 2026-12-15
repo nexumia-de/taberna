@@ -25,7 +25,7 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
     """Key row, link to the provider's page for getting a key, status and Remove."""
 
     def __init__(self, provider: Provider, keys: ProviderKeys, toast: Callable[[Adw.Toast], None]):
-        super().__init__(title="Provider Key", description=provider.key_help.text)
+        super().__init__(title=f"{provider.name} Key", description=provider.key_help.text)
         self._provider = provider
         self._keys = keys
         self._toast = toast

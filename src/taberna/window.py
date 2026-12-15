@@ -1,22 +1,29 @@
 """The main window: one AdwNavigationView with the main page, a map that fills it.
 
-Without the key a provider needs, a banner asks for it, once the keyring
-has answered (a locked keyring waits for its unlock prompt).
+The bottom bar holds the search: a category, **Search Here** for the
+visible area, the result list and **My Location**. A banner asks for a
+provider or a key the search still needs, once the keyring has answered
+(a locked keyring waits for its unlock prompt).
 """
+
+from collections.abc import Callable, Sequence
 
 from gi.repository import Adw, Gio, Gtk
 
 from taberna import NAME
 from taberna.map import locate
 from taberna.map.view import MapView
+from taberna.places.place import BoundingBox
 from taberna.places.provider import Provider
 from taberna.store.keys import ProviderKeys
+from taberna.ui.results import CATEGORY_NAMES
 
 MENU = (
     ("_Preferences", "app.preferences"),
     ("_Report a Problem…", "app.report-problem"),
     (f"_About {NAME}", "app.about"),
 )
+CATEGORIES = tuple(CATEGORY_NAMES)
 
 
 def main_menu() -> Gio.Menu:
@@ -36,6 +43,21 @@ def needs_key(provider: Provider | None, keys: ProviderKeys) -> bool:
     )
 
 
+def ready(provider: Provider, keys: ProviderKeys) -> bool:
+    """Whether a search may ask the provider now."""
+    return not provider.requires_key or (keys.known(provider.id) and keys.get(provider.id) is not None)
+
+
+def request_text(enabled: Sequence[Provider], keys: ProviderKeys) -> str | None:
+    """What the banner asks for, None when nothing is missing."""
+    if not enabled:
+        return "Switch on a rating provider to search."
+    missing = [p.name for p in enabled if needs_key(p, keys)]
+    if missing:
+        return f"Add your own {' and '.join(missing)} key to look up ratings."
+    return None
+
+
 class MainPage(Adw.NavigationPage):
     """The map under the header bar and above the bottom bar; a banner says when tiles do not load."""
 
@@ -44,6 +66,9 @@ class MainPage(Adw.NavigationPage):
         self.map_view = map_view or MapView()
         self.toasts = Adw.ToastOverlay(child=self.map_view)
         self._error_toast = None
+        # Set by the window: on_search(box, category) and on_show_results().
+        self.on_search: Callable[[BoundingBox, str], None] | None = None
+        self.on_show_results: Callable[[], None] | None = None
         self.locator = locate.Locator(self.map_view, self.get_root, self._show_error, location_source)
         self.connect("unrealize", lambda *_: self.locator.stop())
         self.map_view.connect("tile-result", self._on_tile_result)
@@ -62,8 +87,16 @@ class MainPage(Adw.NavigationPage):
         )
         button.update_property([Gtk.AccessibleProperty.LABEL], ["Main Menu"])
         header.pack_end(button)
-        # The bar the filter button of issue #17 joins.
+
         self.bottom_bar = Gtk.ActionBar()
+        self.category = Gtk.DropDown.new_from_strings([CATEGORY_NAMES[c] for c in CATEGORIES])
+        self.category.set_tooltip_text("Category")
+        self.category.update_property([Gtk.AccessibleProperty.LABEL], ["Category"])
+        self.bottom_bar.pack_start(self.category)
+        self.search_button = Gtk.Button(label="Search Here", css_classes=["suggested-action", "pill"])
+        self.search_button.set_tooltip_text("Search the visible area")
+        self.search_button.connect("clicked", self._on_search)
+        self.bottom_bar.set_center_widget(self.search_button)
         self.locate_button = Gtk.Button(
             icon_name="find-location-symbolic",
             css_classes=["flat"],
@@ -74,6 +107,18 @@ class MainPage(Adw.NavigationPage):
         self.locate_button.update_property([Gtk.AccessibleProperty.LABEL], ["My Location"])
         self.locate_button.connect("clicked", lambda _: self.locator.locate())
         self.bottom_bar.pack_end(self.locate_button)
+        self.results_button = Gtk.Button(
+            icon_name="view-list-bullet-symbolic",
+            css_classes=["flat"],
+            width_request=44,
+            height_request=44,
+            tooltip_text="Results",
+            sensitive=False,
+        )
+        self.results_button.update_property([Gtk.AccessibleProperty.LABEL], ["Results"])
+        self.results_button.connect("clicked", lambda _: self.on_show_results and self.on_show_results())
+        self.bottom_bar.pack_end(self.results_button)
+
         view = Adw.ToolbarView(content=self.toasts)
         view.add_top_bar(header)
         view.add_top_bar(self.banner)
@@ -81,11 +126,25 @@ class MainPage(Adw.NavigationPage):
         view.add_bottom_bar(self.bottom_bar)
         self.set_child(view)
 
-    def show_key_request(self, provider: Provider | None, keys: ProviderKeys) -> None:
-        missing = needs_key(provider, keys)
-        if missing:
-            self.key_banner.set_title(f"Add your own {provider.name} key to look up ratings.")
-        self.key_banner.set_revealed(missing)
+    def selected_category(self) -> str:
+        return CATEGORIES[self.category.get_selected()]
+
+    def select_category(self, category: str | None) -> None:
+        if category in CATEGORIES:
+            self.category.set_selected(CATEGORIES.index(category))
+
+    def show_key_request(self, enabled: Sequence[Provider], keys: ProviderKeys) -> None:
+        text = request_text(enabled, keys)
+        if text is not None:
+            self.key_banner.set_title(text)
+        self.key_banner.set_revealed(text is not None)
+
+    def show_toast(self, message: str) -> None:
+        self._show_error(message)
+
+    def _on_search(self, _button) -> None:
+        if self.on_search is not None:
+            self.on_search(self.map_view.visible_box(), self.selected_category())
 
     def _show_error(self, message: str) -> None:
         # A title is cut to one line; the reason of a refusal can be longer than the phone is wide.
@@ -107,14 +166,76 @@ class MainPage(Adw.NavigationPage):
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application) -> None:
+        # Imported here: search pulls in Gio workers the shell tests do not need.
+        from taberna.places.search import Search
+        from taberna.ui.results import ResultsPage
+
         super().__init__(application=app, title=NAME)
+        self.app = app
         self.set_default_size(360, 720)
         self.set_size_request(360, 294)
         self.navigation = Adw.NavigationView()
         self.main_page = MainPage()
         self.navigation.add(self.main_page)
         self.set_content(self.navigation)
-        app.keys.connect(lambda: self.main_page.show_key_request(app.provider, app.keys))
-        self.main_page.show_key_request(app.provider, app.keys)
-        if app.provider is not None and app.provider.requires_key:
-            app.keys.load(app.provider.id)
+        self.results = ResultsPage(self.open_place)
+        self.search = Search(app.store, self._on_result)
+        self._found = 0
+        self.main_page.on_search = self.run_search
+        self.main_page.on_show_results = self.show_results
+        self.main_page.map_view.pins.on_activate = self.open_place
+        self.main_page.select_category(app.store.load().category)
+        app.keys.connect(self.refresh)
+        self.refresh()
+
+    def enabled(self) -> list[Provider]:
+        ids = self.app.store.load().providers
+        return [p for p in self.app.providers if p.id in ids]
+
+    def refresh(self) -> None:
+        """After the providers or a key changed: ask for what is missing."""
+        enabled = self.enabled()
+        self.main_page.show_key_request(enabled, self.app.keys)
+        for provider in enabled:
+            if provider.requires_key and not self.app.keys.known(provider.id):
+                self.app.keys.load(provider.id)
+
+    def run_search(self, box: BoundingBox, category: str) -> None:
+        self.app.store.set_category(category)
+        providers = [p for p in self.enabled() if ready(p, self.app.keys)]
+        if not providers:
+            self.main_page.show_toast(request_text(self.enabled(), self.app.keys) or "No provider is ready.")
+            return
+        self._found = 0
+        self.main_page.map_view.pins.clear()
+        self.results.clear()
+        self.main_page.results_button.set_sensitive(False)
+        self.main_page.search_button.set_sensitive(False)
+        self.search.run(providers, box, category)
+        if self.search.pending == 0:
+            self.main_page.search_button.set_sensitive(True)
+
+    def _on_result(self, provider: Provider, places, error) -> None:
+        if self.search.pending == 0:
+            self.main_page.search_button.set_sensitive(True)
+        if error is not None:
+            self.main_page.show_toast(f"{provider.name}: {error}")
+            return
+        self.main_page.map_view.pins.show(provider.id, places)
+        self.results.show(provider, places)
+        self._found += len(places)
+        self.main_page.results_button.set_sensitive(self._found > 0)
+        self.main_page.results_button.set_tooltip_text(f"Results ({self._found})")
+        if not places:
+            self.main_page.show_toast(f"{provider.name}: no places found here.")
+
+    def show_results(self) -> None:
+        if self.navigation.get_visible_page() is not self.results:
+            self.navigation.push(self.results)
+
+    def open_place(self, place) -> None:
+        from taberna.ui.place_page import PlacePage
+
+        provider = next((p for p in self.app.providers if p.name == place.provider), None)
+        attribution = provider.attribution if provider is not None else place.provider
+        self.navigation.push(PlacePage(place, attribution))

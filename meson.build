@@ -25,6 +25,7 @@ python.install_sources(
   'src/taberna/map/downloader.py',
   'src/taberna/map/locate.py',
   'src/taberna/map/own_marker.py',
+  'src/taberna/map/pins.py',
   'src/taberna/map/state.py',
   'src/taberna/map/tiles.py',
   'src/taberna/map/view.py',
@@ -33,8 +34,10 @@ python.install_sources(
 python.install_sources(
   'src/taberna/ui/__init__.py',
   'src/taberna/ui/about.py',
+  'src/taberna/ui/place_page.py',
   'src/taberna/ui/preferences.py',
   'src/taberna/ui/provider_key.py',
+  'src/taberna/ui/results.py',
   subdir: 'taberna/ui',
 )
 python.install_sources(
@@ -42,15 +45,18 @@ python.install_sources(
   'src/taberna/places/distance.py',
   'src/taberna/places/fake.py',
   'src/taberna/places/fake-places.json',
+  'src/taberna/places/google.py',
   'src/taberna/places/place.py',
   'src/taberna/places/provider.py',
   'src/taberna/places/registry.py',
+  'src/taberna/places/search.py',
   subdir: 'taberna/places',
 )
 python.install_sources(
   'src/taberna/store/__init__.py',
   'src/taberna/store/keys.py',
   'src/taberna/store/settings.py',
+  'src/taberna/store/usage.py',
   subdir: 'taberna/store',
 )
 python.install_sources(

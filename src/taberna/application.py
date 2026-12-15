@@ -8,7 +8,7 @@ from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 
 from phosh_toolkit import feedback, http, style  # noqa: E402
 from taberna import APP_ID, NAME, REPO, USER_AGENT, VERSION_LABEL  # noqa: E402
-from taberna.places import provider_from_environment  # noqa: E402
+from taberna.places.registry import available_providers  # noqa: E402
 from taberna.store.keys import ProviderKeys  # noqa: E402
 from taberna.store.settings import Store  # noqa: E402
 from taberna.ui import about, preferences  # noqa: E402
@@ -21,8 +21,9 @@ class Application(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.store = Store()
-        self.provider = provider_from_environment()
-        self.keys = ProviderKeys(providers=[self.provider] if self.provider else [])
+        # The providers read keys through self.keys, made right after them.
+        self.providers = available_providers(lambda provider_id: self.keys.get(provider_id))
+        self.keys = ProviderKeys(providers=self.providers)
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
@@ -56,7 +57,11 @@ class Application(Adw.Application):
         )
 
     def _on_preferences(self, *_) -> None:
-        preferences.present(self.props.active_window, self.store, self.provider, self.keys)
+        dialog = preferences.present(self.props.active_window, self.store, self.providers, self.keys)
+        window = self.props.active_window
+        if window is not None and hasattr(window, "refresh"):
+            # A provider switched on or off changes what the window asks for.
+            dialog.connect("closed", lambda *_: window.refresh())
 
     def _on_about(self, *_) -> None:
         about.present(self.props.active_window)

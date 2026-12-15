@@ -41,7 +41,7 @@ src/taberna/
     state.py             ViewState and ViewStore: position and zoom as JSON
     locate.py            Locator: "My Location" tap, location source, centring (no widgets)
     own_marker.py        OwnMarker and AccuracyCircle: dot and accuracy circle of the own position
-    pins.py              one marker per place, selected state (#15)
+    pins.py              PlacePins: one rating pill per place, per provider; a tap opens the place
   places/
     __init__.py          public names
     place.py             Place, Position, BoundingBox
@@ -49,10 +49,11 @@ src/taberna/
     provider.py          Provider interface and its errors
     fake.py              fake provider, answers from fake-places.json
     fake-places.json     invented sample data, a few dozen places
-    registry.py          TABERNA_PROVIDER picks the provider (fake, fake-key)
-    foursquare.py        Foursquare client (first provider)
+    registry.py          the offered providers: Google always, the sample provider with TABERNA_PROVIDER (fake, fake-key)
+    google.py            Google Places (New) Text Search in the visible area (test provider)
+    foursquare.py        Foursquare client (not built for now, decisions/google-test-provider.md)
     matching.py          same place across providers (M3)
-    search.py            debounced area search, cancel on map move
+    search.py            Search: every switched-on provider in its own worker, results per provider, free allowance, cancel
   rating/
     __init__.py          public functions
     bayes.py             Bayesian score
@@ -61,16 +62,17 @@ src/taberna/
     combined.py          combined score over providers (M3)
     hints.py             suspicion hints (M4)
   ui/
-    results.py           result list (bottom sheet)
+    results.py           ResultsPage: one group per provider, in the provider's own order
     filters.py           filter page
-    place.py             place page
-    preferences.py       Preferences dialog: provider key group, style row (phosh_toolkit.style), later defaults
+    place_page.py        PlacePage: rating, count, category, address, link to the provider
+    preferences.py       Preferences dialog: provider switches with free searches left, a key group per switched-on provider, style row
     provider_key.py      the provider key group: enter, check, keep, remove with Undo
     about.py             About dialog: version and build label, links, release notes
   store/
     keys.py              the provider keys in the keyring (phosh_toolkit.keyring)
     favourites.py        favourites (JSON in user data dir)
-    settings.py          the app's settings: JSON store of phosh_toolkit.settings (style)
+    settings.py          the app's settings: JSON store of phosh_toolkit.settings (style, providers, category, searches)
+    usage.py             searches per provider and month (free allowance)
 tests/                   pytest, run by the `test` job (README: Tests)
   rating/                unit tests for every formula
   store/                 stored settings round trip, provider keys with a fake keyring
@@ -88,6 +90,38 @@ schema, change signals or system integration. The style row of
 `dark`) in the Preferences, applies a choice at once and calls
 `Store.set_style`; `Application` applies the stored style at startup,
 before the window opens.
+
+# Search
+
+Owner decision: [free providers first, Google as a test provider](decisions/google-test-provider.md).
+The bottom bar holds a category (`Gtk.DropDown`: restaurant, café, bar,
+bakery, shop; kept in the settings), **Search Here**, the result list
+button and **My Location**. **Search Here** asks every switched-on
+provider that is ready (no key needed, or its key is known and set) for
+the visible area (`MapView.visible_box()`), each in its own worker
+(`places/search.py`); a new search cancels the last. Nothing searches on
+a map move, so a metered provider is called only on a tap.
+
+Each provider's answer replaces its own pins (`map/pins.py`) and its own
+group in the result list (`ui/results.py`); nothing is merged or ranked
+across providers. A failed provider shows a toast with its name and the
+reason; the others still show. A pin or a row opens the place page.
+
+A provider with `free_searches_per_month` (Google: 1,000) has its
+searches counted per local calendar month in the settings
+(`store/usage.py`), before the call, since a call that reaches the
+provider is billed. At the allowance the search is not sent and a toast
+says why. The Preferences show "n of 1000 free searches used this month".
+
+Google (`places/google.py`): one `places:searchText` POST with the key in
+`X-Goog-Api-Key`, the field mask `places.id,displayName,location,rating,
+userRatingCount,formattedAddress,googleMapsUri,primaryType`, the
+category as `includedType` with `strictTypeFiltering` and the area as
+`locationRestriction.rectangle`; 20 places at most. Errors: `API_KEY_INVALID`
+and 403 → key rejected with Google's message (API not enabled, billing
+off, restricted key), 429 → quota, 5xx → network. The key check asks for
+`places.id` only (no charge). The request goes through
+`phosh_toolkit.http.Client.open`, so error bodies can be read.
 
 # Provider key
 
@@ -114,9 +148,9 @@ report (a report holds only the user's text, version and device).
 `PHOSH_TOOLKIT_TEST_KEYRING=memory` keeps tests and screenshots away
 from the host's keyring.
 
-The Preferences show a **Provider Key** group for the provider
-(`TABERNA_PROVIDER` until the real client of issue #20 lands) when it
-`requires_key`:
+The Preferences list every offered provider with a switch (**Rating
+Providers**) and show a **<provider> Key** group below for each
+switched-on provider that `requires_key`:
 
 - a password row with an apply button; applying runs the provider's
   `check_key` in a worker and shows "Key works" or the provider's reason
@@ -132,12 +166,12 @@ The Preferences show a **Provider Key** group for the provider
 - **Remove Key** clears the keyring entry at once and offers Undo in a
   toast; Undo does not replace a key saved after the removal.
 
-Without a key the main page reveals a banner over the map ("Add your own
-<provider> key to look up ratings.") with an **Open Preferences** button
-and hides it when the key is saved. The group is built with libadwaita 1.5 widgets only (CI
-runs Ubuntu 24.04). One key per provider and a provider choice come
-with a second provider, which is not chosen yet
-([decision](decisions/no-tripadvisor.md)).
+The main page reveals a banner over the map with an **Open Preferences**
+button when no provider is switched on ("Switch on a rating provider to
+search.") or a switched-on provider has no key ("Add your own <provider>
+key to look up ratings."), and hides it once nothing is missing; the
+window checks again when the Preferences close. The group is built with libadwaita 1.5 widgets only (CI
+runs Ubuntu 24.04). Keys are kept per provider id.
 
 # Map
 
