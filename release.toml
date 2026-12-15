@@ -1,5 +1,10 @@
 # Release automation (phosh-toolkit docs/releases.md): changelog
 # fragments in changelog.d/, version in the metainfo, screenshots taken
-# by CI from the built Flatpak. Screenshots are added with the map (M1).
+# by CI from the built Flatpak. The map tiles come from the network; the
+# map starts on Germany (no saved position in the CI sandbox).
 metainfo = "data/de.nexumia.Taberna.metainfo.xml"
 version-files = ["meson.build", "src/taberna/__init__.py"]
+
+[[screenshots.shot]]
+name = "map"
+caption = "OpenStreetMap map with its attribution"

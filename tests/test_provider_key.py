@@ -264,30 +264,32 @@ def test_main_page_without_a_key_asks_for_it_with_a_button_to_the_preferences(ke
     from taberna import window
 
     keys.get(provider.id)
-    status = window.content(provider, keys)
-    assert status.get_title() == "Add Your Key"
-    button = status.get_child()
-    assert button.get_action_name() == "app.preferences"
-    assert button.get_label() == "Open Preferences"
+    page = window.MainPage()
+    page.show_key_request(provider, keys)
+    assert page.key_banner.get_revealed()
+    assert provider.name in page.key_banner.get_title()
+    assert page.key_banner.get_action_name() == "app.preferences"
+    assert page.key_banner.get_button_label() == "Open Preferences"
 
 
 def test_main_page_shows_no_error_without_a_key(keys, provider):
     from taberna import window
 
     keys.get(provider.id)
-    status = window.content(provider, keys)
-    assert "error" not in status.get_css_classes()
-    assert "failed" not in status.get_description().lower()
+    page = window.MainPage()
+    page.show_key_request(provider, keys)
+    assert "error" not in page.key_banner.get_css_classes()
+    assert "failed" not in page.key_banner.get_title().lower()
 
 
 @pytest.mark.parametrize("provider", [None, FakeProvider()], ids=["none", "no key needed"])
-def test_main_page_is_the_placeholder_where_no_key_is_needed(keys, provider):
+def test_main_page_asks_for_no_key_where_none_is_needed(keys, provider):
     from taberna import window
 
-    assert window.content(provider, keys).get_title() == "Good Places"
+    assert not window.needs_key(provider, keys)
 
 
 def test_main_page_asks_for_no_key_before_the_keyring_answered(keys, provider):
     from taberna import window
 
-    assert window.content(provider, keys).get_title() == "Good Places"
+    assert not window.needs_key(provider, keys)

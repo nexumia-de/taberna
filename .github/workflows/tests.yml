@@ -32,7 +32,7 @@ jobs:
           apt=(sudo env DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=120 -o Acquire::Retries=5)
           "${apt[@]}" update -q
           "${apt[@]}" install -y -q --no-install-recommends \
-            python3-pytest=7.4.4-1 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-soup-3.0 \
+            python3-pytest=7.4.4-1 python3-gi gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-soup-3.0 gir1.2-shumate-1.0 \
             appstream desktop-file-utils dbus xvfb xauth
       - name: Validate metadata
         run: |
