@@ -7,6 +7,8 @@ generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
 ## 2026-12-15
+* **Decision**: [free providers first, Google as a test provider](decisions/google-test-provider.md) (owner, in a session on the phone): Foursquare is not built for now; Google Places is offered with the user's own key despite the EEA terms; several providers can be on, results stay apart; searches only on Search Here, counted against the free allowance.
+* **Code**: [search](architecture.md#search): Google Places (New) provider, provider switches and one key group per provider in the Preferences, **Search Here** with a category in the bottom bar, pins with the rating, result list per provider and place page; monthly search count per provider. Checked at 360×720 and 1000×700 with the sample provider (headless on the phone).
 * **Code**: issue #11 and #12: the map (PR #52) and the own location (PR #53) came back onto `main`. PR #52 was closed on 2026-12-02 only because its base branch was deleted after a merge, so neither ever reached `main`. Rebuilt from `feature/map-view` on today's `main`; the `toolkit/` submodule now sits at v0.10.0 like the manifest ([dependencies](dependencies.md)). The key request of PR #66 is a banner over the map instead of a status page ([architecture](architecture.md#provider-key)).
 
 ## 2026-12-08

@@ -12,7 +12,7 @@ try:
 except ValueError:
     pytest.skip("GTK or libadwaita typelibs missing", allow_module_level=True)
 
-from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 from phosh_toolkit import feedback_report, tasks  # noqa: E402
 from phosh_toolkit.redact import redact  # noqa: E402
 
@@ -221,7 +221,10 @@ def test_the_link_opens_the_providers_page(group, provider):
 
 def _preferences(tmp_path, provider, keys):
     with mock.patch.object(Adw.PreferencesDialog, "present"):
-        return preferences.present(None, Store(tmp_path / "settings.json"), provider, keys)
+        store = Store(tmp_path / "settings.json")
+        if provider is not None:
+            store.set_provider_enabled(provider.id, True)
+        return preferences.present(None, store, [provider] if provider else [], keys)
 
 
 @pytest.mark.parametrize(
@@ -234,7 +237,19 @@ def test_preferences_have_no_key_row_where_none_is_needed(tmp_path, keys, provid
 
 def test_preferences_have_the_key_row_for_a_provider_that_needs_one(tmp_path, keys, provider):
     dialog = _preferences(tmp_path, provider, keys)
-    assert len(_all(dialog.get_visible_page(), provider_key.ProviderKeyGroup)) == 1
+    groups = _all(dialog.get_visible_page(), provider_key.ProviderKeyGroup)
+    assert len(groups) == 1 and groups[0].get_visible()
+
+
+def test_the_key_row_shows_only_while_the_provider_is_on(tmp_path, keys, provider):
+    from taberna.store.settings import Store
+
+    dialog = _preferences(tmp_path, provider, keys)
+    group = _all(dialog.get_visible_page(), provider_key.ProviderKeyGroup)[0]
+    switch = next(r for r in _all(dialog.get_visible_page(), Adw.SwitchRow) if r.get_title() == provider.name)
+    switch.set_active(False)
+    assert not group.get_visible()
+    assert Store(tmp_path / "settings.json").load().providers == []
 
 
 def test_a_key_entered_once_is_used_after_a_restart_and_appears_in_no_report(
@@ -265,7 +280,7 @@ def test_main_page_without_a_key_asks_for_it_with_a_button_to_the_preferences(ke
 
     keys.get(provider.id)
     page = window.MainPage()
-    page.show_key_request(provider, keys)
+    page.show_key_request([provider], keys)
     assert page.key_banner.get_revealed()
     assert provider.name in page.key_banner.get_title()
     assert page.key_banner.get_action_name() == "app.preferences"
@@ -277,7 +292,7 @@ def test_main_page_shows_no_error_without_a_key(keys, provider):
 
     keys.get(provider.id)
     page = window.MainPage()
-    page.show_key_request(provider, keys)
+    page.show_key_request([provider], keys)
     assert "error" not in page.key_banner.get_css_classes()
     assert "failed" not in page.key_banner.get_title().lower()
 

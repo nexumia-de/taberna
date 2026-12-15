@@ -8,7 +8,9 @@ from gi.repository import GLib, GObject, Gtk, Shumate  # noqa: E402
 
 from taberna.map import tiles  # noqa: E402
 from taberna.map.own_marker import AccuracyCircle, OwnMarker  # noqa: E402
+from taberna.map.pins import PlacePins  # noqa: E402
 from taberna.map.state import MAX_ZOOM, MIN_ZOOM, ViewState, ViewStore  # noqa: E402
+from taberna.places.place import BoundingBox  # noqa: E402
 
 SAVE_DELAY_MS = 1000
 # Centring on the own position zooms in to street level, but never out.
@@ -57,6 +59,9 @@ class MapView(Gtk.Box):
         self.set_source()
 
         viewport = self.simple_map.get_viewport()
+        # Place pins under the own position.
+        self.pins = PlacePins(viewport)
+        self.simple_map.add_overlay_layer(self.pins)
         # The circle below the dot.
         self.accuracy_circle = AccuracyCircle(viewport)
         self.simple_map.add_overlay_layer(self.accuracy_circle)
@@ -82,6 +87,15 @@ class MapView(Gtk.Box):
         viewport = self.simple_map.get_viewport()
         viewport.set_min_zoom_level(int(MIN_ZOOM))
         viewport.set_max_zoom_level(int(MAX_ZOOM))
+
+    def visible_box(self) -> BoundingBox:
+        """The area the map shows now."""
+        viewport = self.simple_map.get_viewport()
+        widget = self.simple_map.get_map()
+        width, height = max(widget.get_width(), 1), max(widget.get_height(), 1)
+        north, west = viewport.widget_coords_to_location(widget, 0, 0)
+        south, east = viewport.widget_coords_to_location(widget, width, height)
+        return BoundingBox(south=south, west=west, north=north, east=east)
 
     def show_own_location(self, latitude: float, longitude: float, accuracy: float) -> None:
         """Put the own-position marker on the map; it stays until the next call."""

@@ -1,0 +1,149 @@
+"""Google Places (New) Text Search against recorded-shape answers (no network)."""
+
+import json
+
+import pytest
+
+from taberna.places import BoundingBox, KeyRejected, NetworkError, NoKey, QuotaExceeded, SearchCancelled
+from taberna.places.google import CHECK_FIELDS, SEARCH_FIELDS, URL, GoogleProvider
+
+KEY = "AIza-test-key"
+BOX = BoundingBox(south=50.47, west=12.30, north=50.49, east=12.34)
+# The shape of a Text Search answer (Place resource fields); every place is invented.
+ANSWER = {
+    "places": [
+        {
+            "id": "ChIJ-invented-1",
+            "displayName": {"text": "Café Lindenblüte", "languageCode": "de"},
+            "location": {"latitude": 50.48, "longitude": 12.32},
+            "rating": 4.6,
+            "userRatingCount": 312,
+            "formattedAddress": "Marktstraße 1, 08209 Auerbach, Germany",
+            "googleMapsUri": "https://maps.google.com/?cid=1",
+            "primaryType": "cafe",
+        },
+        {
+            "id": "ChIJ-invented-2",
+            "displayName": {"text": "Neue Bäckerei"},
+            "location": {"latitude": 50.481, "longitude": 12.321},
+            "primaryType": "bakery",
+        },
+        {"id": "ChIJ-no-location", "displayName": {"text": "Lost"}},
+    ]
+}
+
+
+class Transport:
+    def __init__(self, status=200, body=ANSWER):
+        self.status = status
+        self.body = body if isinstance(body, bytes) else json.dumps(body).encode()
+        self.calls = []
+
+    def __call__(self, url, headers, body, cancellable):
+        self.calls.append((url, headers, json.loads(body)))
+        return self.status, self.body
+
+
+def provider(transport, key=KEY):
+    return GoogleProvider(lambda _id: key, transport)
+
+
+def test_search_asks_for_the_visible_rectangle_with_the_rating_fields():
+    transport = Transport()
+    provider(transport).search(BOX, "cafe")
+    url, headers, body = transport.calls[0]
+    assert url == URL
+    assert headers["X-Goog-Api-Key"] == KEY
+    assert headers["X-Goog-FieldMask"] == SEARCH_FIELDS
+    assert " " not in SEARCH_FIELDS
+    assert "places.rating" in SEARCH_FIELDS and "places.userRatingCount" in SEARCH_FIELDS
+    assert body["includedType"] == "cafe" and body["strictTypeFiltering"] is True
+    assert body["pageSize"] == 20
+    assert body["locationRestriction"]["rectangle"] == {
+        "low": {"latitude": 50.47, "longitude": 12.30},
+        "high": {"latitude": 50.49, "longitude": 12.34},
+    }
+
+
+def test_shops_are_google_stores():
+    transport = Transport()
+    provider(transport).search(BOX, "shop")
+    assert transport.calls[0][2]["includedType"] == "store"
+
+
+def test_results_become_places_and_incomplete_ones_are_left_out():
+    places = provider(Transport()).search(BOX, None)
+    assert [p.name for p in places] == ["Café Lindenblüte", "Neue Bäckerei"]
+    first, second = places
+    assert first.rating == 4.6 and first.count == 312
+    assert first.url == "https://maps.google.com/?cid=1"
+    assert first.provider == "Google" and first.category == "cafe"
+    assert first.id == "google:ChIJ-invented-1"
+    assert second.rating is None and second.count == 0 and second.category == "bakery"
+
+
+def test_an_empty_answer_is_no_places():
+    assert provider(Transport(body={})).search(BOX, "bar") == []
+
+
+def test_without_a_key_nothing_is_sent():
+    transport = Transport()
+    with pytest.raises(NoKey):
+        provider(transport, key=None).search(BOX, "cafe")
+    assert transport.calls == []
+
+
+def test_a_cancelled_search_sends_nothing():
+    class Cancelled:
+        def is_cancelled(self):
+            return True
+
+    transport = Transport()
+    with pytest.raises(SearchCancelled):
+        provider(transport).search(BOX, "cafe", Cancelled())
+    assert transport.calls == []
+
+
+def test_the_key_check_asks_for_ids_only():
+    transport = Transport(body={"places": [{"id": "x"}]})
+    provider(transport).check_key("other-key")
+    _url, headers, body = transport.calls[0]
+    assert headers["X-Goog-FieldMask"] == CHECK_FIELDS == "places.id"
+    assert headers["X-Goog-Api-Key"] == "other-key"
+    assert body["pageSize"] == 1
+
+
+def _google_error(code, status, message, reason=None):
+    error = {"code": code, "status": status, "message": message}
+    if reason:
+        error["details"] = [{"@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": reason}]
+    return {"error": error}
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "kind"),
+    [
+        (400, _google_error(400, "INVALID_ARGUMENT", "API key not valid.", "API_KEY_INVALID"), KeyRejected),
+        (403, _google_error(403, "PERMISSION_DENIED", "Places API (New) has not been used.", "SERVICE_DISABLED"), KeyRejected),
+        (429, _google_error(429, "RESOURCE_EXHAUSTED", "Quota exceeded."), QuotaExceeded),
+        (503, b"<html>unavailable</html>", NetworkError),
+    ],
+    ids=["invalid key", "api not enabled", "quota", "server down"],
+)
+def test_errors(status, body, kind):
+    with pytest.raises(kind) as caught:
+        provider(Transport(status, body)).search(BOX, "cafe")
+    assert KEY not in str(caught.value)
+
+
+def test_a_refused_key_says_why():
+    body = _google_error(403, "PERMISSION_DENIED", "Billing is not enabled.", "BILLING_DISABLED")
+    with pytest.raises(KeyRejected, match="Billing is not enabled"):
+        provider(Transport(403, body)).check_key(KEY)
+
+
+def test_the_provider_tells_the_user_about_the_terms_and_the_free_allowance():
+    google = provider(Transport())
+    assert google.requires_key and google.free_searches_per_month == 1000
+    assert "EEA" in google.key_help.text
+    assert google.key_help.url.startswith("https://developers.google.com/")

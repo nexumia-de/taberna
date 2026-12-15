@@ -120,7 +120,8 @@ def test_window_looks_the_key_up_in_a_worker_and_asks_for_it_then(app, keyring):
     keyring.lookup = lookup
     keys = ProviderKeys(keyring)
     provider = FakeProvider(requires_key=True)
-    with mock.patch.object(app, "provider", provider), mock.patch.object(app, "keys", keys):
+    app.store.set_provider_enabled(provider.id, True)
+    with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
         win = Window(app)
         assert not win.main_page.key_banner.get_revealed()
         unlocked.set()
@@ -134,7 +135,8 @@ def test_window_swaps_the_key_request_for_the_page_when_the_key_is_saved(app, ke
     from taberna.window import Window
 
     provider = FakeProvider(requires_key=True)
-    with mock.patch.object(app, "provider", provider), mock.patch.object(app, "keys", keys):
+    app.store.set_provider_enabled(provider.id, True)
+    with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
         win = Window(app)
         _wait(lambda: keys.known(provider.id))
         assert win.main_page.key_banner.get_revealed()
@@ -171,7 +173,7 @@ def test_preferences_dialog_has_the_style_row_showing_the_stored_style(tmp_path,
     store = Store(tmp_path / "settings.json")
     store.set_style("dark")
     with mock.patch.object(Adw.PreferencesDialog, "present") as present:
-        dialog = preferences.present(None, store, None, keys)
+        dialog = preferences.present(None, store, [], keys)
     present.assert_called_once()
     assert isinstance(dialog, Adw.PreferencesDialog)
     row = _find(dialog.get_visible_page(), Adw.ComboRow)
@@ -189,7 +191,7 @@ def test_choosing_a_style_applies_it_at_once_and_keeps_it(tmp_path, keys):
     try:
         with mock.patch.object(Adw.PreferencesDialog, "present"):
             row = _find(
-                preferences.present(None, store, None, keys).get_visible_page(),
+                preferences.present(None, store, [], keys).get_visible_page(),
                 Adw.ComboRow,
             )
         row.set_selected(1)
@@ -236,3 +238,33 @@ def test_about_and_preferences_actions_open_their_dialogs(app):
         app.lookup_action("preferences").activate(None)
     about_present.assert_called_once()
     prefs_present.assert_called_once()
+
+
+def test_search_here_puts_each_providers_places_on_the_map_and_in_the_list(app, keys):
+    from taberna.places import BoundingBox, FakeProvider
+    from taberna.window import Window
+
+    provider = FakeProvider()
+    app.store.set_provider_enabled(provider.id, True)
+    with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        assert not win.main_page.key_banner.get_revealed()
+        win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
+        _wait(lambda: win.main_page.map_view.pins.count() > 0)
+        assert win.main_page.results_button.get_sensitive()
+        assert app.store.load().category == "cafe"
+        win.show_results()
+        assert win.navigation.get_visible_page() is win.results
+        place = next(p for p in provider.search(BoundingBox(-90, -180, 90, 180), "cafe"))
+        win.open_place(place)
+        assert win.navigation.get_visible_page().place == place
+    app.store.set_provider_enabled(provider.id, False)
+
+
+def test_without_a_provider_switched_on_the_banner_asks_for_one(app, keys):
+    from taberna.window import Window
+
+    with mock.patch.object(app, "keys", keys):
+        win = Window(app)
+    assert win.main_page.key_banner.get_revealed()
+    assert "provider" in win.main_page.key_banner.get_title()
