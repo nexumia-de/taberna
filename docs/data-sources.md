@@ -3,7 +3,7 @@ type: Concept
 title: Data sources
 description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map. Google, Foursquare and TomTom were checked on 2026-12-01 (provider terms check), Tripadvisor Terra on 2026-12-03 (below); Yelp is not yet.
 tags: [data, api, terms, ratings]
-generated: { by: claude-code/2.1.330, at: 2026-12-05T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-17T12:00:00Z }
 sources:
   - id: gmp-terms
     resource: https://cloud.google.com/maps-platform/terms/maps-service-terms
@@ -335,11 +335,37 @@ under the [tile usage policy](https://operations.osmfoundation.org/policies/tile
 
 # Several providers
 
-Later: query providers in parallel, match places by name similarity and
-distance (< 50 m), show each provider's rating and a combined score
-weighted by count. Foursquare's terms forbid mixing its rating with
-other signals (see above), so a combined score including Foursquare is
+Providers are queried in parallel (#37) and their entries matched to
+places (below); showing each provider's rating and a combined score
+weighted by count is later. Foursquare's terms forbid mixing its rating
+with other signals (see above), so a combined score including Foursquare is
 not allowed without Foursquare's written consent; Google's terms forbid
 Google data on this map at all, and Tripadvisor's Master Terms forbid
 showing its data "alongside or in conjunction with other user-generated
 content" (3.4.5), which excludes Foursquare on the same screen.
+
+## Matching the same place
+
+`src/taberna/places/matching.py`, `match()`, pure functions with tests.
+Two entries of different providers are the same place when both hold:
+
+- **Distance** less than `MATCH_DISTANCE_METRES` = **50 m**
+  (haversine, `places/distance.py`).
+- **Names** similar after normalising: lower case, accents removed
+  ("Bäckerei" → "backerei"), punctuation to spaces, then legal forms
+  (GmbH, KG, e. K., Ltd, S.r.l., …) and the generic words of the app's
+  categories (restaurant, pizzeria, café, bar, bakery, Bäckerei, shop,
+  Markt, … in German, English, Italian and French) dropped; a name of
+  generic words only keeps them. Similar means a `difflib`
+  `SequenceMatcher` ratio of at least `NAME_SIMILARITY` = **0.8**, or one
+  name contained in the other word by word ("lowen" in "zum lowen").
+
+Pairs are merged nearest first, and a merged place never holds two
+entries of the same provider: with several candidates the nearest wins,
+and entries of one provider are never merged. An entry without a match
+stays a place of its own. 50 m and 0.8 are this project's choice, not
+taken from a provider: 50 m covers the gap between providers' pins of
+one shop front, 0.8 accepts spelling variants ("Müller"/"Mueller",
+0.92) and rejects different names ("Napoli"/"Kyoto"). Both are named
+constants and change with real pairs once a second provider with
+ratings is in use.

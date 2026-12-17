@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
 ## 2026-12-17
+* **Code**: issue #38: `places/matching.py` merges the entries of several providers into places: less than 50 m apart and similar normalised names (ratio ≥ 0.8 or one contained in the other), nearest first, at most one entry per provider. Pure functions with tests, not used by the UI ([data sources](data-sources.md#matching-the-same-place)).
 * **Fix**: on a rotated map Search Here asked for an area with west greater than east (Google answered 400): the visible area now comes from all four corners of the map (`map/view.py`, `box_from_corners`; issue #78, [architecture](architecture.md)).
 
 ## 2026-12-15
