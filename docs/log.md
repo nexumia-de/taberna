@@ -6,6 +6,9 @@ tags: [log]
 generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
+## 2026-12-17
+* **Fix**: on a rotated map Search Here asked for an area with west greater than east (Google answered 400): the visible area now comes from all four corners of the map (`map/view.py`, `box_from_corners`; issue #78, [architecture](architecture.md)).
+
 ## 2026-12-15
 * **Fix**: the v0.2.0 release screenshots overflowed 360 px with "Restaurant" chosen: the pill-shaped Search Here made the bottom bar too wide for CI's fonts. Search Here is a plain suggested button now; a test keeps the main page's minimum width at 300 px or less for every category.
 * **Review fixes** of PR #76: a provider without the chosen category is neither asked nor counted against its free allowance; Search Here stays off until the calls answer; the Google answer stream is closed on errors; a map zoomed out past the world's width searches the whole world instead of an invalid rectangle (`map/view.py`, `clamp_box`).

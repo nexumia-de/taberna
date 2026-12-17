@@ -201,3 +201,36 @@ def test_a_zoomed_out_map_searches_a_valid_area():
     assert (box.south, box.west, box.north, box.east) == (-90.0, -180.0, 90.0, 180.0)
     box = clamp_box(48.5, 9.0, 48.6, 9.1)
     assert (box.south, box.west, box.north, box.east) == (48.5, 9.0, 48.6, 9.1)
+
+
+def test_box_from_corners_of_a_rotated_map():
+    """Issue #78: rotated 180 degrees, the top-left corner is the south-east;
+    west must still be less than east and south less than north."""
+    from taberna.map.view import box_from_corners
+
+    # Top-left, top-right, bottom-left, bottom-right of a map turned upside down.
+    corners = [(48.5, 9.1), (48.5, 9.0), (48.6, 9.1), (48.6, 9.0)]
+    box = box_from_corners(corners)
+    assert (box.south, box.west, box.north, box.east) == (48.5, 9.0, 48.6, 9.1)
+
+
+def test_box_from_corners_covers_a_map_turned_45_degrees():
+    from taberna.map.view import box_from_corners
+
+    # Turned 45 degrees: each corner is the extreme of one direction only.
+    corners = [(48.6, 9.05), (48.55, 9.1), (48.55, 9.0), (48.5, 9.05)]
+    box = box_from_corners(corners)
+    assert (box.south, box.west, box.north, box.east) == (48.5, 9.0, 48.6, 9.1)
+
+
+def test_visible_box_of_a_rotated_map(adw, tmp_path):
+    view = _make(tmp_path, NO_TILES)
+    window = _show(view)
+    try:
+        _wait(lambda: view.simple_map.get_map().get_width() > 0)
+        view.simple_map.get_viewport().set_rotation(3.0)
+        box = view.visible_box()
+        assert box.west < box.east
+        assert box.south < box.north
+    finally:
+        window.destroy()
