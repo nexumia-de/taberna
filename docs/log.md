@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
 ## 2026-12-17
+* **Design**: issue #82: single-sentence banner, toast and status page texts lose their trailing period (toolkit page composition P8), and the key status icon uses `dimmed` instead of the deprecated `dim-label` ([design](design.md#texts)).
 * **Update**: Search Here shows a spinner while providers answer (issue #89) and a tap then stops the search; before, the button only turned grey. `MainPage.set_searching`, `Window.cancel_search`. [Architecture](architecture.md).
 * **Fix**: on a rotated map Search Here asked for an area with west greater than east (Google answered 400): the visible area now comes from all four corners of the map (`map/view.py`, `box_from_corners`; issue #78, [architecture](architecture.md)).
 
