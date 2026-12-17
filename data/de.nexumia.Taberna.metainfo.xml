@@ -35,14 +35,24 @@
   <screenshots>
     <screenshot type="default">
       <caption>OpenStreetMap map with its attribution</caption>
-      <image>https://github.com/nexumia-de/taberna/releases/download/v0.2.0/map-phone-light.png</image>
+      <image>https://github.com/nexumia-de/taberna/releases/download/v0.2.1/map-phone-light.png</image>
     </screenshot>
     <screenshot>
       <caption>OpenStreetMap map with its attribution</caption>
-      <image>https://github.com/nexumia-de/taberna/releases/download/v0.2.0/map-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/taberna/releases/download/v0.2.1/map-desktop-light.png</image>
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.1" date="2026-12-17">
+      <description>
+        <ul>
+          <li>Banners, notifications and the empty results page follow the GNOME writing style.</li>
+          <li>Search Here shows a spinner while the search runs, and a tap on it stops the search.</li>
+          <li>Search Here works on a rotated map instead of failing with an error.</li>
+          <li>Search results no longer stall while the map keeps redrawing.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-15">
       <description>
         <ul>

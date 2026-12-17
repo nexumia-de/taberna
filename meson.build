@@ -1,5 +1,5 @@
 project('taberna',
-  version: '0.2.0',
+  version: '0.2.1',
   meson_version: '>= 1.0',
   license: 'AGPL-3.0-or-later',
 )
@@ -63,6 +63,7 @@ python.install_sources(
 python.install_sources(
   'src/taberna/rating/__init__.py',
   'src/taberna/rating/bayes.py',
+  'src/taberna/rating/combined.py',
   'src/taberna/rating/filters.py',
   subdir: 'taberna/rating',
 )
