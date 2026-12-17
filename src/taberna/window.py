@@ -51,10 +51,10 @@ def ready(provider: Provider, keys: ProviderKeys) -> bool:
 def request_text(enabled: Sequence[Provider], keys: ProviderKeys) -> str | None:
     """What the banner asks for, None when nothing is missing."""
     if not enabled:
-        return "Switch on a rating provider to search."
+        return "Switch on a rating provider to search"
     missing = [p.name for p in enabled if needs_key(p, keys)]
     if missing:
-        return f"Add your own {' and '.join(missing)} key to look up ratings."
+        return f"Add your own {' and '.join(missing)} key to look up ratings"
     return None
 
 
@@ -204,7 +204,7 @@ class Window(Adw.ApplicationWindow):
         self.app.store.set_category(category)
         providers = [p for p in self.enabled() if ready(p, self.app.keys)]
         if not providers:
-            self.main_page.show_toast(request_text(self.enabled(), self.app.keys) or "No provider is ready.")
+            self.main_page.show_toast(request_text(self.enabled(), self.app.keys) or "No provider is ready")
             return
         self._found = 0
         self.main_page.map_view.pins.clear()
@@ -229,7 +229,7 @@ class Window(Adw.ApplicationWindow):
         self.main_page.results_button.set_sensitive(self._found > 0)
         self.main_page.results_button.set_tooltip_text(f"Results ({self._found})")
         if not places:
-            self.main_page.show_toast(f"{provider.name}: no places found here.")
+            self.main_page.show_toast(f"{provider.name}: no places found here")
 
     def show_results(self) -> None:
         if self.navigation.get_visible_page() is not self.results:
