@@ -39,7 +39,7 @@ class ResultsPage(Adw.NavigationPage):
         self.empty = Adw.StatusPage(
             icon_name="system-search-symbolic",
             title="No Results Yet",
-            description="Move the map to an area and tap Search Here.",
+            description="Move the map to an area and tap Search Here",
         )
         self.stack = Gtk.Stack()
         self.stack.add_named(self.empty, "empty")

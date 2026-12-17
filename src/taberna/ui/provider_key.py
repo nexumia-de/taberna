@@ -73,10 +73,10 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
 
     def _say(self, text: str, level: str | None = None) -> None:
         self._status.set_title(text)
-        for old in (OK, WARNING, ERROR, "dim-label"):
+        for old in (OK, WARNING, ERROR, "dimmed"):
             self._icon.remove_css_class(old)
         self._icon.set_from_icon_name(_ICONS[level])
-        self._icon.add_css_class(level or "dim-label")
+        self._icon.add_css_class(level or "dimmed")
 
     def _on_link(self, row: Adw.ActionRow) -> None:
         Gtk.UriLauncher(uri=self._provider.key_help.url).launch(row.get_root(), None, None, None)
