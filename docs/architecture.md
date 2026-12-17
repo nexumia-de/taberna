@@ -3,7 +3,7 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.330, at: 2026-12-02T22:30:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-17T12:00:00Z }
 
 generated: { by: claude-code/2.1.330, at: 2026-12-01T16:00:00Z }
 ---
@@ -101,8 +101,12 @@ provider that is ready (no key needed, or its key is known and set) for
 the visible area (`MapView.visible_box()`: the smallest and largest
 latitude and longitude of all four widget corners, so a rotated map
 still gives west < east), each in its own worker
-(`places/search.py`); a new search cancels the last. Nothing searches on
-a map move, so a metered provider is called only on a tap.
+(`places/search.py`); a new search cancels the last. While providers
+are still answering, a spinner (`phosh_toolkit.widgets.spinner`) replaces
+the button's label; the button stays active (a greyed one looked broken)
+and a tap then stops the search (**Stop Searching**), keeping the places
+that already arrived. Nothing searches on a map move, so a metered
+provider is called only on a tap.
 
 Each provider's answer replaces its own pins (`map/pins.py`) and its own
 group in the result list (`ui/results.py`); nothing is merged or ranked
