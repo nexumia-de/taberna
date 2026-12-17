@@ -153,10 +153,31 @@ forbid mixing their ratings with other signals
 ([data sources](data-sources.md#several-providers),
 [decision](decisions/score-hidden.md)).
 
-# Suspicion hints (later)
+# Suspicion hints (pure module, not shown)
 
-Without review texts a bot check is weak. Planned for M4 as hints,
-never as a filter by default and never as a penalty in a score: very
-high rating with very low count, and a J-shaped histogram (many 5★ and
-1★, few in between). "Many ratings in a short time" is left out: no
-official API compared gives rating dates.
+Without review texts a bot check is weak, so a hint is only
+information: never a filter and never a penalty in a score.
+`src/taberna/rating/hints.py` returns the hints of each place
+(`search_hints()`, an empty list without enough data); the thresholds
+are constants there:
+
+| Hint | Rule | Needs |
+|---|---|---|
+| few ratings, very high rating | `rating ≥ 4.8` and `1 ≤ count < 20` | rating |
+| polarised (J-shaped) | `(n1 + n5) / n ≥ 0.85` and `n1 / n ≥ 0.15` | histogram with `n ≥ 30` |
+| much more 5★ than usual here | `s5 − m5 ≥ 0.25` | histogram; at least 10 places of the search with one |
+
+- `n = n1 + … + n5` from the histogram, `s5 = n5 / n`.
+- `m5`: the median 5★ share over the places of the search that have a
+  histogram, the same median as in the trimmed score
+  (`rating/shares.py`, `median_share()`); none with fewer than 10 such
+  places, and then no "much more 5★" hint.
+- The thresholds are judgement, not taken from a study: they flag what
+  the owner described (bots, revenge reviews) and are tuned once real
+  histograms exist.
+
+"Many ratings in a short time" is not built: no official API compared
+gives rating dates ([data sources](data-sources.md)).
+
+No provider used today gives a histogram, so only the first hint can
+appear, and the UI shows none of them yet (M4).
