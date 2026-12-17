@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
 ## 2026-12-17
+* **Update**: the toolkit pin (manifest, submodule `toolkit/`, reusable workflows, pre-commit hooks) is `v0.14.0` (`a74da69`, was `v0.10.0`), issue #68: results of `tasks.run` arrive even while slow frames keep redrawing (toolkit #100). This also provides `Keyring.session_only` for #65. No call changed.
 * **Fix**: on a rotated map Search Here asked for an area with west greater than east (Google answered 400): the visible area now comes from all four corners of the map (`map/view.py`, `box_from_corners`; issue #78, [architecture](architecture.md)).
 
 ## 2026-12-15
