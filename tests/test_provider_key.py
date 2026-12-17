@@ -283,8 +283,15 @@ def test_main_page_without_a_key_asks_for_it_with_a_button_to_the_preferences(ke
     page.show_key_request([provider], keys)
     assert page.key_banner.get_revealed()
     assert provider.name in page.key_banner.get_title()
+    assert not page.key_banner.get_title().endswith(".")
     assert page.key_banner.get_action_name() == "app.preferences"
     assert page.key_banner.get_button_label() == "Open Preferences"
+
+
+def test_the_request_without_a_provider_is_one_sentence_without_a_period(keys):
+    from taberna import window
+
+    assert window.request_text([], keys) == "Switch on a rating provider to search"
 
 
 def test_main_page_shows_no_error_without_a_key(keys, provider):
