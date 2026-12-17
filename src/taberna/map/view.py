@@ -26,6 +26,17 @@ def clamp_box(south: float, west: float, north: float, east: float) -> BoundingB
     return BoundingBox(south=south, west=west, north=north, east=east)
 
 
+def box_from_corners(corners: list[tuple[float, float]]) -> BoundingBox:
+    """The area around all (latitude, longitude) corners of the widget.
+
+    On a rotated map the top-left and bottom-right corners are not the
+    north-west and south-east of the visible area, so all four corners
+    count: their smallest and largest latitude and longitude."""
+    latitudes = [latitude for latitude, _ in corners]
+    longitudes = [longitude for _, longitude in corners]
+    return clamp_box(min(latitudes), min(longitudes), max(latitudes), max(longitudes))
+
+
 class MapView(Gtk.Box):
     """A `Shumate.SimpleMap` with the OSM attribution; touch gestures are the map's own."""
 
@@ -102,9 +113,10 @@ class MapView(Gtk.Box):
         viewport = self.simple_map.get_viewport()
         widget = self.simple_map.get_map()
         width, height = max(widget.get_width(), 1), max(widget.get_height(), 1)
-        north, west = viewport.widget_coords_to_location(widget, 0, 0)
-        south, east = viewport.widget_coords_to_location(widget, width, height)
-        return clamp_box(south, west, north, east)
+        corners = [(0, 0), (width, 0), (0, height), (width, height)]
+        return box_from_corners(
+            [viewport.widget_coords_to_location(widget, x, y) for x, y in corners]
+        )
 
     def show_own_location(self, latitude: float, longitude: float, accuracy: float) -> None:
         """Put the own-position marker on the map; it stays until the next call."""

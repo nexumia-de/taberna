@@ -98,7 +98,9 @@ The bottom bar holds a category (`Gtk.DropDown`: restaurant, café, bar,
 bakery, shop; kept in the settings), **Search Here**, the result list
 button and **My Location**. **Search Here** asks every switched-on
 provider that is ready (no key needed, or its key is known and set) for
-the visible area (`MapView.visible_box()`), each in its own worker
+the visible area (`MapView.visible_box()`: the smallest and largest
+latitude and longitude of all four widget corners, so a rotated map
+still gives west < east), each in its own worker
 (`places/search.py`); a new search cancels the last. Nothing searches on
 a map move, so a metered provider is called only on a tap.
 
