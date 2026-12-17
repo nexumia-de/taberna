@@ -15,11 +15,14 @@ from taberna.rating.filters import (
     offered_sort_orders,
     rank,
 )
+from taberna.rating.hints import Hint, place_hints, search_hints
+from taberna.rating.shares import median_share, share
 
 __all__ = [
     "SCORE_SHOWN",
     "Combined",
     "FilterSettings",
+    "Hint",
     "RankedPlace",
     "SortOrder",
     "bayesian_score",
@@ -27,7 +30,11 @@ __all__ = [
     "combine",
     "combined_scores",
     "confidence_weight",
+    "median_share",
     "offered_sort_orders",
+    "place_hints",
     "prior_mean",
     "rank",
+    "search_hints",
+    "share",
 ]
