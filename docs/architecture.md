@@ -3,7 +3,7 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.330, at: 2026-12-02T22:30:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-17T12:00:00Z }
 
 generated: { by: claude-code/2.1.330, at: 2026-12-01T16:00:00Z }
 ---
@@ -106,8 +106,13 @@ a map move, so a metered provider is called only on a tap.
 
 Each provider's answer replaces its own pins (`map/pins.py`) and its own
 group in the result list (`ui/results.py`); nothing is merged or ranked
-across providers. A failed provider shows a toast with its name and the
-reason; the others still show. A pin or a row opens the place page.
+across providers. A failed provider shows a toast with one plain sentence
+per error kind (`ui/search_errors.py`: "Could not reach Google", "The free
+Google searches for this key are used up"); a refused key is a lasting
+problem, so "Google did not accept the key" shows in the key banner with
+**Open Preferences** until the key changes; the provider's own message, meant
+for developers, goes to the log with the key redacted and shows only in
+the key status in the Preferences. The others still show. A pin or a row opens the place page.
 
 A provider with `free_searches_per_month` (Google: 1,000) has its
 searches counted per local calendar month in the settings
@@ -227,10 +232,11 @@ signals (`changed`, `failed`) and no portal.
   tints the whole map. Later fixes move the marker but never the map.
 - Centring zooms in to level 15 if the map is further out and keeps a
   closer zoom (`MapView.center_on`).
-- Refused or unavailable (user says no, no portal, no libportal): an
-  `AdwToast` with the reason; the map stays; the next tap asks again.
-  The toast uses a wrapping label, because a title is cut to one line;
-  taps in a row replace the toast instead of queueing it again.
+- Refused or unavailable: an `AdwToast` that says the effect, "Location
+  is turned off or not allowed" (user says no, portal refuses) or
+  "Location is not available on this system" (no libportal); the reason
+  is in the log. The map stays; the next tap asks again. Taps in a row
+  replace the toast instead of queueing it again.
 - The location stops when the page goes away.
 
 # Data flow

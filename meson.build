@@ -38,6 +38,7 @@ python.install_sources(
   'src/taberna/ui/preferences.py',
   'src/taberna/ui/provider_key.py',
   'src/taberna/ui/results.py',
+  'src/taberna/ui/search_errors.py',
   subdir: 'taberna/ui',
 )
 python.install_sources(

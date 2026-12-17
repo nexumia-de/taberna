@@ -1,10 +1,17 @@
 """The "My Location" action: ask for the position on the first tap, follow it, centre the map. No GTK widgets."""
 
+import logging
 from collections.abc import Callable
+
+log = logging.getLogger(__name__)
 
 # The portal reports a move from this distance on: the marker keeps up while
 # walking, and a standing phone does not wake the app for GPS noise.
 DISTANCE_M = 25
+
+# The effect for the toast; the portal's reason is in the log (phosh_toolkit.location logs it).
+NOT_AVAILABLE = "Location is not available on this system"
+NOT_ALLOWED = "Location is turned off or not allowed"
 
 
 def portal_location():
@@ -51,7 +58,8 @@ class Locator:
         try:
             self._source = self._factory()
         except (ImportError, ValueError) as error:  # libportal's typelib is missing
-            self._on_error(f"Location unavailable: {error}")
+            log.warning("location unavailable: %s", error)
+            self._on_error(NOT_AVAILABLE)
             return None
         self._source.connect("changed", self._on_changed)
         self._source.connect("failed", self._on_failed)
@@ -63,6 +71,6 @@ class Locator:
             self._centre_on_fix = False
             self._map.center_on(latitude, longitude)
 
-    def _on_failed(self, _source, message: str) -> None:
+    def _on_failed(self, _source, _message: str) -> None:
         self._centre_on_fix = False
-        self._on_error(f"Location unavailable: {message}")
+        self._on_error(NOT_ALLOWED)

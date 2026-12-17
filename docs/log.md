@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
 ## 2026-12-17
+* **Update**: error toasts say the effect instead of portal and Google developer messages (issue #88): `ui/search_errors.py` maps each provider error kind to one sentence and logs the details (key redacted); a refused key shows in the key banner with **Open Preferences** (a toast is too narrow for a button and the text at 360 px); location failures say "Location is turned off or not allowed" or "Location is not available on this system". Toasts use a plain title again, the wrapping label is gone. [Architecture](architecture.md).
 * **Fix**: on a rotated map Search Here asked for an area with west greater than east (Google answered 400): the visible area now comes from all four corners of the map (`map/view.py`, `box_from_corners`; issue #78, [architecture](architecture.md)).
 
 ## 2026-12-15
