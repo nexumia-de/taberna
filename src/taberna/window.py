@@ -9,6 +9,7 @@ provider or a key the search still needs, once the keyring has answered
 from collections.abc import Callable, Sequence
 
 from gi.repository import Adw, Gio, Gtk
+from phosh_toolkit import widgets
 
 from taberna import NAME
 from taberna.map import locate
@@ -24,6 +25,9 @@ MENU = (
     (f"_About {NAME}", "app.about"),
 )
 CATEGORIES = tuple(CATEGORY_NAMES)
+SEARCH_LABEL = "Search Here"
+STOP_LABEL = "Stop Searching"
+SEARCH_TOOLTIP = "Search the visible area"
 
 
 def main_menu() -> Gio.Menu:
@@ -66,8 +70,9 @@ class MainPage(Adw.NavigationPage):
         self.map_view = map_view or MapView()
         self.toasts = Adw.ToastOverlay(child=self.map_view)
         self._error_toast = None
-        # Set by the window: on_search(box, category) and on_show_results().
+        # Set by the window: on_search(box, category), on_cancel_search() and on_show_results().
         self.on_search: Callable[[BoundingBox, str], None] | None = None
+        self.on_cancel_search: Callable[[], None] | None = None
         self.on_show_results: Callable[[], None] | None = None
         self.locator = locate.Locator(self.map_view, self.get_root, self._show_error, location_source)
         self.connect("unrealize", lambda *_: self.locator.stop())
@@ -93,8 +98,17 @@ class MainPage(Adw.NavigationPage):
         self.category.set_tooltip_text("Category")
         self.category.update_property([Gtk.AccessibleProperty.LABEL], ["Category"])
         self.bottom_bar.pack_start(self.category)
-        self.search_button = Gtk.Button(label="Search Here", css_classes=["suggested-action"])
-        self.search_button.set_tooltip_text("Search the visible area")
+        # A spinner replaces the label while a search runs; the stack keeps the width.
+        self._search_stack = Gtk.Stack(hhomogeneous=True, vhomogeneous=True)
+        self._search_stack.add_named(Gtk.Label(label=SEARCH_LABEL), "label")
+        searching = widgets.spinner()
+        searching.set_size_request(16, 16)
+        searching.set_halign(Gtk.Align.CENTER)
+        searching.set_valign(Gtk.Align.CENTER)
+        self._search_stack.add_named(searching, "spinner")
+        self.search_button = Gtk.Button(child=self._search_stack, css_classes=["suggested-action"])
+        self.search_button.update_property([Gtk.AccessibleProperty.LABEL], [SEARCH_LABEL])
+        self.search_button.set_tooltip_text(SEARCH_TOOLTIP)
         self.search_button.connect("clicked", self._on_search)
         self.bottom_bar.set_center_widget(self.search_button)
         self.locate_button = Gtk.Button(
@@ -139,11 +153,27 @@ class MainPage(Adw.NavigationPage):
             self.key_banner.set_title(text)
         self.key_banner.set_revealed(text is not None)
 
+    @property
+    def searching(self) -> bool:
+        return self._search_stack.get_visible_child_name() == "spinner"
+
+    def set_searching(self, searching: bool) -> None:
+        """Show that a search runs: a spinner in Search Here until the providers answered.
+        The button stays active (a greyed one looks broken): a tap then stops the search."""
+        self._search_stack.set_visible_child_name("spinner" if searching else "label")
+        self.search_button.set_tooltip_text(STOP_LABEL if searching else SEARCH_TOOLTIP)
+        self.search_button.update_property(
+            [Gtk.AccessibleProperty.LABEL], [STOP_LABEL if searching else SEARCH_LABEL]
+        )
+
     def show_toast(self, message: str) -> None:
         self._show_error(message)
 
     def _on_search(self, _button) -> None:
-        if self.on_search is not None:
+        if self.searching:
+            if self.on_cancel_search is not None:
+                self.on_cancel_search()
+        elif self.on_search is not None:
             self.on_search(self.map_view.visible_box(), self.selected_category())
 
     def _show_error(self, message: str) -> None:
@@ -182,6 +212,7 @@ class Window(Adw.ApplicationWindow):
         self.search = Search(app.store, self._on_result)
         self._found = 0
         self.main_page.on_search = self.run_search
+        self.main_page.on_cancel_search = self.cancel_search
         self.main_page.on_show_results = self.show_results
         self.main_page.map_view.pins.on_activate = self.open_place
         self.main_page.select_category(app.store.load().category)
@@ -210,16 +241,21 @@ class Window(Adw.ApplicationWindow):
         self.main_page.map_view.pins.clear()
         self.results.clear()
         self.main_page.results_button.set_sensitive(False)
-        self.main_page.search_button.set_sensitive(False)
+        self.main_page.set_searching(True)
         self.search.run(providers, box, category)
         if self.search.pending == 0:
-            self.main_page.search_button.set_sensitive(True)
+            self.main_page.set_searching(False)
+
+    def cancel_search(self) -> None:
+        """Stop waiting for the providers; places that already arrived stay."""
+        self.search.cancel()
+        self.main_page.set_searching(False)
 
     def _on_result(self, provider: Provider, places, error) -> None:
         # Answers that came without a call (allowance, category) arrive
         # while the run is still starting; the button waits for the calls.
         if self.search.pending == 0 and not self.search.starting:
-            self.main_page.search_button.set_sensitive(True)
+            self.main_page.set_searching(False)
         if error is not None:
             self.main_page.show_toast(f"{provider.name}: {error}")
             return
