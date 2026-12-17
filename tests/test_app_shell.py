@@ -261,6 +261,48 @@ def test_search_here_puts_each_providers_places_on_the_map_and_in_the_list(app, 
     app.store.set_provider_enabled(provider.id, False)
 
 
+def test_search_here_shows_a_spinner_until_the_providers_answered(app, keys):
+    from taberna.places import BoundingBox, FakeProvider
+    from taberna.window import SEARCH_TOOLTIP, STOP_LABEL, Window
+
+    provider = FakeProvider()
+    app.store.set_provider_enabled(provider.id, True)
+    with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        page = win.main_page
+        assert not page.searching
+        win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
+        assert page.searching
+        assert page.search_button.get_tooltip_text() == STOP_LABEL
+        assert page.search_button.get_sensitive()
+        _wait(lambda: not page.searching)
+        assert page.search_button.get_tooltip_text() == SEARCH_TOOLTIP
+        assert page.map_view.pins.count() > 0
+    app.store.set_provider_enabled(provider.id, False)
+
+
+def test_a_tap_while_searching_stops_the_search(app, keys):
+    from taberna.places import BoundingBox, FakeProvider
+    from taberna.window import Window
+
+    provider = FakeProvider()
+    app.store.set_provider_enabled(provider.id, True)
+    with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        page = win.main_page
+        page.map_view.visible_box = lambda: BoundingBox(-90, -180, 90, 180)
+        page.search_button.emit("clicked")
+        assert page.searching
+        page.search_button.emit("clicked")
+        assert not page.searching
+        for _ in range(50):
+            GLib.MainContext.default().iteration(False)
+            time.sleep(0.01)
+        assert page.map_view.pins.count() == 0
+        assert not page.searching
+    app.store.set_provider_enabled(provider.id, False)
+
+
 def test_without_a_provider_switched_on_the_banner_asks_for_one(app, keys):
     from taberna.window import Window
 
