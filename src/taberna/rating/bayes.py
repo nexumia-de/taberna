@@ -9,6 +9,7 @@ a score.
 
 from collections.abc import Iterable
 from statistics import fmean, median
+from typing import Protocol
 
 from taberna.places.place import Place
 
@@ -18,11 +19,23 @@ MIN_CONFIDENCE_WEIGHT = 10
 MAX_CONFIDENCE_WEIGHT = 200
 
 
-def _rated(places: Iterable[Place]) -> list[Place]:
+class Rated(Protocol):
+    """What `m` and `C` read of a result: a `Place`, or the combined
+    values of a place found by several providers (`rating/combined.py`).
+    """
+
+    @property
+    def rating(self) -> float | None: ...
+
+    @property
+    def count(self) -> int: ...
+
+
+def _rated(places: Iterable[Rated]) -> list[Rated]:
     return [p for p in places if p.rating is not None and p.count > 0]
 
 
-def prior_mean(places: Iterable[Place]) -> float:
+def prior_mean(places: Iterable[Rated]) -> float:
     """`m`: the mean rating of the results, 3.8 for fewer than 10."""
     rated = _rated(places)
     if len(rated) < MIN_RESULTS_FOR_PRIOR:
@@ -30,7 +43,7 @@ def prior_mean(places: Iterable[Place]) -> float:
     return fmean(p.rating for p in rated)
 
 
-def confidence_weight(places: Iterable[Place]) -> float:
+def confidence_weight(places: Iterable[Rated]) -> float:
     """`C`: the median count of the results, clamped to 10...200."""
     rated = _rated(places)
     if not rated:

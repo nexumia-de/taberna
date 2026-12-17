@@ -62,6 +62,7 @@ python.install_sources(
 python.install_sources(
   'src/taberna/rating/__init__.py',
   'src/taberna/rating/bayes.py',
+  'src/taberna/rating/combined.py',
   'src/taberna/rating/filters.py',
   subdir: 'taberna/rating',
 )
