@@ -60,7 +60,8 @@ src/taberna/
     trimmed.py           trimmed score from a histogram (waits for a provider)
     filters.py           filter settings, sort orders, rank()
     combined.py          combined score over providers (M3)
-    hints.py             suspicion hints (M4)
+    hints.py             suspicion hints (shown in M4)
+    shares.py            star shares of a histogram and their median over a search
   ui/
     results.py           ResultsPage: one group per provider, in the provider's own order
     filters.py           filter page

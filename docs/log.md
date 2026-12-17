@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
 ## 2026-12-17
+* **Code**: issue #41: `rating/hints.py` gives the suspicion hints (few ratings with a very high rating, polarised, much more 5★ than usual here) with their thresholds as constants; `rating/shares.py` the star shares and their median over a search, which the trimmed score (#31) will reuse. Pure functions with tests, not shown ([rating maths](rating.md#suspicion-hints-pure-module-not-shown)).
 * **Fix**: on a rotated map Search Here asked for an area with west greater than east (Google answered 400): the visible area now comes from all four corners of the map (`map/view.py`, `box_from_corners`; issue #78, [architecture](architecture.md)).
 
 ## 2026-12-15
