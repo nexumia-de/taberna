@@ -8,6 +8,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 
 ## 2026-12-17
 * **Code**: issue #39: `rating/combined.py` combines the rating (weighted by count), count and histogram of a place found by several providers; its Bayesian score uses `m` and `C` of the combined values. Pure functions with tests, not shown ([rating maths](rating.md#several-providers-pure-module-not-shown)). `rating/bayes.py` reads `m` and `C` from anything with a rating and count (`Rated`).
+* **Design**: issue #82: single-sentence banner, toast and status page texts lose their trailing period (toolkit page composition P8), and the key status icon uses `dimmed` instead of the deprecated `dim-label` ([design](design.md#texts)).
 * **Fix**: on a rotated map Search Here asked for an area with west greater than east (Google answered 400): the visible area now comes from all four corners of the map (`map/view.py`, `box_from_corners`; issue #78, [architecture](architecture.md)).
 
 ## 2026-12-15

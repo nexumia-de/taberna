@@ -17,6 +17,9 @@ sources:
   - id: wcag
     resource: https://www.w3.org/TR/WCAG22/#contrast-minimum
     title: WCAG 2.2, 1.4.3 Contrast (Minimum) and 1.4.11 Non-text Contrast
+  - id: page-composition
+    resource: https://github.com/nexumia-de/phosh-toolkit/blob/main/docs/design.md#page-composition
+    title: phosh-toolkit design, page composition (P8 no trailing period)
   - id: libadwaita
     resource: https://gnome.pages.gitlab.gnome.org/libadwaita/doc/1.7/css-variables.html#accent-colors
     title: libadwaita 1.7 CSS variables, accent colours
@@ -91,6 +94,14 @@ Re-check these numbers when the accent or the libadwaita version changes.
 
 Desktop width: `AdwBreakpoint` shows the list as a sidebar beside the
 map instead of the bottom sheet.
+
+# Texts
+
+Single-sentence banners, toasts and status page descriptions end
+without a period ("Switch on a rating provider to search", "No
+provider is ready"); periods only between sentences.[^page-composition]
+Secondary text and icons use the `dimmed` style class, not the
+deprecated `dim-label`.
 
 # Attribution
 
