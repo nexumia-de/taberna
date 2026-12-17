@@ -59,7 +59,7 @@ src/taberna/
     bayes.py             Bayesian score
     trimmed.py           trimmed score from a histogram (waits for a provider)
     filters.py           filter settings, sort orders, rank()
-    combined.py          combined score over providers (M3)
+    combined.py          combined rating, count and histogram over providers; their score
     hints.py             suspicion hints (M4)
   ui/
     results.py           ResultsPage: one group per provider, in the provider's own order
