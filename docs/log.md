@@ -8,7 +8,9 @@ generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 
 ## 2026-12-17
 * **Update**: the toolkit pin (manifest, submodule `toolkit/`, reusable workflows, pre-commit hooks) is `v0.14.0` (`a74da69`, was `v0.10.0`), issue #68: results of `tasks.run` arrive even while slow frames keep redrawing (toolkit #100). This also provides `Keyring.session_only` for #65. No call changed.
+* **Code**: issue #39: `rating/combined.py` combines the rating (weighted by count), count and histogram of a place found by several providers; its Bayesian score uses `m` and `C` of the combined values. Pure functions with tests, not shown ([rating maths](rating.md#several-providers-pure-module-not-shown)). `rating/bayes.py` reads `m` and `C` from anything with a rating and count (`Rated`).
 * **Design**: issue #82: single-sentence banner, toast and status page texts lose their trailing period (toolkit page composition P8), and the key status icon uses `dimmed` instead of the deprecated `dim-label` ([design](design.md#texts)).
+* **Update**: Search Here shows a spinner while providers answer (issue #89) and a tap then stops the search; before, the button only turned grey. `MainPage.set_searching`, `Window.cancel_search`. [Architecture](architecture.md).
 * **Code**: issue #41: `rating/hints.py` gives the suspicion hints (few ratings with a very high rating, polarised, much more 5★ than usual here) with their thresholds as constants; `rating/shares.py` the star shares and their median over a search, which the trimmed score (#31) will reuse. Pure functions with tests, not shown ([rating maths](rating.md#suspicion-hints-pure-module-not-shown)).
 * **Fix**: on a rotated map Search Here asked for an area with west greater than east (Google answered 400): the visible area now comes from all four corners of the map (`map/view.py`, `box_from_corners`; issue #78, [architecture](architecture.md)).
 

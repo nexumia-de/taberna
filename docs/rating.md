@@ -117,6 +117,42 @@ Example (m1 = 0.05, m5 = 0.50): 100 ratings as 30/2/3/5/60 have the raw
 average 3.63; kept are k1 = 5 and k5 = 50, so
 (5 + 4 + 9 + 20 + 250) / 65 = 4.43.
 
+# Several providers (pure module, not shown)
+
+When several providers report the same place (matching:
+[data sources](data-sources.md#several-providers)), the merged place
+gets one rating, count and histogram from its provider entries
+(`src/taberna/rating/combined.py`, `combine()`):
+
+```
+rating    = Σ(count_i · rating_i) / Σ count_i
+count     = Σ count_i
+histogram = per-star sum of the histograms of the entries that have one
+```
+
+- All ratings are already on 0–5 (see "Inputs per place").
+- An entry without a rating or with count 0 is left out of all three;
+  without any entry left the place has no rating and count 0.
+- The trimmed score of a merged place uses the summed histogram; an
+  entry without a histogram adds nothing to it.
+- A place found by one provider keeps exactly its own rating, count and
+  histogram.
+
+The Bayesian score of a merged place is `bayesian_score()` of these
+combined values; `m` and `C` come from the combined values of all
+merged places of the search (`combined_scores()`), by the same rules
+as above. A count-weighted mean lets the provider with more ratings
+dominate, which is intended: its average is the better-founded one.
+
+Example (m = 4.1, C = 50): provider A 4.8 from 40 ratings, provider B
+4.2 from 1 200 → rating (192 + 5 040) / 1 240 = 4.22, count 1 240,
+score (205 + 5 232) / 1 290 = 4.21. The tests run this example.
+
+Nothing shows a combined value yet: Foursquare's and Tripadvisor's terms
+forbid mixing their ratings with other signals
+([data sources](data-sources.md#several-providers),
+[decision](decisions/score-hidden.md)).
+
 # Suspicion hints (pure module, not shown)
 
 Without review texts a bot check is weak, so a hint is only
