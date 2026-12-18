@@ -47,6 +47,7 @@ python.install_sources(
   'src/taberna/places/fake.py',
   'src/taberna/places/fake-places.json',
   'src/taberna/places/google.py',
+  'src/taberna/places/matching.py',
   'src/taberna/places/place.py',
   'src/taberna/places/provider.py',
   'src/taberna/places/registry.py',

@@ -2,6 +2,7 @@
 
 from taberna.places.distance import distance_metres
 from taberna.places.fake import FakeProvider
+from taberna.places.matching import MergedPlace, match
 from taberna.places.place import BoundingBox, Place, Position
 from taberna.places.provider import (
     KeyHelp,
@@ -20,6 +21,7 @@ __all__ = [
     "FakeProvider",
     "KeyHelp",
     "KeyRejected",
+    "MergedPlace",
     "NetworkError",
     "NoKey",
     "Place",
@@ -29,5 +31,6 @@ __all__ = [
     "QuotaExceeded",
     "SearchCancelled",
     "distance_metres",
+    "match",
     "provider_from_environment",
 ]
