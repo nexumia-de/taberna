@@ -261,6 +261,45 @@ def test_search_here_puts_each_providers_places_on_the_map_and_in_the_list(app, 
     app.store.set_provider_enabled(provider.id, False)
 
 
+def test_a_refused_key_shows_in_the_key_banner_without_googles_message(app, keys):
+    from taberna.places import BoundingBox, FakeProvider, KeyRejected
+    from taberna.window import Window
+
+    provider = FakeProvider(error=KeyRejected("Google refused the key: API not enabled in project 123"))
+    app.store.set_provider_enabled(provider.id, True)
+    with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        toasts = []
+        win.main_page.toasts.add_toast = toasts.append
+        win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
+        banner = win.main_page.key_banner
+        _wait(banner.get_revealed)
+        assert banner.get_title() == "Sample data did not accept the key"
+        assert banner.get_action_name() == "app.preferences"
+        assert toasts == []
+        win.refresh()
+        assert not banner.get_revealed()
+    app.store.set_provider_enabled(provider.id, False)
+
+
+def test_a_failed_search_shows_a_plain_toast(app, keys):
+    from taberna.places import BoundingBox, FakeProvider, NetworkError
+    from taberna.window import Window
+
+    provider = FakeProvider(error=NetworkError("Secure connection failed: unacceptable TLS certificate"))
+    app.store.set_provider_enabled(provider.id, True)
+    with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        toasts = []
+        win.main_page.toasts.add_toast = toasts.append
+        win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
+        _wait(lambda: toasts)
+    app.store.set_provider_enabled(provider.id, False)
+    (toast,) = toasts
+    assert toast.get_title() == "Could not reach Sample data"
+    assert toast.get_custom_title() is None
+
+
 def test_search_here_shows_a_spinner_until_the_providers_answered(app, keys):
     from taberna.places import BoundingBox, FakeProvider
     from taberna.window import SEARCH_TOOLTIP, STOP_LABEL, Window

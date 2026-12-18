@@ -17,6 +17,7 @@ from taberna.map.view import MapView
 from taberna.places.place import BoundingBox
 from taberna.places.provider import Provider
 from taberna.store.keys import ProviderKeys
+from taberna.ui import search_errors
 from taberna.ui.results import CATEGORY_NAMES
 
 MENU = (
@@ -153,6 +154,11 @@ class MainPage(Adw.NavigationPage):
             self.key_banner.set_title(text)
         self.key_banner.set_revealed(text is not None)
 
+    def show_key_problem(self, text: str) -> None:
+        """A refused key is a lasting problem: the key banner says it and opens the Preferences."""
+        self.key_banner.set_title(text)
+        self.key_banner.set_revealed(True)
+
     @property
     def searching(self) -> bool:
         return self._search_stack.get_visible_child_name() == "spinner"
@@ -177,12 +183,10 @@ class MainPage(Adw.NavigationPage):
             self.on_search(self.map_view.visible_box(), self.selected_category())
 
     def _show_error(self, message: str) -> None:
-        # A title is cut to one line; the reason of a refusal can be longer than the phone is wide.
-        label = Gtk.Label(label=message, wrap=True, max_width_chars=32, xalign=0)
         if self._error_toast is not None:
             # Taps in a row replace the toast instead of queueing the same reason.
             self._error_toast.dismiss()
-        self._error_toast = Adw.Toast(custom_title=label)
+        self._error_toast = Adw.Toast(title=message, use_markup=False)
         self.toasts.add_toast(self._error_toast)
 
     def _on_tile_result(self, _view, ok: bool) -> None:
@@ -257,7 +261,11 @@ class Window(Adw.ApplicationWindow):
         if self.search.pending == 0 and not self.search.starting:
             self.main_page.set_searching(False)
         if error is not None:
-            self.main_page.show_toast(f"{provider.name}: {error}")
+            text = search_errors.describe(provider, error, self.app.keys.get(provider.id))
+            if search_errors.needs_preferences(error):
+                self.main_page.show_key_problem(text)
+            else:
+                self.main_page.show_toast(text)
             return
         self.main_page.map_view.pins.show(provider.id, places)
         self.results.show(provider, places)
@@ -265,7 +273,7 @@ class Window(Adw.ApplicationWindow):
         self.main_page.results_button.set_sensitive(self._found > 0)
         self.main_page.results_button.set_tooltip_text(f"Results ({self._found})")
         if not places:
-            self.main_page.show_toast(f"{provider.name}: no places found here")
+            self.main_page.show_toast(f"{provider.name} found no places here")
 
     def show_results(self) -> None:
         if self.navigation.get_visible_page() is not self.results:

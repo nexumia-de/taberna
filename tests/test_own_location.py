@@ -75,7 +75,7 @@ def page(tmp_path):
     page.toast_titles = []
     page.centred = []
     page.map_view.center_on = lambda *position: page.centred.append(position)
-    page.toasts.add_toast = lambda toast: page.toast_titles.append(toast.get_custom_title().get_label())
+    page.toasts.add_toast = lambda toast: page.toast_titles.append(toast.get_title())
     return page
 
 
@@ -150,7 +150,7 @@ def test_a_refusal_shows_the_reason_and_leaves_the_map_alone(page):
     before = _view(page)
     _tap(page)
     page.source.refuse("Permission denied")
-    assert page.toast_titles == ["Location unavailable: Permission denied"]
+    assert page.toast_titles == ["Location is turned off or not allowed"]
     assert _view(page) == before
     assert page.map_view._own_marker is None
 
@@ -178,9 +178,9 @@ def test_a_missing_portal_library_is_a_toast_too(tmp_path):
 
     page = MainPage(MapView(ViewStore(tmp_path), NO_TILES, str(tmp_path / "cache")), missing)
     titles = []
-    page.toasts.add_toast = lambda toast: titles.append(toast.get_custom_title().get_label())
+    page.toasts.add_toast = lambda toast: titles.append(toast.get_title())
     _tap(page)
-    assert titles == ["Location unavailable: Namespace Xdp not available"]
+    assert titles == ["Location is not available on this system"]
 
 
 def test_the_circle_follows_the_accuracy_and_the_zoom(page):
