@@ -52,7 +52,7 @@ src/taberna/
     registry.py          the offered providers: Google always, the sample provider with TABERNA_PROVIDER (fake, fake-key)
     google.py            Google Places (New) Text Search in the visible area (test provider)
     foursquare.py        Foursquare client (not built for now, decisions/google-test-provider.md)
-    matching.py          same place across providers (M3)
+    matching.py          same place across providers: distance and normalised names
     search.py            Search: every switched-on provider in its own worker, results per provider, free allowance, cancel
   rating/
     __init__.py          public functions
