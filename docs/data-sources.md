@@ -1,7 +1,7 @@
 ---
 type: Concept
 title: Data sources
-description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map; the Nominatim place search and its usage policy (read 2026-12-22). Google, Foursquare and TomTom were checked on 2026-12-01 (provider terms check), Tripadvisor Terra on 2026-12-03 (below); Yelp is not yet.
+description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map; the Nominatim place search and its usage policy (read 2026-12-22); the Overpass lookup of place details; the hosts the app talks to. Google, Foursquare and TomTom were checked on 2026-12-01 (provider terms check), Tripadvisor Terra on 2026-12-03 (below); Yelp is not yet.
 tags: [data, api, terms, ratings]
 generated: { by: claude-code/2.1.330, at: 2026-12-17T12:00:00Z }
 sources:
@@ -62,6 +62,12 @@ sources:
   - id: nominatim-policy
     resource: https://operations.osmfoundation.org/policies/nominatim/
     title: OSMF, Nominatim Usage Policy (aka Geocoding Policy) (read 2026-12-22)
+  - id: overpass-commons
+    resource: https://dev.overpass-api.de/overpass-doc/en/preface/commons.html
+    title: Overpass API User's Manual, The Commons (web search result of 2026-12-22, page not opened)
+  - id: overpass-wiki
+    resource: https://wiki.openstreetmap.org/wiki/Overpass_API
+    title: OpenStreetMap Wiki, Overpass API, public instances (web search result of 2026-12-22, page not opened)
 ---
 
 The map is OpenStreetMap; ratings must come from elsewhere. Only
@@ -360,6 +366,73 @@ If the app ever has many users, the policy asks for an own Nominatim or
 a commercial provider; the server setting makes that a change of
 address.
 
+# Place details (Overpass)
+
+Issue #43. When a place page opens and the provider gave no opening
+hours, no website or no wheelchair access, the app asks the Overpass API
+at `https://overpass-api.de/api/interpreter` for named objects within
+50 m of the place (`places/overpass.py`):
+
+```
+[out:json][timeout:10];nwr(around:50,<lat>,<lon>)["name"][~"^(amenity|shop|craft)$"~"."];out center;
+```
+
+- **Choice of the object**: the rules of [matching](#matching-the-same-place),
+  with OpenStreetMap as one more source. Only shops, crafts and places to
+  eat or drink count (`AMENITIES`, not `shop=vacant`): a car park, bus
+  stop or square often carries the restaurant's name too. No match,
+  nothing shown.
+- **Values**: `opening_hours` in words (`places/opening_hours.py`), as
+  written in OpenStreetMap when it is not one of the simple forms;
+  `website`, else `contact:website`, only as `http` or `https`;
+  `wheelchair` `yes`, `limited` or `no` as Accessible, Partly accessible or
+  Not accessible. A value the provider gave is never replaced or repeated.
+- **Licence**: the data is under the ODbL. The values stand apart in the
+  group **From OpenStreetMap**, with "© OpenStreetMap contributors, ODbL",
+  the link to the copyright page and a link to the object on
+  openstreetmap.org. Nothing is stored on disk.
+- **Privacy**: the request holds the place's position, no name, rating or
+  own location. The switch **Details From OpenStreetMap** in the
+  Preferences (on by default) names the server and turns it off.
+
+The usage policy. **Its pages could not be opened** in the cloud
+environment (hosts below), so the rules are in the words of a web search
+result of 2026-12-22, not quoted; #111 replaces them with quotes and
+tries the live server.
+
+| Policy (not a quote) | The app |
+|---|---|
+| At most about 10,000 requests and 1 GB of downloads a day[^overpass-commons][^overpass-wiki] | one small query per opened page, never for a list; one at a time and a second apart; the last 50 answers stay in memory for the session |
+| An app counts with the requests of all its users[^overpass-wiki] | nothing is asked when no value is missing; if the app ever has many users, it needs an own server (`SERVER` in `places/overpass.py`) |
+| A User-Agent or Referer that identifies the app[^overpass-wiki] | `taberna.USER_AGENT` through `taberna/fetch.py`: app, version and repository, no personal data |
+| Refusals (HTTP 403, 406, 429, 504) | no request for the next minute (this project's choice) |
+
+A failure shows nothing; the log gets the status only, never the place.
+The sample providers answer from `places/fake-overpass.json` (invented
+objects in the format of a real answer), so nobody asks OpenStreetMap
+about places that do not exist. `TABERNA_OVERPASS_URL` replaces the
+server for tests. The app was not yet run against the live server (#111).
+
+[^overpass-commons]: Overpass API User's Manual, The Commons (web search result of 2026-12-22, page not opened).
+[^overpass-wiki]: OpenStreetMap Wiki, Overpass API (web search result of 2026-12-22, page not opened).
+
+# Hosts
+
+What the app talks to, and what a development environment needs to
+allow to check it live:
+
+| Host | For |
+|---|---|
+| `tile.openstreetmap.org` | map tiles |
+| `nominatim.openstreetmap.org` | **Search Places**, on Enter only; replaceable in the Preferences |
+| `overpass-api.de` | place details, unless switched off |
+| `places.googleapis.com` | Google, when switched on |
+| `api.github.com` | Report a Problem, only when the user sends a report |
+
+To read the policies: `dev.overpass-api.de`, `wiki.openstreetmap.org`
+and `operations.osmfoundation.org`. On 2026-12-22 these and
+`overpass-api.de` were blocked in the cloud environment.
+
 # Rules for any provider
 
 - Key entered in preferences, stored in the keyring, never in the
@@ -406,6 +479,11 @@ what it costs per search:
 |---|---|---|---|
 | Google Places (New) | `currentOpeningHours.openNow` (left out when Google has no hours) | `priceLevel`, `FREE` and `INEXPENSIVE` as 1 up to `VERY_EXPENSIVE` as 4 | none: both trigger the Text Search Enterprise SKU, which `rating` and `userRatingCount` already trigger (Google's Text Search page, read 2026-12-22) |
 | Sample data | recorded `open_now`, some places without | recorded `price`, some places without | none, no network |
+
+The place page shows Google's hours as **Opening Hours**, one line per day
+(`currentOpeningHours.weekdayDescriptions`, part of the field already
+asked for). Google's website and wheelchair fields are not requested, so
+those two come from [OpenStreetMap](#place-details-overpass).
 
 Open now is the provider's answer at search time; like every result it
 lives in memory only. Google's opening hours are Google Maps Content

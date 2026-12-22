@@ -171,7 +171,10 @@
   "address": "Lindengasse 1, 72070 Lindenau",
   "url": "https://example.org/sample-places/fake-022",
   "open_now": true,
-  "price": 3
+  "price": 3,
+  "opening_hours": "Tue–Sun: 11:30–22:00\nMon: closed",
+  "website": "https://example.org/lindenhof",
+  "wheelchair": "Accessible"
  },
  {
   "id": "fake-019",
@@ -408,7 +411,8 @@
   "address": "Bahnhofstraße 13, 72070 Lindenau",
   "url": "https://example.org/sample-places/fake-008",
   "open_now": true,
-  "price": 2
+  "price": 2,
+  "opening_hours": "Every day: 08:00–18:00"
  },
  {
   "id": "fake-004",

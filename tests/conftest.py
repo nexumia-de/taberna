@@ -1,8 +1,14 @@
-"""Shared fixtures: a keyring that stays in the test."""
+"""Shared fixtures: a keyring that stays in the test, no Overpass server."""
 
 import pytest
 
 from taberna.store.keys import ProviderKeys
+
+
+@pytest.fixture(autouse=True)
+def no_overpass_server(monkeypatch):
+    """No test asks the real server: a request without a fake transport is refused."""
+    monkeypatch.setenv("TABERNA_OVERPASS_URL", "http://127.0.0.1:9/")
 
 
 class FakeKeyring:

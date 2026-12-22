@@ -23,6 +23,7 @@ from taberna.ui.favourites_page import FavouritesPage
 from taberna.ui.filters import FilterPage, effective
 from taberna.ui.key_request import ready, request_text
 from taberna.ui.main_page import MainPage
+from taberna.ui.osm_details import OsmLookup
 from taberna.ui.result_groups import names_text
 
 ZOOM_IN_TEXT = "Zoom in to search"
@@ -58,6 +59,7 @@ class Window(Adw.ApplicationWindow):
         self._found_nothing: list[Provider] = []
         self._error_shown = False
         self.search = Search(app.store, self._on_result)
+        self.osm_lookup = OsmLookup(app.store.osm_details)
         self.place_search = PlaceSearchPage(
             nominatim.Geocoder(),
             lambda: nominatim.server_url(app.store.load().place_search_server),
@@ -280,6 +282,7 @@ class Window(Adw.ApplicationWindow):
         # Closing the page right after removing a favourite keeps the Undo.
         page.connect("hidden", self._on_place_hidden)
         self.navigation.push(page)
+        self.osm_lookup.start(page, getattr(provider, "osm_transport", None))
 
     def _on_place_hidden(self, page: Adw.NavigationPage) -> None:
         if page.star is not None:

@@ -30,7 +30,7 @@ src/taberna/
   __main__.py            entry point
   config.py.in           APP_ID and BUILD_LABEL, written by meson
   application.py         Adw.Application, actions (preferences, about, report-problem), style sheet, Ctrl+F
-  fetch.py               one blocking HTTP request with the app's user agent (providers, place search)
+  fetch.py               one blocking HTTP request with the app's user agent (providers, place search, place details)
   window.py              main window: one AdwNavigationView with the main page; runs the searches, opens places
   map/
     __init__.py
@@ -52,11 +52,15 @@ src/taberna/
     fake.py              fake providers, answer from fake-places.json and fake-places-2.json
     fake-places.json     invented sample data, a few dozen places
     fake-places-2.json   the second sample provider's, some of them the same places
+    fake-overpass.json   an Overpass answer with invented objects near the sample places
     registry.py          the offered providers: Google always, the sample providers with TABERNA_PROVIDER (fake, fake-key, fake-two)
     google.py            Google Places (New) Text Search in the visible area (test provider)
     foursquare.py        Foursquare client (not built for now, decisions/google-test-provider.md)
     matching.py          same place across providers: distance and normalised names
-    nominatim.py         place search by name: request, answer, one request a second, answers kept in memory
+    nominatim.py         place search by name: request, answer, answers kept in memory
+    overpass.py          opening hours, website, wheelchair access from OpenStreetMap: query, answer, choice of the object
+    opening_hours.py     OpenStreetMap's opening_hours in words (pure)
+    pacing.py            the wait between two requests to an OpenStreetMap server
     search.py            Search: every switched-on provider in its own worker, results per provider, free allowance, cancel
   rating/
     __init__.py          public functions
@@ -71,7 +75,9 @@ src/taberna/
     main_page.py         MainPage: header bar, main menu, map with the result list, banners, bottom bar
     results.py           ResultList: one group per provider, in the provider's own order; the search's states
     result_groups.py     ResultGroup: the answers shown together (one provider, or all combinable ones)
-    provider_links.py    a row's link to the provider's page, or a menu of one per provider
+    provider_links.py    a row's link to the provider's page, or a menu of one per provider; the website button
+    attribution.py       the label "© OpenStreetMap contributors" with its link
+    osm_details.py       what the provider lacks, from OpenStreetMap: when to look it up, the group on the place page
     result_row.py        ResultRow: name, rating and count, category, distance, attribution, link to the provider (score badge once shown)
     result_panel.py      the list as a bottom sheet over the map (phone) or a sidebar beside it (wide window)
     place_search.py      PlaceSearchPage: a place by name; choosing one moves the map
@@ -81,7 +87,7 @@ src/taberna/
     favourite_button.py  the star: add or remove a favourite, Undo toast
     favourite_places.py  what each favourite shows; its details from the last search or fetched by id, in memory only
     favourites_page.py   FavouritesPage from the main menu: sorted by name, a row opens the place page, empty status page
-    preferences.py       Preferences dialog: provider switches with free searches left, a key group per switched-on provider, place search server, Trust in Few Ratings (only once the score is shown), style row
+    preferences.py       Preferences dialog: provider switches with free searches left, a key group per switched-on provider, place search server, details from OpenStreetMap, Trust in Few Ratings (only once the score is shown), style row
     provider_key.py      the provider key group: enter, check, keep, remove with Undo
     about.py             About dialog: version and build label, links, release notes
   store/
@@ -466,6 +472,28 @@ map apps read as a search instead of a position. When nothing handles
 the URI, a toast says "No app for directions is installed". The bar is
 not homogeneous, so "Open at <provider>" gets the room "Directions"
 leaves at 360 px and ellipsizes beyond it.
+
+## Details from OpenStreetMap
+
+Issue #43. `Place.opening_hours`, `website` and `wheelchair` are what the
+provider says (text for people; `merged_place()` takes the first entry's);
+they are rows of the first group. If one of them is missing,
+`Window.open_place` has `OsmLookup` (`ui/osm_details.py`) ask
+`places/overpass.py` in a worker and adds the group **From
+OpenStreetMap** at the end of the page once the answer is there, so
+nothing on the page moves. It holds only the values the provider lacks,
+one row each, the link to the object beside the title and the
+attribution below the rows. Closing the page cancels the request. No
+match, a failure or an answer without anything new: the page stays as it
+is, without a spinner or message, because the provider's facts are
+complete without it. Search results and favourites are never looked up.
+
+- The switch is `osm_details` in `settings.json` (`Store.osm_details`): a
+  file from before has it on; a value that is not `true` sends nothing.
+- A provider with `osm_transport` (the sample providers) answers from
+  recorded data instead of the server.
+- Query, choice of the object, policy and licence:
+  [data sources](data-sources.md#place-details-overpass).
 
 # Favourites
 

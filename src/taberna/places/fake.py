@@ -19,8 +19,15 @@ from taberna.places.provider import (
 
 DATA = Path(__file__).with_name("fake-places.json")
 SECOND_DATA = Path(__file__).with_name("fake-places-2.json")
+OSM_DATA = Path(__file__).with_name("fake-overpass.json")
 # The only key the keyed fake provider accepts.
 SAMPLE_KEY = "sample-key"
+
+
+def recorded_osm_answer(url, headers, body, cancellable=None) -> tuple[int, bytes]:
+    """An Overpass answer with invented objects near the sample places, so
+    that nobody asks OpenStreetMap about places that do not exist."""
+    return 200, OSM_DATA.read_bytes()
 
 
 def _load(data: Path, provider: str) -> list[Place]:
@@ -41,6 +48,9 @@ def _load(data: Path, provider: str) -> list[Place]:
                 histogram=tuple(histogram) if histogram else None,
                 open_now=row.get("open_now"),
                 price=row.get("price"),
+                opening_hours=row.get("opening_hours"),
+                website=row.get("website"),
+                wheelchair=row.get("wheelchair"),
             )
         )
     return places
@@ -71,6 +81,8 @@ class FakeProvider:
     # Invented data under no terms: a favourite keeps its name and position.
     favourite_fields = ("name", "position")
     combinable = True
+    # What `places/overpass.py` asks for this provider's places instead of the server.
+    osm_transport = staticmethod(recorded_osm_answer)
     _data = DATA
 
     def __init__(self, error: ProviderError | None = None, requires_key: bool = False):

@@ -1,5 +1,6 @@
 """The Preferences dialog: rating providers with their keys, the place
-search server, the trust in few ratings, and the style."""
+search server, the details from OpenStreetMap, the trust in few ratings,
+and the style."""
 
 from collections.abc import Callable, Sequence
 
@@ -62,6 +63,7 @@ def present(
         for key_group in key_groups:
             page.add(key_group)
     page.add(place_search_group(store, dialog.add_toast))
+    page.add(place_details_group(store))
     # The trust only changes the score: no row while the score is hidden
     # (docs/decisions/score-hidden.md).
     if filters.SCORE_SHOWN:
@@ -105,6 +107,20 @@ def place_search_group(store: Store, add_toast) -> Adw.PreferencesGroup:
             entry.set_show_apply_button(True)
 
     row.connect("apply", apply)
+    group.add(row)
+    return group
+
+
+def place_details_group(store: Store) -> Adw.PreferencesGroup:
+    """The switch for the lookup of `ui/osm_details.py`, and what it sends where."""
+    group = Adw.PreferencesGroup(title="Place Details")
+    row = Adw.SwitchRow(
+        title="Details From OpenStreetMap",
+        subtitle="Opening hours, website and wheelchair access the rating provider lacks. "
+        "Opening a place sends its position to overpass-api.de.",
+        active=store.osm_details(),
+    )
+    row.connect("notify::active", lambda row, _pspec: store.set_osm_details(row.get_active()))
     group.add(row)
     return group
 

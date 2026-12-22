@@ -185,7 +185,7 @@ def test_a_search_cancelled_while_it_waits_asks_nothing():
         cancellable.cancelled = True
         clock.sleep(seconds)
 
-    coder._sleep = sleep
+    coder._pace._sleep = sleep
     with pytest.raises(nominatim.Cancelled):
         coder.search("https://geo.example/search?q=b", cancellable)
     assert len(calls) == 1

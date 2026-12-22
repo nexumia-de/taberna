@@ -36,6 +36,9 @@ class Settings:
     # Preferences, "Trust in Few Ratings" (rating/bayes.py, `Trust`);
     # files written before the row lack it and get Medium.
     trust: str = Trust.MEDIUM.value
+    # Preferences, "Details From OpenStreetMap": whether a place page looks up
+    # what the provider lacks; files written before it lack it and get it on.
+    osm_details: bool = True
 
 
 class Store(JsonStore):
@@ -63,6 +66,16 @@ class Store(JsonStore):
     def set_place_search_server(self, url: str) -> None:
         settings = self.load()
         settings.place_search_server = url.strip()
+        self.save(settings)
+
+    def osm_details(self) -> bool:
+        """Only a stored `true` allows the request: anything else an edited
+        file may hold sends nothing."""
+        return self.load().osm_details is True
+
+    def set_osm_details(self, enabled: bool) -> None:
+        settings = self.load()
+        settings.osm_details = enabled
         self.save(settings)
 
     def filters(self) -> FilterSettings:

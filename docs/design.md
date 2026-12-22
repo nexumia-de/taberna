@@ -125,6 +125,13 @@ category moved from the bar to the Filters page):
   "Ratings by Provider" with one row each (its rating and count, its
   attribution, the link to its page); the bottom bar then has only the
   star and "Directions".
+  What the provider lacks of opening hours, website and wheelchair access
+  comes as a second group "From OpenStreetMap" at the end: the group title
+  marks every value in it, an icon button beside the title opens the
+  object on openstreetmap.org, and "© OpenStreetMap contributors, ODbL"
+  stands below the rows (a caption label, not the group's description,
+  whose dimming made the link too faint). The website row has an "Open
+  Website" button.
 - **Favourites**: pushed page from **Favourites**, the first entry of
   the main menu. One boxed list sorted by name: a star, the name, rating,
   count and category with the provider's attribution below, or why
@@ -134,8 +141,8 @@ category moved from the bar to the Filters page):
   Favourites", "Open a place and tap its star to keep it here". On the
   map a favourite's pin shows a star (accent colour) before the rating,
   also on its own pin when the filters hide it.
-- **Preferences**: provider and key, the place search server,
-  confidence weight (once the score is shown), style.
+- **Preferences**: provider and key, the place search server, the switch
+  "Details From OpenStreetMap" (names the server it asks), confidence weight (once the score is shown), style.
 
 Desktop width (from 700 sp): `AdwBreakpoint` shows the list as a 360 px
 sidebar beside the map instead of the bottom sheet.

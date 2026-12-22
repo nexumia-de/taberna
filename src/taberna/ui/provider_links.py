@@ -1,5 +1,6 @@
 """The links from a row to the providers' own pages of the place, which
-the providers' terms ask for on every row that shows their data."""
+the providers' terms ask for on every row that shows their data, and to
+the place's website."""
 
 from collections.abc import Callable
 
@@ -8,6 +9,11 @@ from gi.repository import Gtk
 from taberna.places.place import Place
 
 LINKS_TITLE = "Open at a Provider"
+WEBSITE_TITLE = "Open Website"
+WEBSITE_FAILED_TEXT = "Could not open the website"
+
+# launch(button, url, failed_text) opens the URL and can say a failure.
+Launch = Callable[[Gtk.Button, str, str], None]
 
 
 def link_title(provider_name: str) -> str:
@@ -27,12 +33,15 @@ def provider_link(place: Place) -> Gtk.Widget | None:
     return LinkButton(linked[0]) if len(linked) == 1 else LinksButton(linked)
 
 
-class LinkButton(Gtk.Button):
-    """The link to one provider's page of the place. `launch(button, url,
-    failed_text)` opens it where a failure can be said, else silently."""
+def website_button(url: str, launch: Launch) -> "ExternalLinkButton":
+    return ExternalLinkButton(WEBSITE_TITLE, url, WEBSITE_FAILED_TEXT, launch)
 
-    def __init__(self, place: Place, launch: Callable[[Gtk.Button, str, str], None] | None = None) -> None:
-        title = link_title(place.provider)
+
+class ExternalLinkButton(Gtk.Button):
+    """The icon button in a row that opens `url` outside the app: with
+    `launch` where a failure can be said, else silently."""
+
+    def __init__(self, title: str, url: str, failed_text: str, launch: Launch | None = None) -> None:
         super().__init__(
             icon_name="adw-external-link-symbolic",
             css_classes=["flat"],
@@ -41,15 +50,22 @@ class LinkButton(Gtk.Button):
             height_request=44,
             tooltip_text=title,
         )
-        self.urls = [place.url]
+        self.urls = [url]
         self.update_property([Gtk.AccessibleProperty.LABEL], [title])
         if launch is None:
             self.connect("clicked", self._on_clicked)
         else:
-            self.connect("clicked", launch, place.url, open_failed_text(place.provider))
+            self.connect("clicked", launch, url, failed_text)
 
     def _on_clicked(self, _button: Gtk.Button) -> None:
         Gtk.UriLauncher(uri=self.urls[0]).launch(self.get_root(), None, None, None)
+
+
+class LinkButton(ExternalLinkButton):
+    """The link to one provider's page of the place."""
+
+    def __init__(self, place: Place, launch: Launch | None = None) -> None:
+        super().__init__(link_title(place.provider), place.url, open_failed_text(place.provider), launch)
 
 
 class LinksButton(Gtk.MenuButton):
