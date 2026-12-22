@@ -15,6 +15,10 @@ jobs:
     # 1.6, Ubuntu 24.04 has 1.5 (docs/dependencies.md).
     container: debian:trixie@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c # trixie, 2026-12-22
     timeout-minutes: 15
+    # A container job runs steps with sh; the steps use bash ([[ ]], arrays).
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The toolkit commit the manifest pins, so that tests and Flatpak use
