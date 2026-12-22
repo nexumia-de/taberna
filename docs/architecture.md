@@ -302,12 +302,17 @@ libshumate puts off loading tiles while the map moves fast and checks
 again one frame later; the first look at a new map layer counts as a fast
 move. When that check sees the frame time of the first look, it never
 checks again and the map stays empty until it is moved (`should_defer` in
-`shumate/shumate-map-layer.c`, the same in 1.2 beta and 1.7.0). So
+`shumate/shumate-map-layer.c`, the same in 1.2 beta and 1.7.0; fixed in
+1.7.1, which the Flatpak has since toolkit v0.17.0). So
 `TileLoading` (`map/tile_loading.py`) sends two viewport notifications
 once the map is shown and after each move or new source. The gap of 50 ms
 counts from the end of libshumate's idle callback: slow frames hold that
 callback up, and looks counted in frames were used up before it ran
-(issue #93). It can go when libshumate no longer loses the check.
+(issue #93). The Flatpak no longer needs it, but it stays: the tests run
+with the distribution's libshumate, which still has the fault, and so may
+a system the app is installed on without Flatpak. It can go when Debian's
+libshumate in the `test` job ([dependencies](dependencies.md)) is 1.7.1
+or newer.
 
 # Place search
 
