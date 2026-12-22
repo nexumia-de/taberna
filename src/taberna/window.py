@@ -29,6 +29,7 @@ CATEGORIES = tuple(CATEGORY_NAMES)
 SEARCH_LABEL = "Search Here"
 STOP_LABEL = "Stop Searching"
 SEARCH_TOOLTIP = "Search the visible area"
+ZOOM_IN_TEXT = "Zoom in to search"
 
 
 def main_menu() -> Gio.Menu:
@@ -240,6 +241,11 @@ class Window(Adw.ApplicationWindow):
         providers = [p for p in self.enabled() if ready(p, self.app.keys)]
         if not providers:
             self.main_page.show_toast(request_text(self.enabled(), self.app.keys) or "No provider is ready")
+            return
+        if not self.main_page.map_view.can_search():
+            # Checked after the providers, so zooming in is not asked in vain.
+            # Nothing is asked or counted; the places of the last search stay.
+            self.main_page.show_toast(ZOOM_IN_TEXT)
             return
         self._found = 0
         self.main_page.map_view.pins.clear()

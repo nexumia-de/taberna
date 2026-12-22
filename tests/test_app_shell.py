@@ -240,6 +240,11 @@ def test_about_and_preferences_actions_open_their_dialogs(app):
     prefs_present.assert_called_once()
 
 
+def _zoom_in(win):
+    """Close enough for Search Here: the start-up zoom shows a whole country."""
+    win.main_page.map_view.simple_map.get_viewport().set_zoom_level(12)
+
+
 def test_search_here_puts_each_providers_places_on_the_map_and_in_the_list(app, keys):
     from taberna.places import BoundingBox, FakeProvider
     from taberna.window import Window
@@ -248,6 +253,7 @@ def test_search_here_puts_each_providers_places_on_the_map_and_in_the_list(app, 
     app.store.set_provider_enabled(provider.id, True)
     with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
         win = Window(app)
+        _zoom_in(win)
         assert not win.main_page.key_banner.get_revealed()
         win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
         _wait(lambda: win.main_page.map_view.pins.count() > 0)
@@ -269,6 +275,7 @@ def test_a_refused_key_shows_in_the_key_banner_without_googles_message(app, keys
     app.store.set_provider_enabled(provider.id, True)
     with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
         win = Window(app)
+        _zoom_in(win)
         toasts = []
         win.main_page.toasts.add_toast = toasts.append
         win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
@@ -290,6 +297,7 @@ def test_a_failed_search_shows_a_plain_toast(app, keys):
     app.store.set_provider_enabled(provider.id, True)
     with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
         win = Window(app)
+        _zoom_in(win)
         toasts = []
         win.main_page.toasts.add_toast = toasts.append
         win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
@@ -308,6 +316,7 @@ def test_search_here_shows_a_spinner_until_the_providers_answered(app, keys):
     app.store.set_provider_enabled(provider.id, True)
     with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
         win = Window(app)
+        _zoom_in(win)
         page = win.main_page
         assert not page.searching
         win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
@@ -330,6 +339,7 @@ def test_a_tap_while_searching_stops_the_search(app, keys):
         win = Window(app)
         page = win.main_page
         page.map_view.visible_box = lambda: BoundingBox(-90, -180, 90, 180)
+        _zoom_in(win)
         page.search_button.emit("clicked")
         assert page.searching
         page.search_button.emit("clicked")
@@ -342,6 +352,98 @@ def test_a_tap_while_searching_stops_the_search(app, keys):
     app.store.set_provider_enabled(provider.id, False)
 
 
+@pytest.fixture
+def counted(app, keys):
+    """A window whose metered sample provider notes every request's area."""
+    from taberna.places import FakeProvider
+    from taberna.window import Window
+
+    class Counted(FakeProvider):
+        free_searches_per_month = 1000
+
+        def search(self, box, category, cancellable=None):
+            boxes.append(box)
+            return super().search(box, category, cancellable)
+
+    boxes = []
+    provider = Counted()
+    provider.id = "counted"
+    app.store.set_provider_enabled(provider.id, True)
+    with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        win.main_page.map_view.simple_map.get_viewport().set_location(48.52, 9.05)
+        _zoom_in(win)
+        yield win, boxes
+    app.store.set_provider_enabled(provider.id, False)
+
+
+def _run_loop(seconds):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        GLib.MainContext.default().iteration(False)
+        time.sleep(0.01)
+
+
+def test_moving_the_map_asks_nothing_and_a_tap_asks_once(app, counted):
+    win, boxes = counted
+    page = win.main_page
+    used = app.store.searches_this_month("counted")
+    viewport = page.map_view.simple_map.get_viewport()
+    viewport.set_zoom_level(12)
+    for step in range(5):
+        viewport.set_location(48.52 + step / 100, 9.05)
+        _run_loop(0.02)
+    # Longer than any wait for the map to stop would be.
+    _run_loop(1.2)
+    assert boxes == []
+    assert not page.searching
+    page.search_button.emit("clicked")
+    _wait(lambda: not page.searching)
+    assert boxes == [page.map_view.visible_box()]
+    assert app.store.searches_this_month("counted") == used + 1
+
+
+def test_a_map_zoomed_out_too_far_asks_to_zoom_in_and_keeps_the_places(app, counted):
+    from taberna.map.view import SEARCH_ZOOM
+    from taberna.places import BoundingBox
+
+    win, boxes = counted
+    page = win.main_page
+    page.map_view.visible_box = lambda: BoundingBox(48, 8, 49, 10)
+    toasts = []
+    page.toasts.add_toast = toasts.append
+    viewport = page.map_view.simple_map.get_viewport()
+    # The limit itself is close enough.
+    viewport.set_zoom_level(SEARCH_ZOOM)
+    page.search_button.emit("clicked")
+    _wait(lambda: not page.searching)
+    found = page.map_view.pins.count()
+    assert len(boxes) == 1 and found > 0 and toasts == []
+    used = app.store.searches_this_month("counted")
+
+    viewport.set_zoom_level(SEARCH_ZOOM - 0.1)
+    page.search_button.emit("clicked")
+    assert not page.searching
+    _run_loop(0.2)
+    assert [toast.get_title() for toast in toasts] == ["Zoom in to search"]
+    assert len(boxes) == 1
+    assert app.store.searches_this_month("counted") == used
+    assert page.map_view.pins.count() == found
+
+
+def test_a_search_without_places_says_so(counted):
+    from taberna.places import BoundingBox
+
+    win, _boxes = counted
+    page = win.main_page
+    toasts = []
+    page.toasts.add_toast = toasts.append
+    win.run_search(BoundingBox(0, 0, 1, 1), "cafe")
+    _wait(lambda: not page.searching)
+    assert [toast.get_title() for toast in toasts] == ["Sample data found no places here"]
+    assert not page.results_button.get_sensitive()
+
+
 def test_without_a_provider_switched_on_the_banner_asks_for_one(app, keys):
     from taberna.window import Window
 
@@ -349,6 +451,21 @@ def test_without_a_provider_switched_on_the_banner_asks_for_one(app, keys):
         win = Window(app)
     assert win.main_page.key_banner.get_revealed()
     assert "provider" in win.main_page.key_banner.get_title()
+
+
+def test_zoomed_out_without_a_provider_a_tap_asks_for_the_provider_first(app, keys):
+    from taberna.map.view import SEARCH_ZOOM
+    from taberna.window import Window
+
+    with mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        page = win.main_page
+        page.map_view.simple_map.get_viewport().set_zoom_level(SEARCH_ZOOM - 1)
+        toasts = []
+        page.toasts.add_toast = toasts.append
+        page.search_button.emit("clicked")
+    # Zooming in would not help yet, so the toast names what would.
+    assert [toast.get_title() for toast in toasts] == ["Switch on a rating provider to search"]
 
 
 @pytest.mark.parametrize("category", ["restaurant", "cafe", "bar", "bakery", "shop"])

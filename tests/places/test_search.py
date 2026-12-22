@@ -1,10 +1,11 @@
 """One search over several providers: results per provider, the free allowance, cancelling."""
 
+import threading
 import time
 
 from gi.repository import GLib
 
-from taberna.places import BoundingBox, FakeProvider, NetworkError, QuotaExceeded
+from taberna.places import BoundingBox, FakeProvider, NetworkError, QuotaExceeded, SearchCancelled
 from taberna.places.search import Search
 from taberna.store.settings import Store
 
@@ -72,6 +73,34 @@ def test_a_new_search_drops_the_answers_of_the_last(tmp_path):
     time.sleep(0.2)
     GLib.MainContext.default().iteration(False)
     assert len(results) == 1 and all(p.category == "cafe" for p in results[0])
+
+
+def test_a_new_search_cancels_the_request_still_running(tmp_path):
+    started, stopped = threading.Event(), threading.Event()
+
+    class Slow(FakeProvider):
+        def search(self, box, category, cancellable=None):
+            started.set()
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline:
+                if cancellable.is_cancelled():
+                    stopped.set()
+                    raise SearchCancelled
+                time.sleep(0.005)
+            return []
+
+    results = []
+    search = Search(Store(tmp_path / "s.json"), lambda p, places, error: results.append((places, error)))
+    before = time.monotonic()
+    search.run([Slow()], ALL, "bar")
+    # The request runs in a worker: run() is back long before it ends.
+    assert time.monotonic() - before < 1
+    assert started.wait(2)
+    search.run([FakeProvider()], ALL, "cafe")
+    assert stopped.wait(2)
+    _wait(lambda: results)
+    ((places, error),) = results
+    assert error is None and all(p.category == "cafe" for p in places)
 
 
 def test_a_category_the_provider_does_not_know_is_not_counted(tmp_path):
