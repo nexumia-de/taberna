@@ -917,3 +917,65 @@ def test_a_providers_error_toast_is_not_replaced_by_found_nothing(app, keys):
     assert [toast.get_title() for toast in toasts] == ["Could not reach Failing"]
     assert win.results.state == "list"
 
+
+
+def test_open_now_removes_the_closed_sample_places_from_list_and_pins(app, counted):
+    """Issue #34, done when: switching on "Open Now" removes the closed
+    places of the fake data from list and pins, without a request."""
+    from taberna.places import BoundingBox
+    from taberna.rating.filters import FilterSettings
+    from taberna.ui import filters
+
+    win, boxes = counted
+    page = win.main_page
+    assert win.filter_page.hours.get_visible() and win.filter_page.price.get_visible()
+    win.filter_page.set_filters(FilterSettings())
+    win.filter_page.category.set_selected(filters.CATEGORIES.index("restaurant"))
+    page.on_search(BoundingBox(48, 8, 49, 10))
+    _wait(lambda: not page.searching)
+    before = win.results.places()
+    assert {p.open_now for p in before} == {True, False, None}
+    asked = len(boxes)
+    win.filter_page.open_now.set_active(True)
+    after = win.results.places()
+    assert after == [p for p in before if p.open_now is not False]
+    assert page.map_view.pins.places() == after
+    assert page.filter_button.get_label() == "Filters (1)"
+    assert any(row.status.startswith("Hours unknown") for row in win.results.rows())
+    win.filter_page.prices.buttons[1].set_active(False)
+    assert all(p.price != 1 for p in win.results.places())
+    assert any(p.price is None for p in win.results.places())
+    assert page.map_view.pins.places() == win.results.places()
+    assert len(boxes) == asked
+    win.filter_page.set_filters(FilterSettings())
+    assert win.results.places() == before
+    app.store.set_category(None)
+
+
+def test_open_now_and_price_are_hidden_without_a_provider_that_gives_them(app, keys):
+    from taberna.places import FakeProvider
+    from taberna.rating.filters import FilterSettings
+    from taberna.window import Window
+
+    class Plain(FakeProvider):
+        offers_open_now = False
+        offers_price = False
+
+    provider = Plain()
+    provider.id = "plain"
+    app.store.set_provider_enabled(provider.id, True)
+    try:
+        app.store.set_filters(FilterSettings(open_now=True))
+        with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
+            win = Window(app)
+            assert not win.filter_page.hours.get_visible() and not win.filter_page.price.get_visible()
+            # The stored switch waits for a provider with hours and is not counted.
+            assert win.filter_page.filters.open_now
+            assert win.main_page.filter_button.get_label() == "Filters"
+            provider.offers_open_now = True
+            win.refresh()
+            assert win.filter_page.hours.get_visible() and not win.filter_page.price.get_visible()
+            assert win.main_page.filter_button.get_label() == "Filters (1)"
+    finally:
+        app.store.set_filters(FilterSettings())
+        app.store.set_provider_enabled(provider.id, False)

@@ -21,6 +21,8 @@ ANSWER = {
             "formattedAddress": "Marktstraße 1, 08209 Auerbach, Germany",
             "googleMapsUri": "https://maps.google.com/?cid=1",
             "primaryType": "cafe",
+            "currentOpeningHours": {"openNow": True, "weekdayDescriptions": ["Monday: 8:00 AM – 6:00 PM"]},
+            "priceLevel": "PRICE_LEVEL_MODERATE",
         },
         {
             "id": "ChIJ-invented-2",
@@ -80,6 +82,34 @@ def test_results_become_places_and_incomplete_ones_are_left_out():
     assert first.provider == "Google" and first.category == "cafe"
     assert first.id == "google:ChIJ-invented-1"
     assert second.rating is None and second.count == 0 and second.category == "bakery"
+    assert (first.open_now, first.price) == (True, 2)
+    # Google leaves out currentOpeningHours and priceLevel when it does not know them.
+    assert (second.open_now, second.price) == (None, None)
+
+
+def test_opening_hours_and_price_cost_no_more_than_the_rating():
+    # Both are Text Search Enterprise fields, like rating and userRatingCount
+    # (docs/data-sources.md, "Opening hours and price level").
+    fields = SEARCH_FIELDS.split(",")
+    assert "places.currentOpeningHours" in fields and "places.priceLevel" in fields
+    assert GoogleProvider.offers_open_now and GoogleProvider.offers_price
+
+
+@pytest.mark.parametrize(
+    ("row", "open_now", "price"),
+    [
+        ({"currentOpeningHours": {"openNow": False}, "priceLevel": "PRICE_LEVEL_VERY_EXPENSIVE"}, False, 4),
+        ({"currentOpeningHours": {}, "priceLevel": "PRICE_LEVEL_FREE"}, None, 1),
+        ({"currentOpeningHours": {"openNow": "yes"}, "priceLevel": "PRICE_LEVEL_UNSPECIFIED"}, None, None),
+        ({"priceLevel": "PRICE_LEVEL_INEXPENSIVE"}, None, 1),
+        ({"priceLevel": "PRICE_LEVEL_EXPENSIVE"}, None, 3),
+        ({"priceLevel": "SOMETHING_NEW"}, None, None),
+    ],
+)
+def test_open_now_and_price_levels(row, open_now, price):
+    base = {"id": "x", "displayName": {"text": "X"}, "location": {"latitude": 50.48, "longitude": 12.32}}
+    (place,) = provider(Transport(body={"places": [{**base, **row}]})).search(BOX, "cafe")
+    assert (place.open_now, place.price) == (open_now, price)
 
 
 def test_an_empty_answer_is_no_places():

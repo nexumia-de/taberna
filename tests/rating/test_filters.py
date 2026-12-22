@@ -19,7 +19,7 @@ NOTHING = FilterSettings(
 )
 
 
-def place(id, rating=4.5, count=50, north_metres=0.0):
+def place(id, rating=4.5, count=50, north_metres=0.0, open_now=None, price=None):
     return Place(
         id=id,
         name=id,
@@ -30,6 +30,8 @@ def place(id, rating=4.5, count=50, north_metres=0.0):
         address="Somewhere 1",
         provider="Test provider",
         url=f"https://example.org/{id}",
+        open_now=open_now,
+        price=price,
     )
 
 
@@ -53,6 +55,8 @@ def test_defaults_are_those_of_the_docs():
     assert settings.min_count == 20
     assert settings.min_score is None
     assert settings.sort is SortOrder.PROVIDER
+    assert settings.open_now is False
+    assert settings.prices == {1, 2, 3, 4}
 
 
 def test_rank_uses_the_default_settings():
@@ -131,6 +135,52 @@ def test_all_filters_together():
     ]
     settings = FilterSettings(min_rating=4.0, min_count=20, min_score=3.0)
     assert ids(rank(places, settings)) == ["ok"]
+
+
+# Open now and price (docs/rating.md, "Open now and price")
+
+
+def test_open_now_off_keeps_open_closed_and_unknown():
+    places = [place("open", open_now=True), place("closed", open_now=False), place("unknown")]
+    assert ids(rank(places, only(SortOrder.PROVIDER))) == ["open", "closed", "unknown"]
+
+
+def test_open_now_hides_closed_places_and_keeps_unknown_hours():
+    places = [place("open", open_now=True), place("closed", open_now=False), place("unknown")]
+    assert ids(rank(places, only(SortOrder.PROVIDER, open_now=True))) == ["open", "unknown"]
+
+
+def test_every_price_level_is_kept_by_default():
+    places = [place(f"p{level}", price=level) for level in (1, 2, 3, 4)] + [place("unknown")]
+    assert ids(rank(places, only(SortOrder.PROVIDER))) == ["p1", "p2", "p3", "p4", "unknown"]
+
+
+@pytest.mark.parametrize(
+    ("prices", "kept"),
+    [({1}, ["p1", "unknown"]), ({2, 4}, ["p2", "p4", "unknown"]), (set(), ["unknown"])],
+)
+def test_price_keeps_the_selected_levels_and_unknown_prices(prices, kept):
+    places = [place(f"p{level}", price=level) for level in (1, 2, 3, 4)] + [place("unknown")]
+    assert ids(rank(places, only(SortOrder.PROVIDER, prices=frozenset(prices)))) == kept
+
+
+def test_open_now_and_price_together_with_the_other_filters():
+    places = [
+        place("kept", open_now=True, price=2),
+        place("closed", open_now=False, price=2),
+        place("dear", open_now=True, price=4),
+        place("low", rating=3.0, open_now=True, price=2),
+        place("unknown"),
+    ]
+    settings = FilterSettings(min_rating=4.0, min_count=20, open_now=True, prices=frozenset({1, 2}))
+    assert ids(rank(places, settings)) == ["kept", "unknown"]
+
+
+def test_the_open_now_and_price_filters_leave_the_score_alone():
+    places = [place("open", open_now=True, count=500), place("closed", rating=3.0, open_now=False)]
+    every = {r.place.id: r.score for r in rank(places, only(SortOrder.PROVIDER))}
+    filtered = rank(places, only(SortOrder.PROVIDER, open_now=True))
+    assert [(r.place.id, r.score) for r in filtered] == [("open", every["open"])]
 
 
 # Score and prior come from all results
@@ -280,6 +330,8 @@ def test_places_sharing_an_id_keep_their_own_score():
         {"min_rating": -0.1},
         {"min_score": 40.0},
         {"min_count": -1},
+        {"prices": frozenset({0})},
+        {"prices": frozenset({5, 1})},
     ],
 )
 def test_settings_outside_the_range_are_rejected(wrong):
@@ -290,6 +342,7 @@ def test_settings_outside_the_range_are_rejected(wrong):
 def test_settings_at_the_limits_are_accepted():
     FilterSettings(min_rating=0.0, min_count=0, min_score=5.0)
     FilterSettings(min_rating=5.0, min_score=0.0)
+    assert FilterSettings(prices=[2, 1]).prices == frozenset({1, 2})
 
 
 # Offered sort orders (docs/decisions/score-hidden.md)

@@ -60,6 +60,11 @@ class Provider(Protocol):
     A provider that `requires_key` works only with the user's own key;
     `check_key` makes one cheap request with a key the user just typed,
     before it is kept (`store/keys.py` keeps it).
+
+    `offers_open_now` and `offers_price` say whether its places carry
+    `Place.open_now` and `Place.price`; the Filters page offers those
+    filters only then, and only then do rows say "Hours unknown" or
+    "Price unknown".
     """
 
     id: str
@@ -68,6 +73,8 @@ class Provider(Protocol):
     categories: tuple[str, ...]
     requires_key: bool
     key_help: KeyHelp
+    offers_open_now: bool
+    offers_price: bool
 
     def check_key(self, key: str) -> None:
         """Blocks like `search`; returns when `key` works, else raises

@@ -29,6 +29,10 @@ class Settings:
     min_count: int | None = FilterSettings.min_count
     min_score: float | None = FilterSettings.min_score
     sort: str = FilterSettings.sort.value
+    # Files written before the open-now and price filters lack these keys:
+    # open now off and every price level, as before.
+    open_now: bool = FilterSettings.open_now
+    prices: list[int] = field(default_factory=lambda: sorted(FilterSettings.prices))
     # Preferences, "Trust in Few Ratings" (rating/bayes.py, `Trust`);
     # files written before the row lack it and get Medium.
     trust: str = Trust.MEDIUM.value
@@ -77,6 +81,14 @@ class Store(JsonStore):
             values["sort"] = SortOrder(settings.sort)
         except ValueError:
             pass
+        if isinstance(settings.open_now, bool):
+            values["open_now"] = settings.open_now
+        prices = settings.prices
+        if isinstance(prices, list) and all(type(p) is int for p in prices):
+            try:
+                values["prices"] = FilterSettings(prices=frozenset(prices)).prices
+            except ValueError:
+                pass
         if not SCORE_SHOWN:
             # docs/decisions/score-hidden.md: no score filter or sort while it is hidden.
             values["min_score"] = None
@@ -90,6 +102,8 @@ class Store(JsonStore):
         settings.min_count = filters.min_count
         settings.min_score = filters.min_score
         settings.sort = filters.sort.value
+        settings.open_now = filters.open_now
+        settings.prices = sorted(filters.prices)
         self.save(settings)
 
     def trust(self) -> Trust:

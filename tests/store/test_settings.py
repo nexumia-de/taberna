@@ -111,3 +111,48 @@ def test_a_stored_trust_the_app_cannot_use_is_medium(tmp_path, value):
     path = tmp_path / "settings.json"
     path.write_text(json.dumps({"version": 1, "account": {"trust": value}}))
     assert Store(path).trust() is Trust.MEDIUM
+
+
+def test_a_file_from_before_open_now_and_price_keeps_its_filters(tmp_path):
+    from taberna.rating.filters import FilterSettings, SortOrder
+
+    path = tmp_path / "settings.json"
+    # What main wrote before issue #34: every filter but "open_now" and "prices".
+    path.write_text(
+        '{"version": 1, "account": {"style": "dark", "providers": ["fake"], "category": "bar",'
+        ' "searches": {"fake": {"month": "2026-12", "count": 3}}, "place_search_server": "",'
+        ' "min_rating": 3.6, "min_count": null, "min_score": null, "sort": "rating", "trust": "low"}}'
+    )
+    store = Store(path)
+    old = FilterSettings(min_rating=3.6, min_count=None, sort=SortOrder.RATING)
+    assert store.filters() == old
+    assert not old.open_now and old.prices == {1, 2, 3, 4}
+    store.set_filters(FilterSettings(open_now=True, prices=frozenset({1, 2})))
+    again = Store(path)
+    assert again.filters() == FilterSettings(open_now=True, prices=frozenset({1, 2}))
+    settings = again.load()
+    assert (settings.style, settings.category, settings.trust) == ("dark", "bar", "low")
+    assert settings.searches == {"fake": {"month": "2026-12", "count": 3}}
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("open_now", "yes"), ("open_now", 1), ("open_now", None), ("prices", [0, 2]), ("prices", [5]),
+     ("prices", "1234"), ("prices", [True]), ("prices", [1.0]), ("prices", None)],
+)
+def test_a_stored_open_now_or_price_the_app_cannot_use_falls_back(tmp_path, key, value):
+    import json
+
+    from taberna.rating.filters import FilterSettings
+
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"version": 1, "account": {"min_count": 50, key: value}}))
+    assert Store(path).filters() == FilterSettings(min_count=50)
+
+
+def test_an_empty_price_selection_survives_a_restart(tmp_path):
+    from taberna.rating.filters import FilterSettings
+
+    path = tmp_path / "settings.json"
+    Store(path).set_filters(FilterSettings(prices=frozenset()))
+    assert Store(path).filters().prices == frozenset()

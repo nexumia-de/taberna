@@ -85,8 +85,12 @@ class Window(Adw.ApplicationWindow):
         """Hide and sort the list and the pins at once; no provider is asked."""
         if store:
             self.app.store.set_filters(filters)
-        # What the page shows: a distance sort waits for the own position.
-        applied = effective(filters, self.main_page.map_view.own_position is not None)
+        # What the page shows: a distance sort waits for the own position,
+        # open now and price for a provider that gives them.
+        page = self.filter_page
+        applied = effective(
+            filters, self.main_page.map_view.own_position is not None, page.hours_offered, page.price_offered
+        )
         self.main_page.show_filters(applied)
         self.results.set_filters(applied)
         self._sync_pins()
@@ -121,8 +125,13 @@ class Window(Adw.ApplicationWindow):
         return [p for p in self.app.providers if p.id in ids]
 
     def refresh(self) -> None:
-        """After the providers or a key changed: ask for what is missing."""
+        """After the providers or a key changed: ask for what is missing,
+        and offer open now and price only if a provider gives them."""
         enabled = self.enabled()
+        offered = (any(p.offers_open_now for p in enabled), any(p.offers_price for p in enabled))
+        if offered != (self.filter_page.hours_offered, self.filter_page.price_offered):
+            self.filter_page.set_offered(*offered)
+            self.apply_filters(self.filter_page.filters, store=False)
         self.main_page.show_key_request(enabled, self.app.keys)
         for provider in enabled:
             if provider.requires_key and not self.app.keys.known(provider.id):

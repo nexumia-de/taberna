@@ -167,3 +167,17 @@ def test_places_come_in_the_providers_best_first_order(places):
     assert places[: len(rated)] == rated
     keys = [(-place.rating, -place.count) for place in rated]
     assert keys == sorted(keys)
+
+
+def test_data_has_open_closed_and_unknown_hours_and_every_price(provider, places):
+    assert provider.offers_open_now and provider.offers_price
+    assert {p.open_now for p in places} == {True, False, None}
+    assert {p.price for p in places} == {1, 2, 3, 4, None}
+
+
+def test_restaurants_the_default_filters_keep_include_closed_ones(provider):
+    from taberna.rating import FilterSettings, rank
+
+    shown = rank(provider.search(WORLD, "restaurant"), FilterSettings())
+    assert {r.place.open_now for r in shown} == {True, False, None}
+    assert None in {r.place.price for r in shown}

@@ -380,10 +380,17 @@ page only edits values; the window stores them
 (`Store.set_filters`, `settings.json`) and gives them to the list, which
 re-ranks the places it has and hands them to the pins. Rating, count
 and sort apply at once and ask no provider; the category is used by the
-next **Search Here**, because it needs a new request.
+next **Search Here**, because it needs a new request. **Open Now** (an
+`AdwSwitchRow`) and **Price** (`ui/price_buttons.py`) also apply at
+once; the window shows them (`FilterPage.set_offered`) only while a
+switched-on provider has `offers_open_now` or `offers_price`, and a
+hidden one does not apply or count (`filters.effective`). Each row's
+answer keeps its fetch time; a minute timer on the wall clock adds it to
+the row once the answer is 15 minutes old (`ResultList.refresh_hours`).
 
-- Stored as `min_rating`, `min_count`, `min_score` and `sort` beside the
-  other settings; a file without them (before #17) opens with the
+- Stored as `min_rating`, `min_count`, `min_score`, `sort`, `open_now`
+  and `prices` beside the other settings; a file without them (before
+  #17, or before #34 for the last two) opens with the
   defaults of [rating maths](rating.md#filters), and a value the app
   cannot use (outside 0–5, unknown sort, a score filter while the score
   is hidden) falls back to its default (`Store.filters`, tested). A

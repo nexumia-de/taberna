@@ -19,8 +19,9 @@ from taberna.ui import result_row  # noqa: E402
 
 
 class Provider:
-    def __init__(self, id="a", name="A", attribution="Ratings from A"):
+    def __init__(self, id="a", name="A", attribution="Ratings from A", hours=False, price=False):
         self.id, self.name, self.attribution = id, name, attribution
+        self.offers_open_now, self.offers_price = hours, price
 
 
 def _place(id, rating=4.6, count=2000, provider="A", latitude=48.5, name=None, url=""):
@@ -267,3 +268,54 @@ def test_set_trust_resorts_the_score_order_without_a_new_answer(results):
     assert [p.id for p in results.places()][:2] == ["few", "good"]
     results.set_trust(Trust.LOW)
     assert [p.id for p in results.places()][:2] == ["good", "few"]
+
+
+def test_hours_and_price_texts_say_unknown_values():
+    from datetime import datetime
+
+    assert result_row.hours_text(True) == "Open now"
+    assert result_row.hours_text(False) == "Closed now"
+    assert result_row.hours_text(None) == "Hours unknown"
+    assert result_row.hours_text(True, datetime(2026, 12, 22, 14, 5)) == "Open as of 14:05"
+    assert result_row.hours_text(False, datetime(2026, 12, 22, 9, 0)) == "Closed as of 09:00"
+    assert result_row.hours_text(None, datetime(2026, 12, 22, 9, 0)) == "Hours unknown"
+    assert [result_row.price_text(level) for level in (1, 2, 3, 4, None)] == [
+        "€", "€€", "€€€", "€€€€", "Price unknown"
+    ]
+
+
+def test_a_row_says_open_and_price_only_where_the_provider_gives_them(results):
+    import dataclasses
+
+    open_cheap = dataclasses.replace(_place("x"), open_now=True, price=1)
+    unknown = _place("y", latitude=48.6)
+    results.show(Provider("a", "A", "Ratings from A", hours=True, price=True), [open_cheap, unknown])
+    results.show(Provider("b", "B", "Ratings from B"), [_place("z", provider="B")])
+    subtitles = {row.place.id: row.get_subtitle() for row in results.rows()}
+    assert subtitles["x"] == "★ 4.6 · 2,000 ratings · Café\nOpen now · €\nRatings from A"
+    assert subtitles["y"] == "★ 4.6 · 2,000 ratings · Café\nHours unknown · Price unknown\nRatings from A"
+    # A provider that gives neither: no line of unknowns.
+    assert subtitles["z"] == "★ 4.6 · 2,000 ratings · Café\nRatings from B"
+
+
+def test_after_15_minutes_a_row_says_when_open_now_was_fetched(results):
+    import dataclasses
+    from datetime import datetime, timedelta
+
+    from taberna.rating.filters import FilterSettings
+
+    now = [datetime(2026, 12, 22, 14, 5)]
+    results.clock = lambda: now[0]
+    results.show(Provider(hours=True), [dataclasses.replace(_place("x"), open_now=False)])
+    (row,) = results.rows()
+    assert row.status == "Closed now"
+    now[0] += timedelta(minutes=14, seconds=59)
+    assert results.refresh_hours() is True
+    assert row.status == "Closed now"
+    now[0] += timedelta(seconds=1)
+    assert results.refresh_hours() is False
+    assert row.status == "Closed as of 14:05"
+    assert "Closed as of 14:05" in row.get_subtitle()
+    # Rows made again after a filter change keep the time.
+    results.set_filters(FilterSettings(min_rating=None, min_count=None, min_score=None))
+    assert results.rows()[0].status == "Closed as of 14:05"

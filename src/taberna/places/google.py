@@ -4,8 +4,9 @@ The owner's private test provider (docs/decisions/google-test-provider.md):
 Google's terms for a billing address in the EEA do not allow its ratings
 next to a non-Google map (docs/provider-terms.md), so the app says so where
 the provider is switched on. Each search is one Text Search call with the
-rating fields (Enterprise SKU, 1,000 free calls a month); the key check
-asks for place ids only (IDs Only SKU, no charge).
+rating fields (Enterprise SKU, 1,000 free calls a month); opening hours
+and price level are Enterprise fields too, so they cost nothing more.
+The key check asks for place ids only (IDs Only SKU, no charge).
 """
 
 import json
@@ -35,6 +36,8 @@ SEARCH_FIELDS = ",".join(
         "formattedAddress",
         "googleMapsUri",
         "primaryType",
+        "currentOpeningHours",
+        "priceLevel",
     )
 )
 CHECK_FIELDS = "places.id"
@@ -51,6 +54,14 @@ CATEGORIES = {
 }
 # Without a category the search asks for restaurants, the common case.
 DEFAULT_CATEGORY = "restaurant"
+# Google's price levels as 1-4; "free" counts as the cheapest level.
+PRICE_LEVELS = {
+    "PRICE_LEVEL_FREE": 1,
+    "PRICE_LEVEL_INEXPENSIVE": 1,
+    "PRICE_LEVEL_MODERATE": 2,
+    "PRICE_LEVEL_EXPENSIVE": 3,
+    "PRICE_LEVEL_VERY_EXPENSIVE": 4,
+}
 _TYPE_TO_CATEGORY = {google_type: name for name, (_, google_type) in CATEGORIES.items()}
 
 # (status, body) of a POST; raises NetworkError or SearchCancelled itself.
@@ -65,6 +76,8 @@ class GoogleProvider:
     attribution = "Ratings from Google"
     requires_key = True
     categories = tuple(CATEGORIES)
+    offers_open_now = True
+    offers_price = True
     # Searches with ratings that cost nothing each month (Enterprise SKU).
     free_searches_per_month = 1000
     key_help = KeyHelp(
@@ -138,6 +151,8 @@ def _place(row: dict, category: str | None) -> Place | None:
     if not row.get("id") or not name or "latitude" not in location:
         return None
     rating = row.get("rating")
+    # Without hours Google leaves currentOpeningHours out.
+    open_now = (row.get("currentOpeningHours") or {}).get("openNow")
     return Place(
         id=f"google:{row['id']}",
         name=name,
@@ -148,6 +163,8 @@ def _place(row: dict, category: str | None) -> Place | None:
         address=row.get("formattedAddress", ""),
         provider=GoogleProvider.name,
         url=row.get("googleMapsUri", ""),
+        open_now=open_now if isinstance(open_now, bool) else None,
+        price=PRICE_LEVELS.get(row.get("priceLevel", "")),
     )
 
 
