@@ -220,6 +220,18 @@ def test_a_move_is_saved_after_a_short_delay(adw, tmp_path):
     assert ViewStore(tmp_path).load().latitude == pytest.approx(50.0)
 
 
+def test_a_tap_on_the_map_ends_the_pin_selection(adw, tmp_path):
+    from taberna.places import BoundingBox, FakeProvider
+
+    view = _make(tmp_path, NO_TILES)
+    places = FakeProvider().search(BoundingBox(-90, -180, 90, 180), None)
+    view.pins.show("fake", places)
+    view.pins.select(places[0])
+    assert view.map_tap.get_widget() is view.simple_map.get_map()
+    view.map_tap.emit("released", 1, 10.0, 10.0)
+    assert view.pins.selected is None
+
+
 def test_map_has_no_zoom_buttons_and_metric_scale(adw, tmp_path):
     simple_map = _make(tmp_path, NO_TILES).simple_map
     assert not simple_map.get_property("show-zoom-buttons")

@@ -81,6 +81,11 @@ Re-check these numbers when the accent or the libadwaita version changes.
   "My Location" is an icon button (`find-location-symbolic`) at the end
   of the bar; the own position is a dot in the accent colour inside a
   circle of the fix's accuracy; a refusal shows a toast.
+  A pin is a small pill with the rating, edged in the accent colour. The
+  selected pin is larger, filled with the accent colour and also shows
+  the place's name (cut after about 18 characters), so that the first tap
+  already says which place it is; a second tap opens the page, a tap on
+  the map elsewhere unselects it.
 - **Search Places**: pushed page from the search button
   (`system-search-symbolic`) at the start of the main header bar; the
   search entry is its header bar title and has the focus. Results are

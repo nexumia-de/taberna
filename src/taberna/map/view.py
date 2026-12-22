@@ -89,6 +89,11 @@ class MapView(Gtk.Box):
         # Place pins under the own position.
         self.pins = PlacePins(viewport)
         self.simple_map.add_overlay_layer(self.pins)
+        # A tap on the map ends the selection. A pin's button claims its own
+        # taps, and a drag is no tap, so neither reaches this gesture.
+        self.map_tap = Gtk.GestureClick()
+        self.map_tap.connect("released", lambda *_: self.pins.select(None))
+        self.simple_map.get_map().add_controller(self.map_tap)
         # The circle below the dot.
         self.accuracy_circle = AccuracyCircle(viewport)
         self.simple_map.add_overlay_layer(self.accuracy_circle)

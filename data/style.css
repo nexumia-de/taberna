@@ -9,7 +9,7 @@
   background-color: var(--accent-bg-color);
   border: 3px solid var(--accent-fg-color);
   border-radius: 50%;
-  box-shadow: 0 1px 3px alpha(black, 0.4);
+  box-shadow: 0 1px 3px var(--shade-color);
 }
 
 /* AccuracyCircle draws the circle in this colour, filled at 18 % and edged at 50 %. */
@@ -17,14 +17,30 @@
   color: var(--accent-bg-color);
 }
 
-/* A place pin: its rating in a small pill that stands out from the map. */
+/* A place pin: the pill shows the rating and stands out from the map;
+   the button around it is the touch target (44 px, map/pins.py). */
 .taberna-pin {
-  min-height: 32px;
-  min-width: 40px;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.taberna-pin-pill {
+  min-height: 28px;
+  min-width: 24px;
   padding: 0 8px;
-  font-weight: bold;
   background-color: var(--view-bg-color);
   color: var(--view-fg-color);
   border: 2px solid var(--accent-bg-color);
-  box-shadow: 0 1px 3px alpha(black, 0.4);
+  border-radius: 9999px;
+  box-shadow: 0 1px 3px var(--shade-color);
+}
+
+/* The selected pin: larger, in the accent colour and with the place's name. */
+.taberna-pin.selected .taberna-pin-pill {
+  min-height: 40px;
+  padding: 0 14px;
+  background-color: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+  border-color: var(--accent-fg-color);
 }

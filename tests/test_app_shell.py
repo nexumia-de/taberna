@@ -268,6 +268,32 @@ def test_search_here_puts_each_providers_places_on_the_map_and_in_the_list(app, 
     app.store.set_provider_enabled(provider.id, False)
 
 
+def test_a_pin_selects_first_then_opens_and_stays_selected_over_a_search(app, counted):
+    from taberna.places import BoundingBox
+
+    win, _boxes = counted
+    page = win.main_page
+    pins = page.map_view.pins
+    world = BoundingBox(-90, -180, 90, 180)
+    win.run_search(world, "cafe")
+    _wait(lambda: not page.searching)
+    pins.get_first_child().button.emit("clicked")
+    place = pins.selected
+    assert place is not None
+    assert win.navigation.get_visible_page() is page
+    pins.get_last_child().button.emit("clicked")
+    assert win.navigation.get_visible_page().place == place
+    win.navigation.pop()
+
+    found = pins.count()
+    win.run_search(world, "cafe")
+    _wait(lambda: not page.searching)
+    assert (pins.count(), pins.selected) == (found, place)
+    win.run_search(world, "bar")
+    _wait(lambda: not page.searching)
+    assert pins.count() > 0 and pins.selected is None
+
+
 def test_a_refused_key_shows_in_the_key_banner_without_googles_message(app, keys):
     from taberna.places import BoundingBox, FakeProvider, KeyRejected
     from taberna.window import Window

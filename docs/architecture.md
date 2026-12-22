@@ -42,7 +42,7 @@ src/taberna/
     state.py             ViewState and ViewStore: position and zoom as JSON
     locate.py            Locator: "My Location" tap, location source, centring (no widgets)
     own_marker.py        OwnMarker and AccuracyCircle: dot and accuracy circle of the own position
-    pins.py              PlacePins: one rating pill per place, per provider; a tap opens the place
+    pins.py              PlacePins: one rating pill per place, per provider; the selected pin
   places/
     __init__.py          public names
     place.py             Place, Position, BoundingBox
@@ -130,7 +130,8 @@ Google searches for this key are used up"); a refused key is a lasting
 problem, so "Google did not accept the key" shows in the key banner with
 **Open Preferences** until the key changes; the provider's own message, meant
 for developers, goes to the log with the key redacted and shows only in
-the key status in the Preferences. The others still show. A pin or a row opens the place page.
+the key status in the Preferences. The others still show. A row or the selected pin
+opens the place page.
 
 A provider with `free_searches_per_month` (Google: 1,000) has its
 searches counted per local calendar month in the settings
@@ -147,6 +148,29 @@ and 403 → key rejected with Google's message (API not enabled, billing
 off, restricted key), 429 → quota, 5xx → network. The key check asks for
 `places.id` only (no charge). The request goes through
 `phosh_toolkit.http.Client.open`, so error bodies can be read.
+
+# Pins
+
+`PlacePins` (`map/pins.py`) shows one `Pin` per place with the raw
+rating to one decimal ("–" without one; the score stays hidden,
+[decision](decisions/score-hidden.md)). The button is 44×44 px or more,
+the pill in it smaller, so that the map stays visible.
+
+- **Selection**: a tap selects the place, a tap on the selected pin
+  opens its page (`on_activate`). At most one place is selected over all
+  providers. `selected` is the place, `select(place)` sets it from
+  outside (the result list, issue #16) and the signal
+  `selection-changed` tells the new place or `None`. A tap on the map
+  outside the pins ends the selection (`MapView.map_tap`); a drag does not.
+- **Over a search**: the pins remember provider and place id. A new
+  search removes the pins (`selection-changed` with `None`); when the
+  provider's answer has the place again, it is selected again, otherwise
+  the selection ends. After a failed search it waits for the next answer.
+- **Stacking**: of overlapping pins the better rating is on top, at a
+  tie the place the provider lists first; the selected pin is above all.
+  Between providers the later answer is on top, because their ratings
+  are not ranked against each other
+  ([decision](decisions/google-test-provider.md)).
 
 # Provider key
 
@@ -293,7 +317,7 @@ signals (`changed`, `failed`) and no portal.
 3. `map.pins` and `ui.results` show the same places of a provider, in
    the provider's own order and apart from the other providers'.
 4. Not wired yet: `rating` applies the filters (issue #17) and a pin and
-   its row select each other (issues #15 and #16).
+   its row select each other (issue #16).
 
 # Providers
 
