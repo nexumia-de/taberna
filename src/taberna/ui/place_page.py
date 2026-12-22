@@ -1,6 +1,7 @@
 """One place: name, its rating as the provider gives it, address and
-distance, the provider's attribution, and in the bottom bar "Open at
-<provider>" and "Directions" (a `geo:` URI for a navigation app).
+distance, the provider's attribution, and in the bottom bar the star
+(`ui/favourite_button.py`), "Open at <provider>" and "Directions" (a
+`geo:` URI for a navigation app).
 
 The score badge and the sentence that explains it appear only once
 `SCORE_SHOWN` (docs/decisions/score-hidden.md). A fact the provider did
@@ -12,6 +13,8 @@ from gi.repository import Adw, Gio, GLib, Gtk, Pango
 from taberna.places.geo_uri import geo_uri
 from taberna.rating import filters
 from taberna.rating.filters import RankedPlace
+from taberna.store.favourites import Favourites
+from taberna.ui.favourite_button import FavouriteButton
 from taberna.ui.result_row import category_name, distance_text, link_title, score_text
 
 DIRECTIONS_FAILED_TEXT = "No app for directions is installed"
@@ -44,7 +47,14 @@ def score_note(ranked: RankedPlace) -> str | None:
 
 
 class PlacePage(Adw.NavigationPage):
-    def __init__(self, ranked: RankedPlace, attribution: str) -> None:
+    def __init__(
+        self,
+        ranked: RankedPlace,
+        attribution: str,
+        favourites: Favourites | None = None,
+        provider_id: str = "",
+        favourite_fields: tuple[str, ...] = (),
+    ) -> None:
         place = ranked.place
         super().__init__(title=place.name, tag="place")
         self.place = place
@@ -75,9 +85,14 @@ class PlacePage(Adw.NavigationPage):
         if note is not None:
             page.add(Adw.PreferencesGroup(description=GLib.markup_escape_text(note)))
 
-        # Thumb reach: both ways out of the app in the bottom bar.
+        # Thumb reach: the star and both ways out of the app in the bottom bar.
         # Not homogeneous: "Open at <provider>" takes the room "Directions" leaves at 360 px.
         bar = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6, margin_start=12, margin_end=12)
+        self.toasts = Adw.ToastOverlay(child=page)
+        self.star: FavouriteButton | None = None
+        if favourites is not None and provider_id:
+            self.star = FavouriteButton(favourites, place, provider_id, favourite_fields, self.toasts.add_toast)
+            bar.append(self.star)
         self.link_button: Gtk.Button | None = None
         if place.url:
             self.link_button = Gtk.Button(
@@ -95,7 +110,6 @@ class PlacePage(Adw.NavigationPage):
         bar.append(self.directions_button)
         bar_clamp = Adw.Clamp(child=bar, maximum_size=480)
 
-        self.toasts = Adw.ToastOverlay(child=page)
         view = Adw.ToolbarView(content=self.toasts)
         view.add_top_bar(Adw.HeaderBar())
         view.add_bottom_bar(bar_clamp)

@@ -9,6 +9,7 @@ from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 from phosh_toolkit import feedback, http, style  # noqa: E402
 from taberna import APP_ID, NAME, REPO, USER_AGENT, VERSION_LABEL  # noqa: E402
 from taberna.places.registry import available_providers  # noqa: E402
+from taberna.store.favourites import Favourites  # noqa: E402
 from taberna.store.keys import ProviderKeys  # noqa: E402
 from taberna.store.settings import Store  # noqa: E402
 from taberna.ui import about, preferences  # noqa: E402
@@ -21,6 +22,7 @@ class Application(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.store = Store()
+        self.favourites = Favourites()
         # The providers read keys through self.keys, made right after them.
         self.providers = available_providers(lambda provider_id: self.keys.get(provider_id))
         self.keys = ProviderKeys(providers=self.providers)

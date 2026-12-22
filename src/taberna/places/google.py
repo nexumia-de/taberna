@@ -78,6 +78,8 @@ class GoogleProvider:
     categories = tuple(CATEGORIES)
     offers_open_now = True
     offers_price = True
+    # "The place ID … is exempt from the caching restrictions"; nothing else.
+    favourite_fields: tuple[str, ...] = ()
     # Searches with ratings that cost nothing each month (Enterprise SKU).
     free_searches_per_month = 1000
     key_help = KeyHelp(

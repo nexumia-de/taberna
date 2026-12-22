@@ -56,6 +56,9 @@ sources:
   - id: ta-allowlist
     resource: https://docs.terra.tripadvisor.com/docs/guide-for-managing-allowed-locations
     title: Terra, How to Manage your Allowlist (read 2026-12-03, updated 2026-11-03)
+  - id: gmp-places-policies
+    resource: https://developers.google.com/maps/documentation/places/web-service/policies
+    title: Google Places API (New), Policies and attributions, "Exceptions from caching restrictions" (read 2026-12-22)
   - id: nominatim-policy
     resource: https://operations.osmfoundation.org/policies/nominatim/
     title: OSMF, Nominatim Usage Policy (aka Geocoding Policy) (read 2026-12-22)
@@ -369,6 +372,24 @@ address.
   screen that shows its data).
 - One provider = one module implementing the same small interface
   ([architecture](architecture.md)).
+
+# Favourites
+
+Issue #35. A favourite keeps only the provider's id, the provider's
+place id and the time it was added, plus the place fields the
+provider's terms allow to keep (`Provider.favourite_fields`); the rest
+is fetched again when the favourites are shown (#36).
+
+| Provider | Kept besides the ids | Why |
+|---|---|---|
+| Google Places (New) | nothing | "The place ID, used to uniquely identify a place, is exempt from the caching restrictions"[^gmp-places-policies]; name and position are Google Maps Content and may not be stored |
+| Foursquare (not built) | nothing | only `fsq_place_id` may be kept ([provider terms](provider-terms.md)) |
+| Tripadvisor (not built) | nothing | only the Location ID ([what may be stored](#what-may-be-stored)) |
+| Sample data | name, position | invented data under no terms |
+
+A provider that does not set `favourite_fields` keeps the id only.
+
+[^gmp-places-policies]: Google Places API (New), Policies and attributions, "Exceptions from caching restrictions" (read 2026-12-22).
 
 # Opening hours and price level
 

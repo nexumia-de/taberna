@@ -21,6 +21,7 @@ from taberna.ui.key_request import ready, request_text
 from taberna.ui.main_page import MainPage
 
 ZOOM_IN_TEXT = "Zoom in to search"
+FAVOURITES_UNREADABLE_TEXT = "Could not read Favourites, starting with none"
 
 
 def found_nothing_text(names: list[str]) -> str:
@@ -80,6 +81,10 @@ class Window(Adw.ApplicationWindow):
         self.apply_filters(self.filter_page.filters, store=False)
         app.keys.connect(self.refresh)
         self.refresh()
+        if app.favourites.problem is not None:
+            # Once, in the first window; the unreadable file was kept aside.
+            app.favourites.problem = None
+            self.main_page.show_toast(FAVOURITES_UNREADABLE_TEXT)
 
     def apply_filters(self, filters: FilterSettings, store: bool = True) -> None:
         """Hide and sort the list and the pins at once; no provider is asked."""
@@ -219,4 +224,12 @@ class Window(Adw.ApplicationWindow):
 
         provider = next((p for p in self.app.providers if p.name == place.provider), None)
         attribution = provider.attribution if provider is not None else place.provider
-        self.navigation.push(PlacePage(self.results.ranked(place), attribution))
+        # A provider that does not say what its terms allow to keep: the id only.
+        page = PlacePage(
+            self.results.ranked(place),
+            attribution,
+            self.app.favourites,
+            provider.id if provider is not None else "",
+            getattr(provider, "favourite_fields", ()),
+        )
+        self.navigation.push(page)

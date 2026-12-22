@@ -73,18 +73,19 @@ src/taberna/
     place_search.py      PlaceSearchPage: a place by name; choosing one moves the map
     key_request.py       what a search still needs: a provider switched on, a key
     filters.py           FilterPage: category, minimum rating and count, sort, Reset with Undo
-    place_page.py        PlacePage: facts without the missing ones, attribution; "Open at …" and "Directions" in the bottom bar
+    place_page.py        PlacePage: facts without the missing ones, attribution; star, "Open at …" and "Directions" in the bottom bar
+    favourite_button.py  the star: add or remove a favourite, Undo toast
     preferences.py       Preferences dialog: provider switches with free searches left, a key group per switched-on provider, place search server, Trust in Few Ratings (only once the score is shown), style row
     provider_key.py      the provider key group: enter, check, keep, remove with Undo
     about.py             About dialog: version and build label, links, release notes
   store/
     keys.py              the provider keys in the keyring (phosh_toolkit.keyring)
-    favourites.py        favourites (JSON in user data dir)
+    favourites.py        favourites: versioned JSON in the user data dir, written atomically
     settings.py          the app's settings: JSON store of phosh_toolkit.settings (style, providers, category, searches, place search server)
     usage.py             searches per provider and month (free allowance)
 tests/                   pytest, run by the `test` job (README: Tests)
   rating/                unit tests for every formula
-  store/                 stored settings round trip, provider keys with a fake keyring
+  store/                 stored settings round trip, favourites file, provider keys with a fake keyring
   places/                provider client against recorded responses
 ```
 
@@ -435,6 +436,39 @@ map apps read as a search instead of a position. When nothing handles
 the URI, a toast says "No app for directions is installed". The bar is
 not homogeneous, so "Open at <provider>" gets the room "Directions"
 leaves at 360 px and ellipsizes beyond it.
+
+# Favourites
+
+The star (`ui/favourite_button.py`) sits first in the place page's
+bottom bar, an icon-only 44×44 button whose tooltip and accessible
+label say "Add to Favourites" or "Remove from Favourites". Removing acts
+at once; a toast "Favourite removed" offers Undo, which puts the same
+entry back, time added included. A write that fails leaves file and
+star as they were and says "Could not save Favourites".
+
+`store/favourites.py` (`Favourites`, made by `Application`) is the only
+place that reads and writes `$XDG_DATA_HOME/taberna/favourites.json`:
+`{"version": 1, "favourites": [{"provider", "id", "added", "name"?,
+"position"?}]}`, keyed by provider id and place id, with only the
+fields the provider's terms allow ([data sources](data-sources.md#favourites)).
+It is not the settings store of `phosh_toolkit.settings`: favourites
+are user data, not configuration, and the app must know when the file
+could not be read. Each change is written to a `.tmp` file (mode 600,
+`fsync`) that replaces the old file. On start:
+
+- no file: no favourites;
+- a file the app cannot read (not JSON, no version, no list) is renamed
+  to `favourites.json.bad-<UTC time>` and the list starts empty; the
+  first window shows "Could not read Favourites, starting with none";
+- an older version runs the steps in `MIGRATIONS` up to `VERSION`
+  (none yet; a test pins that a version 1 file keeps opening);
+- a newer version is read as far as this app understands it and copied
+  to `favourites.json.v<n>` before the first write, so a downgrade
+  loses nothing;
+- entries without provider or id are skipped.
+
+Logs name provider and place ids and counts only, never names,
+positions or paths.
 
 # Data flow
 
