@@ -442,3 +442,17 @@ def test_the_place_page_keeps_a_provider_the_row_does_not_have(results):
     # The row's score is that of its own rating, not of the combined one.
     assert ranked.score is None
     assert results.ranked(a) is results.rows()[0].ranked
+
+
+def test_the_page_of_a_place_the_filters_hide_has_every_entry_of_the_search(results):
+    """A favourite of one provider, while the filters hide the place two know."""
+    few = _place("1", 5.0, 12, name="Café Rosa")
+    results.show(Provider("a", "A", combinable=True), [few])
+    assert results.ranked(few).hints == (Hint.FEW_RATINGS_VERY_HIGH,)
+    results.show(Provider("b", "B", combinable=True), [_place("9", 3.5, 300, "B", name="Rosa")])
+    results.set_filters(filters.FilterSettings())
+    assert results.rows() == [] and results.found() == 1
+    ranked = results.ranked(few)
+    # 312 ratings at both: not "Only 12 ratings".
+    assert ranked.place.count == 312 and len(ranked.place.entries) == 2
+    assert ranked.hints == () and ranked.score is None and ranked.distance is None

@@ -462,9 +462,9 @@ has no histogram ([decision](decisions/score-hidden.md)).
 A place with [suspicion hints](rating.md#suspicion-hints) gets a second
 group, **About These Ratings**, with one row per hint (`HintGroup`,
 `ui/hints.py`). `RankedPlace.hints` carries them; for a place the
-filters hide, `ResultList.ranked` compares with the whole search, and
-for one outside the search it gives only the hints that need no
-comparison.
+filters hide, `ResultList.ranked` takes every provider's entry the search
+has and compares with the whole search, and for one outside the search it
+gives only the hints that need no comparison.
 
 The bottom bar (thumb reach) holds "Open at <provider>" (the provider's
 page of the place; left out without a URL) and **Directions**, the

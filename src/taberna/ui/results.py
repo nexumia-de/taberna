@@ -160,16 +160,22 @@ class ResultList(Adw.Bin):
 
     def ranked(self, place: Place) -> RankedPlace:
         """The place with the score, distance and hints its row shows, for
-        the place page, and with every provider's entry the row has; without
-        score and distance when no row holds it. A place with an entry the
-        row lacks (a favourite whose other provider did not answer the
-        search) stays as given, with the distance and its own hints alone."""
+        the place page, and with every provider's entry the search has;
+        without score and distance when no row holds it. A place with an
+        entry the search lacks (a favourite whose other provider did not
+        answer) stays as given, with the distance and its own hints alone."""
         row = next((r for r in self.rows() if r.place.keys & place.keys), None)
         if row is not None and place.keys <= row.place.keys:
             return row.ranked
         # Also for a place the filters hide the search knows what is usual here.
-        section = next((s for s in self._sections.values() if any(p.keys & place.keys for p in s.places)), None)
-        five_star_median = median_share((p.histogram for p in section.places), 5) if section is not None else None
+        five_star_median = None
+        for section in self._sections.values():
+            found = next((p for p in section.places if p.keys & place.keys), None)
+            if found is not None:
+                five_star_median = median_share((p.histogram for p in section.places), 5)
+                if place.keys <= found.keys:
+                    place = found
+                break
         distance = row.ranked.distance if row is not None else None
         return RankedPlace(place, None, distance, tuple(place_hints(place, five_star_median)))
 
