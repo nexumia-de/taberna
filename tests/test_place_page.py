@@ -12,7 +12,7 @@ try:
 except ValueError:
     pytest.skip("GTK or libadwaita typelibs missing", allow_module_level=True)
 
-from gi.repository import Adw  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from taberna.places import Place, Position  # noqa: E402
 from taberna.rating import filters  # noqa: E402
@@ -92,3 +92,42 @@ def test_directions_hand_the_geo_uri_to_the_system():
         launcher.assert_called_once_with(uri="geo:48.137154,11.576124")
         page.link_button.emit("clicked")
         launcher.assert_called_with(uri="https://example.org/place/f1")
+
+
+def _finish_launch(page, button, error):
+    """Click the button and let its launcher finish with this error (None: success)."""
+    with mock.patch.object(place_page.Gtk, "UriLauncher") as launcher:
+        button.emit("clicked")
+        finished = launcher.return_value.launch.call_args.args[2]
+    done = mock.Mock()
+    if error is not None:
+        done.launch_finish.side_effect = error
+    finished(done, None)
+
+
+def _toasts(page, monkeypatch):
+    shown = []
+    monkeypatch.setattr(page.toasts, "add_toast", lambda toast: shown.append(toast.get_title()))
+    return shown
+
+
+def test_a_toast_says_when_no_app_takes_the_directions(monkeypatch):
+    page = PlacePage(RankedPlace(FULL, None, None), "A")
+    shown = _toasts(page, monkeypatch)
+    _finish_launch(page, page.directions_button, None)
+    assert shown == []
+    not_supported = GLib.Error.new_literal(Gio.io_error_quark(), "no handler", Gio.IOErrorEnum.NOT_SUPPORTED)
+    _finish_launch(page, page.directions_button, not_supported)
+    assert shown == [place_page.DIRECTIONS_FAILED_TEXT]
+    _finish_launch(page, page.link_button, not_supported)
+    assert shown[-1] == "Could not open Sample data"
+
+
+def test_no_toast_when_the_user_closes_the_app_chooser(monkeypatch):
+    page = PlacePage(RankedPlace(FULL, None, None), "A")
+    shown = _toasts(page, monkeypatch)
+    dismissed = GLib.Error.new_literal(Gtk.DialogError.quark(), "dismissed", Gtk.DialogError.DISMISSED)
+    cancelled = GLib.Error.new_literal(Gio.io_error_quark(), "cancelled", Gio.IOErrorEnum.CANCELLED)
+    for error in (dismissed, cancelled):
+        _finish_launch(page, page.directions_button, error)
+    assert shown == []
