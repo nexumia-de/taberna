@@ -5,7 +5,8 @@ again in a tick callback of the next frame; the first look at a new map
 layer counts as a fast move too. When that callback sees the frame time
 of the first look, `should_defer` in `shumate-map-layer.c` answers "still
 moving" without asking for another callback, and the map stays empty
-until the user moves it (libshumate 1.2 beta and 1.7.0, issue #93).
+until the user moves it (libshumate 1.2 beta and 1.7.0, issue #93; fixed
+in 1.7.1, which the Flatpak has, but not in the libshumate of the tests).
 """
 
 import gi
