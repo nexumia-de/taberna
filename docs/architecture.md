@@ -3,7 +3,7 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.355, at: 2026-12-22T18:45:00Z }
+generated: { by: claude-code/2.1.356, at: 2026-12-22T22:34:40Z }
 ---
 
 Python, GTK4, libadwaita, libshumate (map, from the toolkit's shared
@@ -225,10 +225,13 @@ page treat it like any other place, so the UI computes nothing.
 `store/keys.py` (`ProviderKeys`) is the only place that reads and writes
 a provider key. It keeps one key per provider id in the keyring through
 `phosh_toolkit.keyring` (Secret Service; in the Flatpak libsecret uses
-the Secret portal, so the manifest needs no `--talk-name`). Without a
-keyring daemon the toolkit keeps the key in memory for the session
-only; saying so in the Preferences and a test of the portal on Phosh are
-issue #65. The entry is named "Good Places <provider> key" (e.g. "Good
+the Secret portal, so the manifest needs no `--talk-name`). When the
+keyring does not take a key (no daemon, no portal, refused), the toolkit
+keeps it in memory; `ProviderKeys.session_only` tells, and the
+Preferences say "Saved for this session only" with a warning icon and
+the reason, right after saving and whenever they are opened again until
+the app quits. What was tested of the portal:
+[below](#secret-portal-test). The entry is named "Good Places <provider> key" (e.g. "Good
 Places Foursquare key"), the name Passwords and Keys shows outside the
 Flatpak; it is set when a key is saved, so an entry saved before keeps
 its old name `provider-key-<id>` until the key is saved again.
@@ -262,6 +265,33 @@ switched-on provider that `requires_key`:
   (`Provider.key_help`, text from the provider module);
 - **Remove Key** clears the keyring entry at once and offers Undo in a
   toast; Undo does not replace a key saved after the removal.
+
+## Secret portal test
+
+Tested on 2026-12-22 (issue #65) without a phone: `ProviderKeys` and the
+toolkit's `Keyring` in a bubblewrap sandbox that carries the app's
+`/.flatpak-info`, against the real xdg-desktop-portal 1.18.4 and
+gnome-keyring 46.1 of Ubuntu 24.04, with `XDG_CURRENT_DESKTOP=Phosh:GNOME`
+and the `phosh-portals.conf` of Phosh 0.38 (it names `gnome-keyring` for
+the Secret portal).
+
+- With an unlocked login keyring: the key is there in a new process and
+  after a restart of the keyring daemon. libsecret keeps it encrypted in
+  the app's own data folder (`keyrings/default.keyring`), so it does not
+  appear in Passwords and Keys; the portal only gives the secret that
+  encrypts it.
+- Without a usable login keyring: the key works until the app quits,
+  `session_only` is true, and a new process has no key.
+- When the portal itself refuses the app (xdg-desktop-portal 1.20 with
+  libsecret 0.21.7, given an incomplete sandbox): the same.
+
+Not tested: a phone (part of the check in issue #21), the built Flatpak
+with its runtime's libsecret and D-Bus filter, a success through the
+portal with those newer versions (there libsecret fell back to the
+Secret Service, which a Flatpak cannot reach), and the unlock prompt on
+Phosh.
+
+## Request on the main page
 
 The main page reveals a banner over the map with an **Open Preferences**
 button when no provider is switched on ("Switch on a rating provider to
