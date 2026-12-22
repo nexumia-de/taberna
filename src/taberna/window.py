@@ -4,7 +4,8 @@
 The result list is a bottom sheet over the map, or a sidebar beside it
 in a wide window (`ui/result_panel.py`). The Filters page
 (`ui/filters.py`) is pushed from the bottom bar; its settings are stored
-and hide or sort the list and the pins at once.
+and hide or sort the list and the pins at once, as does the trust in
+few ratings from Preferences (`apply_trust`).
 """
 
 from gi.repository import Adw, Gio
@@ -12,6 +13,7 @@ from gi.repository import Adw, Gio
 from taberna import NAME
 from taberna.places.place import BoundingBox
 from taberna.places.provider import NetworkError, Provider
+from taberna.rating.bayes import Trust
 from taberna.rating.filters import FilterSettings, SortOrder
 from taberna.ui import result_panel, search_errors
 from taberna.ui.filters import FilterPage, effective
@@ -74,6 +76,7 @@ class Window(Adw.ApplicationWindow):
         pins.connect("selection-changed", lambda _pins, place: self.results.select(place))
         # After the main page's handler, which gives the list the new origin.
         self.main_page.map_view.connect("own-location-moved", lambda _view: self._on_origin())
+        self.results.set_trust(app.store.trust())
         self.apply_filters(self.filter_page.filters, store=False)
         app.keys.connect(self.refresh)
         self.refresh()
@@ -87,6 +90,18 @@ class Window(Adw.ApplicationWindow):
         self.main_page.show_filters(applied)
         self.results.set_filters(applied)
         self._sync_pins()
+
+    def apply_trust(self, trust: Trust) -> None:
+        """Score the current results again; no provider is asked."""
+        ids = self.results.provider_ids()
+        before = [self.results.shown(i) for i in ids]
+        self.results.set_trust(trust)
+        # Pins show no score: redraw them only when the order changed.
+        if [self.results.shown(i) for i in ids] != before:
+            self._sync_pins()
+        page = self.navigation.find_page("place")
+        if page is not None:
+            page.set_ranked(self.results.ranked(page.place))
 
     def _on_origin(self) -> None:
         # Only the first fix or a distance sort changes what is shown; the

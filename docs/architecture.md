@@ -74,7 +74,7 @@ src/taberna/
     key_request.py       what a search still needs: a provider switched on, a key
     filters.py           FilterPage: category, minimum rating and count, sort, Reset with Undo
     place_page.py        PlacePage: facts without the missing ones, attribution; "Open at …" and "Directions" in the bottom bar
-    preferences.py       Preferences dialog: provider switches with free searches left, a key group per switched-on provider, place search server, style row
+    preferences.py       Preferences dialog: provider switches with free searches left, a key group per switched-on provider, place search server, Trust in Few Ratings (only once the score is shown), style row
     provider_key.py      the provider key group: enter, check, keep, remove with Undo
     about.py             About dialog: version and build label, links, release notes
   store/
@@ -98,7 +98,10 @@ schema, change signals or system integration. The style row of
 `phosh_toolkit.style` shows the stored `style` (`system`, `light`,
 `dark`) in the Preferences, applies a choice at once and calls
 `Store.set_style`; `Application` applies the stored style at startup,
-before the window opens.
+before the window opens. **Trust in Few Ratings** is stored as `trust`
+(`Store.trust`, Medium for files from before #33); a change calls
+`Window.apply_trust` of every window, which re-ranks the list and the
+pins without a request ([rating maths](rating.md#trust-in-few-ratings)).
 
 # Search
 
@@ -460,7 +463,7 @@ request.
 `TABERNA_PROVIDER=fake-key` selects a fake provider that requires a key
 and accepts only `sample-key` (for tests and screenshots of the key row).
 `TABERNA_PROVIDER=fake` selects the fake provider (`FakeProvider`): no
-network, no key. Its data is invented (34 places around an invented
+network, no key. Its data is invented (35 places around an invented
 town, categories restaurant, cafe, bar, bakery and shop) and has what
 the Bayesian sort needs to show: places with 2 to 15 ratings at 4.8 to
 5.0, places with 400 to 3 100 ratings at 4.2 to 4.7, middling and bad

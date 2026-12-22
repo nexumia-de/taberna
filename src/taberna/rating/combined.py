@@ -64,7 +64,9 @@ def _summed(histograms: Iterable[Histogram | None]) -> Histogram | None:
     return tuple(sum(stars) for stars in zip(*given, strict=True))
 
 
-def combined_scores(places: Iterable[Sequence[Place]]) -> list[float | None]:
+def combined_scores(
+    places: Iterable[Sequence[Place]], factor: float = 1.0
+) -> list[float | None]:
     """The Bayesian score of every merged place of one search, in order.
 
     `places` are all merged places of the search before any filter,
@@ -73,5 +75,5 @@ def combined_scores(places: Iterable[Sequence[Place]]) -> list[float | None]:
     """
     combined = [combine(entries) for entries in places]
     prior = prior_mean(combined)
-    weight = confidence_weight(combined)
+    weight = confidence_weight(combined, factor)
     return [bayesian_score(c.rating, c.count, prior, weight) for c in combined]

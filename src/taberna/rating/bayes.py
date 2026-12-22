@@ -8,6 +8,7 @@ a score.
 """
 
 from collections.abc import Iterable
+from enum import Enum
 from statistics import fmean, median
 from typing import Protocol
 
@@ -17,6 +18,22 @@ FALLBACK_PRIOR = 3.8
 MIN_RESULTS_FOR_PRIOR = 10
 MIN_CONFIDENCE_WEIGHT = 10
 MAX_CONFIDENCE_WEIGHT = 200
+
+
+class Trust(Enum):
+    """The Preferences row "Trust in Few Ratings": how much `C` trusts
+    few ratings, as a factor on the median count (docs/rating.md)."""
+
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+    @property
+    def factor(self) -> float:
+        return _FACTORS[self]
+
+
+_FACTORS = {Trust.HIGH: 0.5, Trust.MEDIUM: 1.0, Trust.LOW: 2.0}
 
 
 class Rated(Protocol):
@@ -43,12 +60,15 @@ def prior_mean(places: Iterable[Rated]) -> float:
     return fmean(p.rating for p in rated)
 
 
-def confidence_weight(places: Iterable[Rated]) -> float:
-    """`C`: the median count of the results, clamped to 10...200."""
+def confidence_weight(places: Iterable[Rated], factor: float = 1.0) -> float:
+    """`C`: the median count of the results times `factor` (`Trust.factor`),
+    clamped to 10...200 after the factor."""
+    if not factor > 0:
+        raise ValueError(f"factor {factor} is not above 0")
     rated = _rated(places)
     if not rated:
         return float(MIN_CONFIDENCE_WEIGHT)
-    typical = median(p.count for p in rated)
+    typical = median(p.count for p in rated) * factor
     return float(min(max(typical, MIN_CONFIDENCE_WEIGHT), MAX_CONFIDENCE_WEIGHT))
 
 
@@ -61,7 +81,7 @@ def bayesian_score(
     return (weight * prior + count * rating) / (weight + count)
 
 
-def bayesian_scores(places: Iterable[Place]) -> dict[str, float | None]:
+def bayesian_scores(places: Iterable[Place], factor: float = 1.0) -> dict[str, float | None]:
     """The score of every place by its id.
 
     `places` are all results of the current search before any filter:
@@ -69,5 +89,5 @@ def bayesian_scores(places: Iterable[Place]) -> dict[str, float | None]:
     """
     places = list(places)
     prior = prior_mean(places)
-    weight = confidence_weight(places)
+    weight = confidence_weight(places, factor)
     return {p.id: bayesian_score(p.rating, p.count, prior, weight) for p in places}

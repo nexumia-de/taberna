@@ -5,7 +5,8 @@ The same widget is the bottom sheet's content on the phone and the
 sidebar on the desktop (`ui/result_panel.py`). It shows each answer
 through `places.unique`, like the pins, so both hold the same places in
 the same order. The filters (`set_filters`, from the Filters page) hide
-rows and sort them without a new search; `shown(provider_id)` gives the
+rows and sort them without a new search, as does `set_trust` (from
+Preferences); `shown(provider_id)` gives the
 pins the same places in the same order. Selecting is two-way: a row asks `on_select(place)`,
 and `select(place)` (from the pins) marks and scrolls to its row.
 """
@@ -17,6 +18,7 @@ from gi.repository import Adw, GLib, GObject, Gtk
 
 from taberna.places.place import Place, Position, unique
 from taberna.places.provider import Provider
+from taberna.rating.bayes import Trust
 from taberna.rating.filters import FilterSettings, RankedPlace, rank
 from taberna.ui.result_row import ResultRow, rating_text
 
@@ -73,6 +75,7 @@ class ResultList(Adw.Bin):
         self._selected: tuple[str, str] | None = None
         self._origin: Position | None = None
         self._filters = SHOW_ALL
+        self._trust = Trust.MEDIUM
         self._running = False
         self._problem: Problem | None = None
         # A provider answered this search, even if with no places.
@@ -195,7 +198,7 @@ class ResultList(Adw.Bin):
         if places:
             group = Adw.PreferencesGroup(title=GLib.markup_escape_text(provider.name))
             section = _Section(group, places, provider.attribution)
-            self._fill(section, rank(places, self._filters, self._origin))
+            self._fill(section, rank(places, self._filters, self._origin, self._trust.factor))
             self.box.append(group)
             self._sections[provider.id] = section
             if section.rows or not self._running:
@@ -254,9 +257,14 @@ class ResultList(Adw.Bin):
         self._filters = filters
         self._rerank()
 
+    def set_trust(self, trust: Trust) -> None:
+        """Score with this trust in few ratings, without a new search."""
+        self._trust = trust
+        self._rerank()
+
     def _rerank(self) -> None:
         for section in self._sections.values():
-            ranked = rank(section.places, self._filters, self._origin)
+            ranked = rank(section.places, self._filters, self._origin, self._trust.factor)
             if [r.place for r in ranked] == [row.place for row in section.rows]:
                 for row, item in zip(section.rows, ranked):
                     row.update(item)

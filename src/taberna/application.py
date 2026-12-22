@@ -62,11 +62,19 @@ class Application(Adw.Application):
         )
 
     def _on_preferences(self, *_) -> None:
-        dialog = preferences.present(self.props.active_window, self.store, self.providers, self.keys)
+        dialog = preferences.present(
+            self.props.active_window, self.store, self.providers, self.keys, self._apply_trust
+        )
         window = self.props.active_window
         if window is not None and hasattr(window, "refresh"):
             # A provider switched on or off changes what the window asks for.
             dialog.connect("closed", lambda *_: window.refresh())
+
+    def _apply_trust(self, trust) -> None:
+        # Every window re-scores its results at once, without a new search.
+        for window in self.get_windows():
+            if hasattr(window, "apply_trust"):
+                window.apply_trust(trust)
 
     def _on_filters(self, *_) -> None:
         # The Filters page of the active window, also over D-Bus (release.toml's shot).

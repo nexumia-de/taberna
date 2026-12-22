@@ -7,6 +7,7 @@ from taberna.rating import (
     SCORE_SHOWN,
     FilterSettings,
     SortOrder,
+    Trust,
     bayesian_scores,
     offered_sort_orders,
     rank,
@@ -158,6 +159,36 @@ def test_score_order_ranks_the_well_known_place_first():
     ranked = rank(places, NOTHING)
     assert ids(ranked)[:2] == ["well-known", "few"]
     assert [r.score for r in ranked] == sorted((r.score for r in ranked), reverse=True)
+
+
+@pytest.mark.parametrize("trust", list(Trust))
+def test_rank_scores_with_the_trust_factor(trust):
+    places = [place(f"p{i}", 4.1, 50) for i in range(8)] + [place("few", 5.0, 12)]
+    expected = bayesian_scores(places, trust.factor)
+    assert {r.place.id: r.score for r in rank(places, NOTHING, factor=trust.factor)} == expected
+
+
+def test_low_trust_moves_few_perfect_ratings_of_the_fake_data_down():
+    """Issue #33, done when: switching from High to Low moves a place
+    with few perfect ratings down the score order."""
+    from taberna.places.fake import _load
+
+    # The app searches one category at a time; fake-035 is 5.0 from 12 ratings.
+    restaurants = [p for p in _load() if p.category == "restaurant"]
+    position = {
+        trust: ids(rank(restaurants, NOTHING, factor=trust.factor)).index("fake-035")
+        for trust in Trust
+    }
+    assert position[Trust.HIGH] < position[Trust.MEDIUM] < position[Trust.LOW]
+
+
+def test_trust_leaves_the_other_orders_alone():
+    places = [place(f"p{i}", 4.0 + i / 10, 10 * (i + 1)) for i in range(6)]
+    for sort in (SortOrder.PROVIDER, SortOrder.RATING, SortOrder.COUNT):
+        settings = only(sort)
+        assert ids(rank(places, settings, factor=Trust.LOW.factor)) == ids(
+            rank(places, settings, factor=Trust.HIGH.factor)
+        )
 
 
 def test_provider_order_keeps_the_order_of_the_results():

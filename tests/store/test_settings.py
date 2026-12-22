@@ -70,3 +70,44 @@ def test_a_stored_filter_the_app_cannot_use_falls_back_to_its_default(tmp_path, 
     path.write_text(json.dumps({"version": 1, "account": {"min_count": 50, key: value}}))
     expected = FilterSettings(min_count=FilterSettings.min_count if key == "min_count" else 50)
     assert Store(path).filters() == expected
+
+
+def test_a_file_from_before_the_trust_row_opens_with_medium(tmp_path):
+    from taberna.rating.bayes import Trust
+    from taberna.rating.filters import FilterSettings, SortOrder
+
+    path = tmp_path / "settings.json"
+    # What main wrote before issue #33: the filters, but no "trust".
+    path.write_text(
+        '{"version": 1, "account": {"style": "dark", "providers": ["fake"], "category": "cafe",'
+        ' "searches": {}, "place_search_server": "", "min_rating": 4.4, "min_count": 50,'
+        ' "min_score": null, "sort": "count"}}'
+    )
+    store = Store(path)
+    assert store.trust() is Trust.MEDIUM
+    assert store.filters() == FilterSettings(min_rating=4.4, min_count=50, sort=SortOrder.COUNT)
+    store.set_trust(Trust.LOW)
+    again = Store(path)
+    assert again.trust() is Trust.LOW
+    assert again.filters() == FilterSettings(min_rating=4.4, min_count=50, sort=SortOrder.COUNT)
+    assert again.load().style == "dark"
+
+
+@pytest.mark.parametrize("trust", ["high", "medium", "low"])
+def test_trust_survives_a_restart(tmp_path, trust):
+    from taberna.rating.bayes import Trust
+
+    path = tmp_path / "settings.json"
+    Store(path).set_trust(Trust(trust))
+    assert Store(path).trust() is Trust(trust)
+
+
+@pytest.mark.parametrize("value", ["none", 2, None, ["low"], {"x": 1}])
+def test_a_stored_trust_the_app_cannot_use_is_medium(tmp_path, value):
+    import json
+
+    from taberna.rating.bayes import Trust
+
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"version": 1, "account": {"trust": value}}))
+    assert Store(path).trust() is Trust.MEDIUM

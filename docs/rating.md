@@ -3,7 +3,7 @@ type: Concept
 title: Rating maths
 description: Filters, Bayesian score and trimmed score used to rank places, with formulas, defaults and worked examples.
 tags: [rating, score, algorithm]
-generated: { by: claude-code/2.1.330, at: 2026-12-17T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-22T12:00:00Z }
 sources:
   - id: imdb
     resource: https://en.wikipedia.org/wiki/Bayesian_average
@@ -72,10 +72,36 @@ score = (C · m + count · rating) / (C + count)
 
 - `m`: prior, the mean rating of all results of the current search
   (fallback 3.8 for fewer than 10 results).
-- `C`: confidence weight, the median count of the current search,
-  clamped to 10…200. From M2 a setting "Trust in Few Ratings" scales
-  the median before the clamp: High ½, Medium 1 (default), Low 2
-  ([plan](decisions/m2-m4-plan.md)).
+- `C`: confidence weight, the median count of the current search
+  times the factor of **Trust in Few Ratings**, clamped to 10…200
+  after the factor ([plan](decisions/m2-m4-plan.md)).
+
+# Trust in few ratings
+
+A Preferences row with three steps (`Trust` in `rating/bayes.py`,
+`confidence_weight(places, factor)`):
+
+| Step | Factor on the median | Subtitle |
+|---|---|---|
+| High | ½ | A place with few ratings can rank high |
+| Medium (default) | 1 | A place needs as many ratings as is usual nearby to rank high |
+| Low | 2 | A place needs many ratings to rank high |
+
+The clamp comes after the factor: a median of 15 gives `C` = 10 at
+High, a median of 120 gives 200 at Low, a median of 300 gives 150 at
+High. `rank(places, settings, origin, factor)` and `combined_scores()`
+take the factor (above 0, else `ValueError`); the window gives it to the result list
+(`ResultList.set_trust`), which re-ranks the places it has without a
+provider request; an open place page takes the new score. Stored as `trust` (`high`, `medium`, `low`) in
+`settings.json`; a file without it or with an unknown value opens with
+Medium (`Store.trust`, tested).
+
+The step only changes the score, so the row is shown only once
+`SCORE_SHOWN` is true ([decision](decisions/score-hidden.md)); until
+then the stored step is kept and used, but no list shows a score or
+sorts by it. With the sample data, the restaurant `fake-035` (5.0 from
+12 ratings) is third in score order at High, fourth at Medium and fifth
+at Low (tested).
 
 Only places with a rating and at least one rating take part in `m` and
 `C`, and only they get a score; the others get none (shown as "–"), never

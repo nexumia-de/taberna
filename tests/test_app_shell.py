@@ -202,6 +202,58 @@ def test_choosing_a_style_applies_it_at_once_and_keeps_it(tmp_path, keys):
         manager.set_color_scheme(before)
 
 
+def _row_titled(widget, title):
+    """The first preferences row with this title, depth first."""
+    if isinstance(widget, Adw.PreferencesRow) and widget.get_title() == title:
+        return widget
+    child = widget.get_first_child()
+    while child is not None:
+        found = _row_titled(child, title)
+        if found is not None:
+            return found
+        child = child.get_next_sibling()
+    return None
+
+
+def test_no_trust_row_while_the_score_is_hidden(tmp_path, keys):
+    from taberna.rating import filters
+    from taberna.store.settings import Store
+    from taberna.ui import preferences
+
+    assert not filters.SCORE_SHOWN
+    with mock.patch.object(Adw.PreferencesDialog, "present"):
+        dialog = preferences.present(None, Store(tmp_path / "settings.json"), [], keys)
+    assert _row_titled(dialog.get_visible_page(), "Trust in Few Ratings") is None
+
+
+def test_the_trust_row_shows_the_stored_step_and_keeps_a_new_one(tmp_path, keys, monkeypatch):
+    from taberna.rating import filters
+    from taberna.rating.bayes import Trust
+    from taberna.store.settings import Store
+    from taberna.ui import preferences
+
+    monkeypatch.setattr(filters, "SCORE_SHOWN", True)
+    store = Store(tmp_path / "settings.json")
+    told = []
+    with mock.patch.object(Adw.PreferencesDialog, "present"):
+        dialog = preferences.present(None, store, [], keys, told.append)
+    row = _row_titled(dialog.get_visible_page(), "Trust in Few Ratings")
+    assert isinstance(row, Adw.ComboRow)
+    model = row.get_model()
+    assert [model.get_string(i) for i in range(model.get_n_items())] == ["High", "Medium", "Low"]
+    assert row.get_selected() == 1
+    assert row.get_subtitle() == preferences.TRUST_TEXTS[Trust.MEDIUM]
+    row.set_selected(2)
+    assert row.get_subtitle() == "A place needs many ratings to rank high"
+    assert told == [Trust.LOW]
+    assert Store(tmp_path / "settings.json").trust() is Trust.LOW
+    with mock.patch.object(Adw.PreferencesDialog, "present"):
+        again = preferences.present(None, store, [], keys)
+    assert _row_titled(again.get_visible_page(), "Trust in Few Ratings").get_selected() == 2
+    # One sentence each, sentence case, no trailing period.
+    assert all(text[0].isupper() and not text.endswith(".") for text in preferences.TRUST_TEXTS.values())
+
+
 def test_app_applies_the_stored_style_at_startup(app, tmp_path):
     from taberna.store.settings import Store
 
@@ -510,6 +562,70 @@ def test_raising_the_minimum_count_removes_pins_and_rows_without_a_request(app, 
     assert again.main_page.filter_button.get_label() == "Filters (2)"
     win.filter_page.set_filters(FilterSettings())
     app.store.set_category(None)
+
+
+def test_switching_trust_from_high_to_low_moves_few_perfect_ratings_down(app, counted, monkeypatch):
+    """Issue #33, done when: with the sample data, a place with few
+    perfect ratings moves down the list and the pins, without a request."""
+    from taberna.places import BoundingBox
+    from taberna.rating import filters as rating_filters
+    from taberna.rating.bayes import Trust
+    from taberna.rating.filters import FilterSettings, SortOrder
+    from taberna.window import Window
+
+    monkeypatch.setattr(rating_filters, "SCORE_SHOWN", True)
+    win, boxes = counted
+    page = win.main_page
+    try:
+        win.filter_page.set_filters(FilterSettings(min_rating=None, min_count=None, sort=SortOrder.SCORE))
+        app.store.set_trust(Trust.HIGH)
+        app._apply_trust(Trust.HIGH)
+        page.on_search(BoundingBox(48, 8, 49, 10))
+        _wait(lambda: not page.searching)
+        asked = len(boxes)
+        # The sample restaurant with 5.0 from 12 ratings (fake-places.json).
+        few = next(p for p in win.results.places() if p.id == "fake-035")
+        high = win.results.places().index(few)
+        win.open_place(few)
+        place_page = win.navigation.get_visible_page()
+        high_score = win.results.ranked(few).score
+        app.store.set_trust(Trust.LOW)
+        app._apply_trust(Trust.LOW)
+        low = win.results.places().index(few)
+        assert low > high
+        assert page.map_view.pins.places() == win.results.places()
+        assert len(boxes) == asked
+        # The open place page follows the list.
+        low_score = win.results.ranked(few).score
+        assert low_score < high_score
+        with mock.patch.object(place_page.score_badge, "set_label") as set_label:
+            app._apply_trust(Trust.LOW)
+        set_label.assert_called_once_with(f"{low_score:.1f}")
+        # Kept over a restart.
+        restarted = Window(app)
+        assert restarted.results._trust is Trust.LOW
+        restarted.destroy()
+    finally:
+        win.navigation.pop_to_page(page)
+        app.store.set_trust(Trust.MEDIUM)
+        app._apply_trust(Trust.MEDIUM)
+        win.filter_page.set_filters(FilterSettings())
+
+
+def test_a_trust_change_that_keeps_the_order_leaves_the_pins(app, counted):
+    from taberna.places import BoundingBox
+    from taberna.rating.bayes import Trust
+
+    win, _boxes = counted
+    page = win.main_page
+    page.on_search(BoundingBox(48, 8, 49, 10))
+    _wait(lambda: not page.searching)
+    # The score is hidden: the provider's order does not depend on the trust.
+    with mock.patch.object(page.map_view.pins, "show") as show:
+        app._apply_trust(Trust.LOW)
+        app._apply_trust(Trust.MEDIUM)
+    show.assert_not_called()
+    assert page.map_view.pins.places() == win.results.places()
 
 
 def test_no_provider_ready_keeps_the_places_the_filters_hide(app, counted):
