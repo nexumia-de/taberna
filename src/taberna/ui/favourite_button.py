@@ -29,6 +29,8 @@ class FavouriteButton(Gtk.Button):
         self.provider_id = provider_id
         self.fields = tuple(fields)
         self.show_toast = show_toast
+        # The Undo toast still on screen and the entry it brings back.
+        self._pending: tuple[Adw.Toast, Favourite] | None = None
         self.connect("clicked", lambda _button: self.toggle())
         self.sync()
 
@@ -59,9 +61,27 @@ class FavouriteButton(Gtk.Button):
     def _offer_undo(self, removed: Favourite) -> None:
         toast = Adw.Toast(title=REMOVED_TEXT, button_label="Undo")
         toast.connect("button-clicked", lambda _toast: self.undo(removed))
+        toast.connect("dismissed", self._on_dismissed)
+        self._pending = (toast, removed)
         self.show_toast(toast)
 
+    def _on_dismissed(self, toast: Adw.Toast) -> None:
+        if self._pending is not None and self._pending[0] is toast:
+            self._pending = None
+
+    def hand_over_undo(self, show_toast: Callable[[Adw.Toast], None]) -> None:
+        """The page is gone: a pending Undo moves to `show_toast`, so that
+        swiping back right after removing does not lose it."""
+        if self._pending is None:
+            return
+        toast, removed = self._pending
+        self._pending = None
+        toast.dismiss()
+        self.show_toast = show_toast
+        self._offer_undo(removed)
+
     def undo(self, removed: Favourite) -> None:
+        self._pending = None
         try:
             self.favourites.restore(removed)
         except OSError:

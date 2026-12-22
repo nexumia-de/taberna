@@ -169,6 +169,24 @@ def test_the_star_adds_and_removes_with_undo_and_survives_a_restart(tmp_path):
     assert star.get_icon_name() == "starred-symbolic"
 
 
+def test_a_pending_undo_moves_on_when_the_page_closes(tmp_path):
+    page, store = _starred_page(tmp_path)
+    star = page.star
+    star.emit("clicked")
+    on_page, after = [], []
+    star.show_toast = on_page.append
+    star.emit("clicked")
+    star.hand_over_undo(after.append)
+    (toast,) = after
+    assert toast is not on_page[0] and toast.get_button_label() == "Undo"
+    toast.emit("button-clicked")
+    assert store.contains("fake", "f1")
+    # Nothing pending (Undo used): closing again offers nothing.
+    toast.dismiss()
+    star.hand_over_undo(after.append)
+    assert len(after) == 1
+
+
 def test_a_page_opens_starred_when_the_place_is_a_favourite(tmp_path):
     page, store = _starred_page(tmp_path)
     page.star.emit("clicked")

@@ -443,10 +443,14 @@ The star (`ui/favourite_button.py`) sits first in the place page's
 bottom bar, an icon-only 44×44 button whose tooltip and accessible
 label say "Add to Favourites" or "Remove from Favourites". Removing acts
 at once; a toast "Favourite removed" offers Undo, which puts the same
-entry back, time added included. A write that fails leaves file and
+entry back, time added included. When the page closes while that
+toast is still shown (swiping back right after removing), the Undo
+moves to a toast on the main page. A write that fails leaves file and
 star as they were and says "Could not save Favourites".
 
-`store/favourites.py` (`Favourites`, made by `Application`) is the only
+`store/favourites.py` (`Favourites`, made in `Application.do_startup`,
+so a second launch that only activates the running app does not touch
+the file) is the only
 place that reads and writes `$XDG_DATA_HOME/taberna/favourites.json`:
 `{"version": 1, "favourites": [{"provider", "id", "added", "name"?,
 "position"?}]}`, keyed by provider id and place id, with only the
@@ -458,14 +462,19 @@ could not be read. Each change is written to a `.tmp` file (mode 600,
 
 - no file: no favourites;
 - a file the app cannot read (not JSON, no version, no list) is renamed
-  to `favourites.json.bad-<UTC time>` and the list starts empty; the
-  first window shows "Could not read Favourites, starting with none";
+  to `favourites.json.bad-<UTC time>` (with `-2`, `-3` … when that
+  name is taken) and the list starts empty; the first window shows
+  "Could not read Favourites, starting with none" in its own toast.
+  Bytes that are not UTF-8 count as unreadable. When the rename fails,
+  the file is never overwritten: every change says "Could not save
+  Favourites" until the next start;
 - an older version runs the steps in `MIGRATIONS` up to `VERSION`
   (none yet; a test pins that a version 1 file keeps opening);
 - a newer version is read as far as this app understands it and copied
   to `favourites.json.v<n>` before the first write, so a downgrade
-  loses nothing;
-- entries without provider or id are skipped.
+  loses nothing (skipped when that file is gone by then);
+- entries without provider or id are skipped; a position that is not a
+  list of exactly two numbers is dropped.
 
 Logs name provider and place ids and counts only, never names,
 positions or paths.

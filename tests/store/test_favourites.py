@@ -123,11 +123,55 @@ def test_entries_without_ids_are_skipped_and_odd_fields_dropped(path):
         {"provider": "fake"},
         "p3",
         {"provider": "fake", "id": "p1", "added": "later"},
+        {"provider": "fake", "id": "p4", "added": ADDED, "position": "12"},
+        {"provider": "fake", "id": "p5", "added": ADDED, "position": [True, False]},
+        {"provider": "fake", "id": "p6", "added": ADDED, "position": [1, 2, 3]},
+        {"provider": "fake", "id": "p7", "added": ADDED, "position": [48, 11.5]},
     ]
     path.write_text(json.dumps({"version": 1, "favourites": rows}), encoding="utf-8")
     store = _open(path)
-    assert store.entries() == [Favourite("fake", "p1", ADDED)]
+    assert store.entries() == [
+        Favourite("fake", "p1", ADDED),
+        Favourite("fake", "p4", ADDED),
+        Favourite("fake", "p5", ADDED),
+        Favourite("fake", "p6", ADDED),
+        Favourite("fake", "p7", ADDED, position=Position(48.0, 11.5)),
+    ]
     assert store.problem is None
+
+
+def test_a_file_that_is_not_utf8_is_kept_and_the_list_starts_empty(path):
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b'\xff\xfe{"version": 1}')
+    store = _open(path)
+    assert len(store) == 0 and store.problem is not None
+    (kept,) = [p for p in path.parent.iterdir() if p.name.startswith("favourites.json.bad-")]
+    assert kept.read_bytes() == b'\xff\xfe{"version": 1}'
+
+
+def test_a_second_broken_file_in_the_same_second_keeps_the_first(path, monkeypatch):
+    path.parent.mkdir(parents=True)
+    for text in ("first {", "second {"):
+        path.write_text(text, encoding="utf-8")
+        _open(path)
+    kept = sorted(p.read_text(encoding="utf-8") for p in path.parent.iterdir() if ".bad-" in p.name)
+    assert kept == ["first {", "second {"]
+
+
+def test_a_broken_file_that_cannot_be_moved_aside_is_never_overwritten(path, monkeypatch):
+    path.parent.mkdir(parents=True)
+    path.write_text("broken {", encoding="utf-8")
+
+    def refuse(*_args):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(module.Path, "replace", refuse)
+    store = _open(path)
+    assert store.problem is not None
+    with pytest.raises(OSError):
+        store.add(PLACE, "fake", ())
+    assert not store.contains("fake", "p1")
+    assert path.read_text(encoding="utf-8") == "broken {"
 
 
 def test_a_file_of_format_version_1_opens(path):
@@ -176,6 +220,15 @@ def test_a_file_of_a_newer_version_is_read_and_copied_aside_before_it_is_written
     store.add(PLACE, "fake", ())
     assert json.loads((path.parent / "favourites.json.v7").read_text(encoding="utf-8")) == newer
     assert _file(path)["version"] == 1
+
+
+def test_a_newer_file_gone_before_the_first_write_does_not_block_saving(path):
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps({"version": 7, "favourites": []}), encoding="utf-8")
+    store = _open(path)
+    path.unlink()
+    store.add(PLACE, "fake", ())
+    assert _open(path).contains("fake", "p1")
 
 
 def test_logs_name_ids_and_counts_only(path, caplog):

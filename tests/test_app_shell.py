@@ -323,23 +323,34 @@ def test_search_here_puts_each_providers_places_on_the_map_and_in_the_list(app, 
         page.star.emit("clicked")
         assert app.favourites.contains(provider.id, place.id)
         assert app.favourites.entries()[-1].name == place.name
-        page.star.emit("clicked")
-        assert not app.favourites.contains(provider.id, place.id)
+        with mock.patch.object(Adw.ToastOverlay, "add_toast") as add_toast:
+            page.star.emit("clicked")
+            assert not app.favourites.contains(provider.id, place.id)
+            # Swiping back at once: the Undo moves to the main page.
+            win.present()
+            win.navigation.pop()
+            _wait(lambda: add_toast.call_count == 1)
+        moved = add_toast.call_args_list[-1].args[0]
+        assert moved.get_button_label() == "Undo"
+        moved.emit("button-clicked")
+        assert app.favourites.contains(provider.id, place.id)
+        app.favourites.remove(provider.id, place.id)
+        win.destroy()
     app.store.set_provider_enabled(provider.id, False)
 
 
 def test_an_unreadable_favourites_file_gives_a_toast_once_and_an_empty_list(app, tmp_path):
     from taberna.store.favourites import Favourites
-    from taberna.ui.main_page import MainPage
     from taberna.window import FAVOURITES_UNREADABLE_TEXT, Window
 
     path = tmp_path / "favourites.json"
     path.write_text("{ broken", encoding="utf-8")
     broken = Favourites(path)
-    with mock.patch.object(app, "favourites", broken), mock.patch.object(MainPage, "show_toast") as toast:
+    with mock.patch.object(app, "favourites", broken), mock.patch.object(Adw.ToastOverlay, "add_toast") as toast:
         Window(app)
         Window(app)
-    toast.assert_called_once_with(FAVOURITES_UNREADABLE_TEXT)
+    (call,) = toast.call_args_list
+    assert call.args[0].get_title() == FAVOURITES_UNREADABLE_TEXT
     assert len(broken) == 0
     assert any(p.name.startswith("favourites.json.bad-") for p in tmp_path.iterdir())
 

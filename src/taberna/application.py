@@ -22,14 +22,15 @@ class Application(Adw.Application):
     def __init__(self) -> None:
         super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.store = Store()
-        self.favourites = Favourites()
         # The providers read keys through self.keys, made right after them.
         self.providers = available_providers(lambda provider_id: self.keys.get(provider_id))
         self.keys = ProviderKeys(providers=self.providers)
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
-        # Only in the primary instance: a second launch just activates it.
+        # Only in the primary instance: a second launch just activates it,
+        # and must not read (or move aside) the favourites file.
+        self.favourites = Favourites()
         self._add_actions()
         self._apply_style()
         if not Gio.File.new_for_path(STYLE).query_exists():

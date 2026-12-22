@@ -83,8 +83,9 @@ class Window(Adw.ApplicationWindow):
         self.refresh()
         if app.favourites.problem is not None:
             # Once, in the first window; the unreadable file was kept aside.
+            # Its own toast, which a later error toast does not replace.
             app.favourites.problem = None
-            self.main_page.show_toast(FAVOURITES_UNREADABLE_TEXT)
+            self.main_page.toasts.add_toast(Adw.Toast(title=FAVOURITES_UNREADABLE_TEXT, use_markup=False))
 
     def apply_filters(self, filters: FilterSettings, store: bool = True) -> None:
         """Hide and sort the list and the pins at once; no provider is asked."""
@@ -232,4 +233,10 @@ class Window(Adw.ApplicationWindow):
             provider.id if provider is not None else "",
             getattr(provider, "favourite_fields", ()),
         )
+        # Closing the page right after removing a favourite keeps the Undo.
+        page.connect("hidden", self._on_place_hidden)
         self.navigation.push(page)
+
+    def _on_place_hidden(self, page: Adw.NavigationPage) -> None:
+        if page.star is not None:
+            page.star.hand_over_undo(self.main_page.toasts.add_toast)

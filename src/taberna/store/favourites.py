@@ -71,11 +71,7 @@ def _entry(item: object) -> Favourite | None:
     if not (isinstance(provider, str) and provider and isinstance(place_id, str) and place_id):
         return None
     name = item.get("name")
-    position = item.get("position")
-    try:
-        position = Position(float(position[0]), float(position[1])) if position is not None else None
-    except (TypeError, ValueError, IndexError, KeyError):
-        position = None
+    position = _position(item.get("position"))
     return Favourite(
         provider,
         place_id,
@@ -83,6 +79,15 @@ def _entry(item: object) -> Favourite | None:
         name=name if isinstance(name, str) else None,
         position=position,
     )
+
+
+def _position(value: object) -> Position | None:
+    """A stored position: a list of exactly two numbers, else none."""
+    if not (isinstance(value, list) and len(value) == 2):
+        return None
+    if not all(isinstance(n, (int, float)) and not isinstance(n, bool) for n in value):
+        return None
+    return Position(float(value[0]), float(value[1]))
 
 
 def _item(entry: Favourite) -> dict:
@@ -106,6 +111,9 @@ class Favourites:
         self.problem: str | None = None
         self._entries: dict[tuple[str, str], Favourite] = {}
         self._newer: int | None = None
+        # Set when an unreadable file could not be moved aside: writing
+        # would replace the only copy, so every change fails instead.
+        self._blocked = False
         self._load()
 
     def __len__(self) -> int:
@@ -146,7 +154,7 @@ class Favourites:
             text = self.path.read_text(encoding="utf-8")
         except FileNotFoundError:
             return
-        except OSError as error:
+        except (OSError, UnicodeDecodeError) as error:
             self._keep_unreadable(type(error).__name__)
             return
         try:
@@ -186,16 +194,26 @@ class Favourites:
         # Kept for a bug report, never overwritten by a later broken file.
         stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
         kept = self.path.with_name(f"{self.path.name}.bad-{stamp}")
+        n = 1
+        while kept.exists():
+            n += 1
+            kept = self.path.with_name(f"{self.path.name}.bad-{stamp}-{n}")
+        self.problem = "unreadable"
         try:
             self.path.replace(kept)
-        except OSError:
-            pass
+        except OSError as error:
+            self._blocked = True
+            log.warning(
+                "favourites file unreadable (%s) and not moved aside (%s); not writing", reason, type(error).__name__
+            )
+            return
         log.warning("favourites file unreadable (%s), kept under another name; starting empty", reason)
-        self.problem = "unreadable"
 
     def _write(self, entries: dict[tuple[str, str], Favourite]) -> None:
+        if self._blocked:
+            raise PermissionError("the unreadable favourites file is still in place")
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        if self._newer is not None:
+        if self._newer is not None and self.path.exists():
             shutil.copy2(self.path, self.path.with_name(f"{self.path.name}.v{self._newer}"))
             log.info("favourites file of version %d copied aside before writing version %d", self._newer, VERSION)
         text = json.dumps({"version": VERSION, "favourites": [_item(e) for e in entries.values()]}, indent=1)
