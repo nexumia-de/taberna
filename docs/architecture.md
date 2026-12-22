@@ -113,7 +113,9 @@ Below zoom level 10 (`SEARCH_ZOOM` in `map/view.py`; a phone then shows
 about 35 km across) a tap asks no provider and counts nothing: a toast
 says "Zoom in to search" and the places of the last search stay. A
 provider returns only a few places per search (Google 20), so a wider
-area would spend a search on a random handful.
+area would spend a search on a random handful. `Window.run_search`
+checks this after the providers: without a ready provider the toast
+asks for one first, since zooming in would not help yet.
 
 Each provider's answer replaces its own pins (`map/pins.py`) and its own
 group in the result list (`ui/results.py`); nothing is merged or ranked

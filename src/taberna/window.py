@@ -180,9 +180,6 @@ class MainPage(Adw.NavigationPage):
         if self.searching:
             if self.on_cancel_search is not None:
                 self.on_cancel_search()
-        elif not self.map_view.can_search():
-            # Nothing is asked or counted; the places of the last search stay.
-            self.show_toast(ZOOM_IN_TEXT)
         elif self.on_search is not None:
             self.on_search(self.map_view.visible_box(), self.selected_category())
 
@@ -244,6 +241,11 @@ class Window(Adw.ApplicationWindow):
         providers = [p for p in self.enabled() if ready(p, self.app.keys)]
         if not providers:
             self.main_page.show_toast(request_text(self.enabled(), self.app.keys) or "No provider is ready")
+            return
+        if not self.main_page.map_view.can_search():
+            # Checked after the providers, so zooming in is not asked in vain.
+            # Nothing is asked or counted; the places of the last search stay.
+            self.main_page.show_toast(ZOOM_IN_TEXT)
             return
         self._found = 0
         self.main_page.map_view.pins.clear()
