@@ -153,6 +153,10 @@ class FilterPage(Adw.NavigationPage):
             self.category.set_selected(CATEGORIES.index(category))
             self._updating = False
 
+    @property
+    def origin_known(self) -> bool:
+        return self._origin_known
+
     def set_origin_known(self, known: bool) -> None:
         """Offer sorting by distance only once the own position is known."""
         if known != self._origin_known:
@@ -176,9 +180,14 @@ class FilterPage(Adw.NavigationPage):
 
     def _show(self, filters: FilterSettings) -> None:
         self._updating = True
+        # A value between the steps (an edited file) becomes the step shown,
+        # so that what the page shows is what applies.
+        rating = _nearest(RATING_STEPS, filters.min_rating)
+        count = _nearest(COUNT_STEPS, filters.min_count or 0)
+        filters = replace(filters, min_rating=RATING_STEPS[rating], min_count=COUNT_STEPS[count] or None)
         self._filters = filters
-        self.rating.set_value(_nearest(RATING_STEPS, filters.min_rating))
-        self.count.set_selected(_nearest(COUNT_STEPS, filters.min_count or 0))
+        self.rating.set_value(rating)
+        self.count.set_selected(count)
         self._sorts = offered_sort_orders(self._origin_known)
         self.sort.set_model(Gtk.StringList.new([SORT_NAMES[s] for s in self._sorts]))
         shown = effective(filters, self._origin_known).sort
@@ -190,7 +199,8 @@ class FilterPage(Adw.NavigationPage):
         text = rating_text(self._filters.min_rating)
         self.rating_value.set_label(text)
         self.rating.update_property([Gtk.AccessibleProperty.VALUE_TEXT], [text])
-        self.reset_button.set_sensitive(changed_count(self._filters) > 0)
+        # A distance sort that waits for the own position is not shown, so not counted.
+        self.reset_button.set_sensitive(changed_count(effective(self._filters, self._origin_known)) > 0)
 
     def _from_widgets(self) -> FilterSettings:
         sort = self._sorts[self.sort.get_selected()]

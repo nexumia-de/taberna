@@ -382,9 +382,17 @@ next **Search Here**, because it needs a new request.
   other settings; a file without them (before #17) opens with the
   defaults of [rating maths](rating.md#filters), and a value the app
   cannot use (outside 0–5, unknown sort, a score filter while the score
-  is hidden) falls back to its default (`Store.filters`, tested).
+  is hidden) falls back to its default (`Store.filters`, tested). A
+  value between the steps (an edited file) applies as the step the page
+  shows.
 - A stored distance sort waits for the own position: until then the
-  page shows and `rank()` gets the provider's order (`filters.effective`).
+  page shows and `rank()` gets the provider's order (`filters.effective`),
+  and the button and **Reset Filters** do not count it. Later fixes
+  re-apply the filters only for a distance sort.
+- **Search Here** without a ready provider keeps the places of the last
+  search, also those the filters hide (`ResultList.found`).
+- `app.filters` opens the page of the active window (release shot
+  `filters`).
 - The button says how many of rating, count and sort differ from the
   defaults ("Filters (2)", accent colour); **Reset Filters** at the end
   of the page sets them back, with Undo in a toast. The category is not

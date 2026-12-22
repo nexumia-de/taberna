@@ -12,7 +12,7 @@ from gi.repository import Adw, Gio
 from taberna import NAME
 from taberna.places.place import BoundingBox
 from taberna.places.provider import NetworkError, Provider
-from taberna.rating.filters import FilterSettings
+from taberna.rating.filters import FilterSettings, SortOrder
 from taberna.ui import result_panel, search_errors
 from taberna.ui.filters import FilterPage, effective
 from taberna.ui.key_request import ready, request_text
@@ -82,14 +82,18 @@ class Window(Adw.ApplicationWindow):
         """Hide and sort the list and the pins at once; no provider is asked."""
         if store:
             self.app.store.set_filters(filters)
-        self.main_page.show_filters(filters)
-        origin = self.main_page.map_view.own_position
-        self.results.set_filters(effective(filters, origin is not None))
+        # What the page shows: a distance sort waits for the own position.
+        applied = effective(filters, self.main_page.map_view.own_position is not None)
+        self.main_page.show_filters(applied)
+        self.results.set_filters(applied)
         self._sync_pins()
 
     def _on_origin(self) -> None:
-        self.filter_page.set_origin_known(True)
-        self.apply_filters(self.filter_page.filters, store=False)
+        # Only the first fix or a distance sort changes what is shown; the
+        # main page already gave the list the new distances.
+        if not self.filter_page.origin_known or self.filter_page.filters.sort is SortOrder.DISTANCE:
+            self.filter_page.set_origin_known(True)
+            self.apply_filters(self.filter_page.filters, store=False)
 
     def _sync_pins(self) -> None:
         """The pins show what the list shows, provider by provider in its order."""
@@ -115,8 +119,9 @@ class Window(Adw.ApplicationWindow):
         if not providers:
             text = request_text(self.enabled(), self.app.keys) or "No provider is ready"
             self.main_page.show_toast(text)
-            if not self.results.places():
-                # The list says it too; places of an earlier search stay, like their pins.
+            if not self.results.found():
+                # The list says it too; places of an earlier search stay, like
+                # their pins, also those the filters hide now.
                 self.results.begin()
                 self.results.fail(text, preferences=True)
                 self.results.finish()

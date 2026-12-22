@@ -46,7 +46,11 @@ class Application(Adw.Application):
         style.apply(self.store.load().style)
 
     def _add_actions(self) -> None:
-        for name, handler in (("preferences", self._on_preferences), ("about", self._on_about)):
+        for name, handler in (
+            ("preferences", self._on_preferences),
+            ("about", self._on_about),
+            ("filters", self._on_filters),
+        ):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", handler)
             self.add_action(action)
@@ -63,6 +67,12 @@ class Application(Adw.Application):
         if window is not None and hasattr(window, "refresh"):
             # A provider switched on or off changes what the window asks for.
             dialog.connect("closed", lambda *_: window.refresh())
+
+    def _on_filters(self, *_) -> None:
+        # The Filters page of the active window, also over D-Bus (release.toml's shot).
+        window = self.props.active_window
+        if window is not None:
+            window.activate_action("win.filters", None)
 
     def _on_about(self, *_) -> None:
         about.present(self.props.active_window)

@@ -84,6 +84,16 @@ def test_a_stored_distance_sort_waits_for_the_own_position(page):
     assert page.filters.sort is SortOrder.DISTANCE
 
 
+def test_a_value_between_the_steps_applies_as_the_step_shown():
+    from taberna.ui.filters import FilterPage
+
+    Adw.init()
+    page = FilterPage(FilterSettings(min_rating=2.5, min_count=15))
+    assert page.rating_value.get_label() == "3.0 or more"
+    assert page.count.get_selected_item().get_string() == "10 or more"
+    assert page.filters == FilterSettings(min_rating=3.0, min_count=10)
+
+
 def test_the_category_applies_with_the_next_search(page):
     page.set_category("bar")
     assert page.categories == []
