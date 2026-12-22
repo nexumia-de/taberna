@@ -162,3 +162,53 @@ def test_select_from_outside(pins, published):
     pins.select(_place("x"))
     pins.select(None)
     assert published == ["x", None, "x", None]
+
+
+def _pin(pins, id):
+    return next(pin for pin in _stack(pins) if pin.place.id == id)
+
+
+def test_a_favourite_has_its_own_pin_with_a_star_and_no_rating_dash(pins):
+    fav = _place("f", rating=None)
+    pins.show_favourites({("A", "f")}, [("A", fav)])
+    assert _ids(pins) == ["f"]
+    pin = _pin(pins, "f")
+    assert pin._star.get_visible() and not pin._rating.get_visible()
+    assert pin.button.has_css_class("favourite")
+    assert pins.count() == 0 and pins.favourite_places() == [fav]
+
+
+def test_a_search_pin_of_a_favourite_shows_the_star_and_replaces_its_own_pin(pins):
+    found = _place("f", rating=4.5)
+    pins.show_favourites({("A", "f")}, [("A", _place("f", rating=None))])
+    pins.show("A", [found, _place("other")])
+    assert sorted(_ids(pins)) == ["f", "other"]
+    assert _pin(pins, "f")._star.get_visible() and _pin(pins, "f")._rating.get_visible()
+    assert not _pin(pins, "other")._star.get_visible()
+    # The filters hide it from the search pins: its own pin comes back, on top.
+    pins.show("A", [_place("other")])
+    assert _ids(pins) == ["other", "f"]
+
+
+def test_a_favourites_pin_selects_and_then_opens(pins, published):
+    opened = []
+    pins.on_activate = lambda place: opened.append(place.id)
+    pins.show("A", [_place("x")])
+    pins.show_favourites({("A", "f")}, [("A", _place("f"))])
+    _tap(pins, "f")
+    assert published == ["f"] and _stack(pins)[-1].place.id == "f"
+    _tap(pins, "f")
+    assert opened == ["f"]
+    # No longer a favourite: its pin goes, and the selection with it.
+    pins.show_favourites(set(), [])
+    assert _ids(pins) == ["x"] and published[-1] is None
+
+
+def test_an_unchanged_favourite_keeps_its_pin_while_others_arrive(pins):
+    first = _place("f", rating=4.0)
+    pins.show_favourites({("A", "f"), ("A", "g")}, [("A", first)])
+    pin = _pin(pins, "f")
+    pins.show_favourites({("A", "f"), ("A", "g")}, [("A", _place("f", rating=4.0)), ("A", _place("g"))])
+    assert _pin(pins, "f") is pin and sorted(_ids(pins)) == ["f", "g"]
+    pins.show_favourites({("A", "f")}, [("A", _place("f", rating=4.5))])
+    assert _ids(pins) == ["f"] and _pin(pins, "f").place.rating == 4.5

@@ -58,3 +58,8 @@ row.taberna-selected {
   background-color: var(--accent-bg-color);
   color: var(--accent-fg-color);
 }
+
+/* A favourite's star in its pin, in the accent colour unless selected (map/pins.py). */
+.taberna-pin.favourite:not(.selected) .taberna-pin-pill image {
+  color: var(--accent-color);
+}

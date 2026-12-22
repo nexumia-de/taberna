@@ -1,0 +1,323 @@
+"""What each favourite can show, and fetching what it may not keep
+(for the Favourites page `ui/favourites_page.py` and the map's pins).
+
+A favourite keeps only what its provider's terms allow
+(`store/favourites.py`); its rating, address and, for Google, even its
+name and position come from the provider again. They are taken from the
+last search where it found the place, else fetched by id
+(`Provider.details`) when the Favourites page or the map needs them:
+when the page opens and after a search. Fetched places stay in memory
+for this run only, like search results, and each favourite is fetched
+at most once per run unless it failed for lack of a connection or a key,
+or the user asks again (`forget_failures`).
+"""
+
+import logging
+from collections.abc import Callable, Iterable, Sequence
+from dataclasses import dataclass, replace
+
+from phosh_toolkit import tasks
+
+from taberna.places.place import Place
+from taberna.places.provider import (
+    KeyRejected,
+    NetworkError,
+    NoKey,
+    PlaceGone,
+    Provider,
+    ProviderError,
+    QuotaExceeded,
+    SearchCancelled,
+)
+from taberna.store import usage
+from taberna.store.favourites import Favourite, Favourites
+from taberna.ui.key_request import needs_key, ready
+
+log = logging.getLogger("taberna.favourites")
+
+LOADING_TEXT = "Loading details…"
+OFFLINE_TEXT = "Details need a connection"
+FAILED_TEXT = "Details not available"
+UNKNOWN_PROVIDER_TEXT = "Its provider is no longer offered"
+
+# (provider id, place id), as `Favourite.key`.
+Key = tuple[str, str]
+# Why a favourite has no details: "offline", "key" (none yet), "refused"
+# (the key), "quota" (the provider's own limit), "allowance" (the free
+# calls the app keeps to), "gone" or "failed".
+# Asked again by itself; the others only after `forget_failures`.
+ASKED_AGAIN = ("offline", "key", "allowance")
+# These concern the provider, not one place: the others are not asked.
+STOPS = ("offline", "key", "refused", "quota")
+
+
+def key_missing_text(provider: Provider) -> str:
+    return f"{provider.name} key missing"
+
+
+def key_refused_text(provider: Provider) -> str:
+    return f"{provider.name} did not accept the key"
+
+
+def switched_off_text(provider: Provider) -> str:
+    return f"{provider.name} is switched off"
+
+
+def gone_text(provider: Provider) -> str:
+    return f"{provider.name} no longer knows this place"
+
+
+def allowance_text(provider: Provider) -> str:
+    return f"Free {provider.name} details of this month used up"
+
+
+def usage_id(provider_id: str) -> str:
+    """The key under which `Store.count_search` counts the details calls."""
+    return f"{provider_id}:details"
+
+
+@dataclass(frozen=True)
+class Shown:
+    """One favourite as the page and the map show it.
+
+    `place` is what the provider gave in this run, else a place made of
+    the stored name and position; None when not even the position is
+    known. `complete` says the place came from the provider. `note` says
+    why details are missing, None when nothing is.
+    """
+
+    entry: Favourite
+    provider: Provider | None
+    place: Place | None
+    title: str
+    note: str | None
+    complete: bool
+
+
+def stored_place(entry: Favourite, provider: Provider | None, title: str) -> Place | None:
+    """The place made of what the favourite keeps; None without a position."""
+    if entry.position is None:
+        return None
+    return Place(
+        id=entry.id,
+        name=title,
+        position=entry.position,
+        rating=None,
+        count=0,
+        category="",
+        address="",
+        provider=provider.name if provider is not None else entry.provider,
+        url="",
+    )
+
+
+class FavouritePlaces:
+    """`on_change()` runs on the main loop when fetched details arrive.
+    `enabled()` gives the ids of the switched-on providers."""
+
+    def __init__(
+        self,
+        favourites: Favourites,
+        providers: Sequence[Provider],
+        keys,
+        store,
+        enabled: Callable[[], Iterable[str]],
+        on_change: Callable[[], None],
+    ) -> None:
+        self.favourites = favourites
+        self.providers = providers
+        self.keys = keys
+        self.store = store
+        self.enabled = enabled
+        self.on_change = on_change
+        # (provider id, place id): favourites the provider gave in this run.
+        self._places: dict[Key, Place] = {}
+        # Every place of the provider's last search, for a place starred later.
+        self._latest: dict[str, dict[str, Place]] = {}
+        self._failed: dict[Key, str] = {}
+        self._pending: set[Key] = set()
+
+    def provider(self, provider_id: str) -> Provider | None:
+        return next((p for p in self.providers if p.id == provider_id), None)
+
+    def remember(self, provider_id: str, places: Iterable[Place]) -> None:
+        """A search answer: what it says about favourites is the newest."""
+        self._latest[provider_id] = {p.id: p for p in places}
+        for place in self._latest[provider_id].values():
+            if self.favourites.contains(provider_id, place.id):
+                self._places[(provider_id, place.id)] = place
+                self._failed.pop((provider_id, place.id), None)
+
+    def place(self, entry: Favourite) -> Place | None:
+        """The provider's place for the favourite in this run, None when not known."""
+        # The last search first: it is newer than what an earlier one or a fetch gave.
+        found = self._latest.get(entry.provider, {}).get(entry.id) or self._places.get(entry.key)
+        if found is not None:
+            self._places[entry.key] = found
+        return found
+
+    def shown(self) -> list[Shown]:
+        """Every favourite, sorted by name."""
+        enabled = set(self.enabled())
+        rows = [self._shown(entry, enabled) for entry in self.favourites.entries()]
+        return sorted(rows, key=lambda s: (s.title.casefold(), s.entry.provider, s.entry.id))
+
+    def pins(self) -> list[tuple[str, Place]]:
+        """(provider id, place) of every favourite whose position is known."""
+        return [(s.entry.provider, s.place) for s in self.shown() if s.place is not None]
+
+    def attributions(self) -> str:
+        """The attribution of every provider whose data the pins show."""
+        return " · ".join(dict.fromkeys(s.provider.attribution for s in self.shown() if s.complete and s.provider))
+
+    def _shown(self, entry: Favourite, enabled: set[str]) -> Shown:
+        provider = self.provider(entry.provider)
+        place = self.place(entry)
+        if place is not None:
+            return Shown(entry, provider, place, place.name, None, True)
+        if entry.name:
+            title = entry.name
+        elif provider is not None:
+            title = f"Place from {provider.name}"
+        else:
+            title = "Unknown place"
+        note = self._note(entry, provider, enabled)
+        return Shown(entry, provider, stored_place(entry, provider, title), title, note, False)
+
+    def _note(self, entry: Favourite, provider: Provider | None, enabled: set[str]) -> str | None:
+        if provider is None:
+            return UNKNOWN_PROVIDER_TEXT
+        # Before the key: a switched-off provider needs none.
+        if provider.id not in enabled:
+            return switched_off_text(provider)
+        if needs_key(provider, self.keys):
+            return key_missing_text(provider)
+        if entry.key in self._pending:
+            return LOADING_TEXT
+        reason = self._failed.get(entry.key)
+        if reason == "offline":
+            return OFFLINE_TEXT
+        if reason == "refused":
+            return key_refused_text(provider)
+        if reason == "gone":
+            return gone_text(provider)
+        if reason == "allowance":
+            return allowance_text(provider)
+        if reason is not None:
+            return FAILED_TEXT
+        return None
+
+    def fetch_missing(self) -> int:
+        """Ask the providers for every favourite still without details;
+        returns how many are being fetched now.
+
+        Each provider is asked for one place first and for the others only
+        once it answered: without a connection or with a refused key a long
+        list costs one call of the free allowance, not one per favourite."""
+        enabled = set(self.enabled())
+        waiting: dict[str, list[Key]] = {}
+        for entry in self.favourites.entries():
+            key = entry.key
+            if key in self._pending or self.place(entry) is not None:
+                continue
+            if self._failed.get(key, "offline") not in ASKED_AGAIN:
+                continue
+            if self._askable(entry.provider, enabled):
+                waiting.setdefault(entry.provider, []).append(key)
+        started = 0
+        for first, *rest in waiting.values():
+            if self._ask(first, rest):
+                started += 1 + len(rest)
+        if started:
+            log.info("fetching details of %d favourites", started)
+        if waiting:
+            self.on_change()
+        return started
+
+    def forget_failures(self) -> None:
+        """After a key or provider changed, or when the user asks: the next
+        `fetch_missing` asks again, except for places that are gone."""
+        self._failed = {key: reason for key, reason in self._failed.items() if reason == "gone"}
+
+    def _askable(self, provider_id: str, enabled: set[str]) -> bool:
+        provider = self.provider(provider_id)
+        return (
+            provider is not None
+            and getattr(provider, "details", None) is not None
+            and provider_id in enabled
+            and ready(provider, self.keys)
+        )
+
+    def _ask(self, key: Key, rest: Sequence[Key] = ()) -> bool:
+        """Fetch one favourite; `rest` waits for its answer. False when the
+        free allowance is used up."""
+        provider = self.provider(key[0])
+        free = getattr(provider, "free_details_per_month", None)
+        if usage.allowance_left(self.store.searches_this_month(usage_id(provider.id)), free) == 0:
+            self._fail([key, *rest], "allowance")
+            return False
+        if free is not None:
+            # Counted before the call: a call that reaches the provider is billed.
+            self.store.count_search(usage_id(provider.id))
+        self._pending.update([key, *rest])
+        tasks.run(_details, lambda outcome, _error: self._done(key, rest, outcome), provider, key[1])
+        return True
+
+    def _fail(self, keys: Iterable[Key], reason: str) -> None:
+        for key in keys:
+            self._pending.discard(key)
+            self._failed[key] = reason
+
+    def _done(self, key: Key, rest: Sequence[Key], outcome) -> None:
+        place, reason = outcome if outcome is not None else (None, "failed")
+        self._pending.discard(key)
+        if place is not None:
+            self._places[key] = place
+            self._failed.pop(key, None)
+        else:
+            self._fail([key], reason)
+        self._ask_rest(rest, reason)
+        self.on_change()
+
+    def _ask_rest(self, rest: Sequence[Key], reason: str | None) -> None:
+        """The favourites that waited for the first answer, which failed for `reason`."""
+        self._pending.difference_update(rest)
+        # A search may have found some of them, or the user removed them, meanwhile.
+        entries = [entry for key in rest if (entry := self.favourites.get(*key)) is not None]
+        rest = [entry.key for entry in entries if self.place(entry) is None]
+        if not rest or not self._askable(rest[0][0], set(self.enabled())):
+            return
+        if reason in STOPS:
+            self._fail(rest, reason)
+        elif reason == "failed":
+            # Maybe only that place: the next one tells.
+            self._ask(rest[0], rest[1:])
+        else:
+            for key in rest:
+                self._ask(key)
+
+
+def _details(provider: Provider, place_id: str) -> tuple[Place | None, str | None]:
+    """(place, None) or (None, reason): returned, not raised, so the worker
+    does not log a traceback for an expected failure."""
+    try:
+        # Google may answer with a renewed id; the favourite keeps the one it has.
+        return replace(provider.details(place_id), id=place_id), None
+    except NetworkError:
+        return None, "offline"
+    except PlaceGone:
+        return None, "gone"
+    except NoKey:
+        return None, "key"
+    except KeyRejected:
+        return None, "refused"
+    except QuotaExceeded:
+        return None, "quota"
+    except SearchCancelled:
+        return None, "failed"
+    except ProviderError as error:
+        log.info("details of %s failed: %s", provider.id, type(error).__name__)
+        return None, "failed"
+    except Exception:
+        log.exception("details of %s broke", provider.id)
+        return None, "failed"

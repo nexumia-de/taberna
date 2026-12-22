@@ -88,6 +88,27 @@ def score_text(ranked: RankedPlace) -> str | None:
     return f"{ranked.score:.1f}" if ranked.score is not None else "–"
 
 
+class LinkButton(Gtk.Button):
+    """A row's link to the provider's own page of the place."""
+
+    def __init__(self, place: Place) -> None:
+        title = link_title(place.provider)
+        super().__init__(
+            icon_name="adw-external-link-symbolic",
+            css_classes=["flat"],
+            valign=Gtk.Align.CENTER,
+            width_request=44,
+            height_request=44,
+            tooltip_text=title,
+        )
+        self.url = place.url
+        self.update_property([Gtk.AccessibleProperty.LABEL], [title])
+        self.connect("clicked", self._on_clicked)
+
+    def _on_clicked(self, _button: Gtk.Button) -> None:
+        Gtk.UriLauncher(uri=self.url).launch(self.get_root(), None, None, None)
+
+
 class ResultRow(Adw.ActionRow):
     """A tap on the row selects its place; on the selected row it opens it.
     The selected row is tinted and shows an arrow, so the colour is not the
@@ -121,17 +142,7 @@ class ResultRow(Adw.ActionRow):
         self.link: Gtk.Button | None = None
         if ranked.place.url:
             # The provider's terms: a link to its page on every row that shows its data.
-            title = link_title(ranked.place.provider)
-            self.link = Gtk.Button(
-                icon_name="adw-external-link-symbolic",
-                css_classes=["flat"],
-                valign=Gtk.Align.CENTER,
-                width_request=44,
-                height_request=44,
-                tooltip_text=title,
-            )
-            self.link.update_property([Gtk.AccessibleProperty.LABEL], [title])
-            self.link.connect("clicked", self._on_link)
+            self.link = LinkButton(ranked.place)
             self.add_suffix(self.link)
         self._open = Gtk.Image(icon_name="go-next-symbolic", visible=False)
         self.add_suffix(self._open)
@@ -155,6 +166,3 @@ class ResultRow(Adw.ActionRow):
         self._open.set_visible(selected)
         # A tristate in GTK: an int, not a bool.
         self.update_state([Gtk.AccessibleState.SELECTED], [int(selected)])
-
-    def _on_link(self, button: Gtk.Button) -> None:
-        Gtk.UriLauncher(uri=self.place.url).launch(button.get_root(), None, None, None)

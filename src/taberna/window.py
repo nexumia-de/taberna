@@ -5,7 +5,9 @@ The result list is a bottom sheet over the map, or a sidebar beside it
 in a wide window (`ui/result_panel.py`). The Filters page
 (`ui/filters.py`) is pushed from the bottom bar; its settings are stored
 and hide or sort the list and the pins at once, as does the trust in
-few ratings from Preferences (`apply_trust`).
+few ratings from Preferences (`apply_trust`). The Favourites page
+(`ui/favourites_page.py`) comes from the main menu; the favourites also
+have their own pins, which the filters do not hide.
 """
 
 from gi.repository import Adw, Gio
@@ -16,6 +18,8 @@ from taberna.places.provider import NetworkError, Provider
 from taberna.rating.bayes import Trust
 from taberna.rating.filters import FilterSettings, SortOrder
 from taberna.ui import result_panel, search_errors
+from taberna.ui.favourite_places import FavouritePlaces
+from taberna.ui.favourites_page import FavouritesPage
 from taberna.ui.filters import FilterPage, effective
 from taberna.ui.key_request import ready, request_text
 from taberna.ui.main_page import MainPage
@@ -77,6 +81,20 @@ class Window(Adw.ApplicationWindow):
         pins.connect("selection-changed", lambda _pins, place: self.results.select(place))
         # After the main page's handler, which gives the list the new origin.
         self.main_page.map_view.connect("own-location-moved", lambda _view: self._on_origin())
+        self.favourite_places = FavouritePlaces(
+            app.favourites,
+            app.providers,
+            app.keys,
+            app.store,
+            lambda: app.store.load().providers,
+            self.show_favourites,
+        )
+        self.favourites_page = FavouritesPage(self.favourite_places, self.open_place)
+        action = Gio.SimpleAction.new("favourites", None)
+        action.connect("activate", lambda *_: self.show_page(self.favourites_page))
+        self.add_action(action)
+        app.favourites.connect(self.show_favourites)
+        self.connect("destroy", lambda _win: app.favourites.disconnect(self.show_favourites))
         self.results.set_trust(app.store.trust())
         self.apply_filters(self.filter_page.filters, store=False)
         app.keys.connect(self.refresh)
@@ -142,6 +160,19 @@ class Window(Adw.ApplicationWindow):
         for provider in enabled:
             if provider.requires_key and not self.app.keys.known(provider.id):
                 self.app.keys.load(provider.id)
+        # A key or provider may now give the favourites' details.
+        self.favourite_places.forget_failures()
+        if self.navigation.get_visible_page() is self.favourites_page:
+            self.favourite_places.fetch_missing()
+        self.show_favourites()
+
+    def show_favourites(self) -> None:
+        """The favourites' pins and page after a change or new details."""
+        keys = {entry.key for entry in self.app.favourites.entries()}
+        self.main_page.map_view.pins.show_favourites(keys, self.favourite_places.pins())
+        # The list names only its own places' providers, and only after a search.
+        self.main_page.map_view.set_pin_attribution(self.favourite_places.attributions())
+        self.favourites_page.refresh()
 
     def run_search(self, box: BoundingBox, category: str) -> None:
         self.app.store.set_category(category)
@@ -179,6 +210,8 @@ class Window(Adw.ApplicationWindow):
     def _search_done(self) -> None:
         self.main_page.set_searching(False)
         self.results.finish()
+        # The map needs the favourites' positions; asked once per run each.
+        self.favourite_places.fetch_missing()
         # Without places the list itself says "Nothing Found"; a toast
         # would replace the toast of a failed provider, which matters more.
         if self.results.state == "list" and self._found_nothing and not self._error_shown:
@@ -198,7 +231,9 @@ class Window(Adw.ApplicationWindow):
             # The list first: the pins then publish a selection kept over the
             # search, and the list marks its row.
             self.results.show(provider, places)
+            self.favourite_places.remember(provider.id, places)
             self.main_page.map_view.pins.show(provider.id, self.results.shown(provider.id))
+            self.show_favourites()
             if not places:
                 self._found_nothing.append(provider)
         # Answers that came without a call (allowance, category) arrive
@@ -220,10 +255,13 @@ class Window(Adw.ApplicationWindow):
         if self.navigation.get_visible_page() is not page:
             self.navigation.push(page)
 
-    def open_place(self, place) -> None:
+    def open_place(self, place, provider_id: str | None = None) -> None:
         from taberna.ui.place_page import PlacePage
 
-        provider = next((p for p in self.app.providers if p.name == place.provider), None)
+        if provider_id is not None:
+            provider = next((p for p in self.app.providers if p.id == provider_id), None)
+        else:
+            provider = next((p for p in self.app.providers if p.name == place.provider), None)
         attribution = provider.attribution if provider is not None else place.provider
         # A provider that does not say what its terms allow to keep: the id only.
         page = PlacePage(
@@ -239,4 +277,6 @@ class Window(Adw.ApplicationWindow):
 
     def _on_place_hidden(self, page: Adw.NavigationPage) -> None:
         if page.star is not None:
-            page.star.hand_over_undo(self.main_page.toasts.add_toast)
+            # To the page below: the main page or Favourites.
+            below = getattr(self.navigation.get_visible_page(), "toasts", self.main_page.toasts)
+            page.star.hand_over_undo(below.add_toast)

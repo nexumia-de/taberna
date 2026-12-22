@@ -84,7 +84,13 @@ class MapView(Gtk.Box):
             label=f'<a href="{tiles.LICENSE_URI}">{GLib.markup_escape_text(tiles.LICENSE)}</a>',
             use_markup=True,
         )
-        badge = self._badge = Gtk.Box(css_name="map-license", halign=Gtk.Align.END, valign=Gtk.Align.END)
+        badge = self._badge = Gtk.Box(
+            css_name="map-license", orientation=Gtk.Orientation.VERTICAL, halign=Gtk.Align.END, valign=Gtk.Align.END
+        )
+        # Narrow and wrapped, so that it stays beside the scale on a phone.
+        self.pin_attribution = Gtk.Label(wrap=True, max_width_chars=26, xalign=1, justify=Gtk.Justification.RIGHT, visible=False)
+        badge.append(self.pin_attribution)
+        self.attribution.set_halign(Gtk.Align.END)
         badge.append(self.attribution)
         overlay = Gtk.Overlay(child=self.simple_map)
         overlay.add_overlay(badge)
@@ -126,6 +132,11 @@ class MapView(Gtk.Box):
         viewport.set_min_zoom_level(int(MIN_ZOOM))
         viewport.set_max_zoom_level(int(MAX_ZOOM))
         self._tile_loading.ensure()
+
+    def set_pin_attribution(self, text: str) -> None:
+        """Whose data the favourites' pins show, above the map's own attribution."""
+        self.pin_attribution.set_label(text)
+        self.pin_attribution.set_visible(bool(text))
 
     def can_search(self) -> bool:
         """Whether the map is zoomed in far enough for a search."""

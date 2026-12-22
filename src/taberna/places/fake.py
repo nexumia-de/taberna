@@ -12,6 +12,7 @@ from taberna.places.provider import (
     Cancellable,
     KeyHelp,
     KeyRejected,
+    PlaceGone,
     ProviderError,
     SearchCancelled,
 )
@@ -99,6 +100,16 @@ class FakeProvider:
             if box.contains(place.position) and category in (None, place.category)
         ]
         return sorted(found, key=_best_first)
+
+    def details(self, place_id: str, cancellable: Cancellable | None = None) -> Place:
+        if cancellable is not None and cancellable.is_cancelled():
+            raise SearchCancelled()
+        if self._error is not None:
+            raise self._error.with_traceback(None)
+        place = next((p for p in self._places if p.id == place_id), None)
+        if place is None:
+            raise PlaceGone(f"{self.name} has no place {place_id}.")
+        return place
 
 
 def _best_first(place: Place) -> tuple[bool, float, int]:

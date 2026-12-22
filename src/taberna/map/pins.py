@@ -1,5 +1,8 @@
 """One pin per place: a small pill with the place's rating, per provider.
 
+A favourite's pin also shows a star. Favourites have their own pins as
+well, shown whatever the filters or the category hide, except where a
+place's pin of the last search already shows them.
 A tap selects a pin, a tap on the selected pin opens its place.
 """
 
@@ -29,8 +32,10 @@ class Pin(Shumate.Marker):
 
     __gtype_name__ = "TabernaPin"
 
-    def __init__(self, place: Place, on_tap: Callable[["Pin"], None]) -> None:
+    def __init__(self, place: Place, on_tap: Callable[["Pin"], None], favourite: bool = False) -> None:
         self.place = place
+        self.favourite = favourite
+        self._star = Gtk.Image(icon_name="starred-symbolic", visible=favourite, accessible_role=Gtk.AccessibleRole.PRESENTATION)
         # Expands, so that a lone dash sits in the middle of the pill.
         self._rating = Gtk.Label(label=pin_label(place), css_classes=["heading"], hexpand=True)
         self._name = Gtk.Label(
@@ -46,6 +51,7 @@ class Pin(Shumate.Marker):
             halign=Gtk.Align.CENTER,
             valign=Gtk.Align.CENTER,
         )
+        pill.append(self._star)
         pill.append(self._rating)
         pill.append(self._name)
         self.button = Gtk.Button(
@@ -58,17 +64,38 @@ class Pin(Shumate.Marker):
         self.button.connect("clicked", lambda _: on_tap(self))
         super().__init__(child=self.button)
         self.set_location(place.position.latitude, place.position.longitude)
+        self._selected = False
         self.show_selected(False)
+
+    def set_favourite(self, favourite: bool) -> None:
+        if favourite != self.favourite:
+            self.favourite = favourite
+            self.show_selected(self._selected)
 
     def show_selected(self, selected: bool) -> None:
         """Selected: larger, in the accent colour (style.css) and with the name."""
+        self._selected = selected
+        self._star.set_visible(self.favourite)
+        # A favourite known only by what it keeps has no rating: the star alone.
+        self._rating.set_visible(not (self.favourite and self.place.rating is None))
+        if self.favourite:
+            self.button.add_css_class("favourite")
+        else:
+            self.button.remove_css_class("favourite")
         if selected:
             self.button.add_css_class("selected")
         else:
             self.button.remove_css_class("selected")
         self._rating.set_css_classes(["title-4" if selected else "heading"])
         self._name.set_visible(selected)
-        label = f"{self.place.name}, {pin_label(self.place)}" + (", selected" if selected else "")
+        parts = [self.place.name]
+        if self._rating.get_visible():
+            parts.append(pin_label(self.place))
+        if self.favourite:
+            parts.append("favourite")
+        if selected:
+            parts.append("selected")
+        label = ", ".join(parts)
         self.button.update_property([Gtk.AccessibleProperty.LABEL], [label])
 
 
@@ -88,6 +115,10 @@ class PlacePins(Shumate.MarkerLayer):
         super().__init__(viewport=viewport, selection_mode=Gtk.SelectionMode.NONE)
         self.on_activate: Callable[[Place], None] | None = None
         self._pins: dict[str, list[Pin]] = {}
+        # (provider id, place id) of every favourite, and the pins of those
+        # whose position is known.
+        self._favourite_keys: set[tuple[str, str]] = set()
+        self._favourites: dict[tuple[str, str], Pin] = {}
         # Provider and place id, not the pin: a search removes the pins, and
         # the place is selected again when the provider's answer has it.
         self._selected: tuple[str, str] | None = None
@@ -109,13 +140,28 @@ class PlacePins(Shumate.MarkerLayer):
             self._selected = None
         self._update()
 
+    def show_favourites(self, keys: set[tuple[str, str]], places: list[tuple[str, Place]]) -> None:
+        """The favourites: (provider id, place id) of each, and (provider id,
+        place) of those whose position is known."""
+        self._favourite_keys = set(keys)
+        old, self._favourites = self._favourites, {}
+        for provider_id, place in places:
+            key = (provider_id, place.id)
+            # An unchanged favourite keeps its pin, and a tap on it that is
+            # under way while the details of others arrive.
+            same = key in old and old[key].place == place
+            self._favourites[key] = old.pop(key) if same else Pin(place, self._on_tap, favourite=True)
+        for pin in old.values():
+            if pin.get_parent() is not None:
+                self.remove_marker(pin)
+        self._update()
+
     def select(self, place: Place | None) -> None:
         """Select the place's pin, or none; a place without a pin selects none."""
         self._selected = next(
             (
-                (provider_id, pin.place.id)
-                for provider_id, pins in self._pins.items()
-                for pin in pins
+                key
+                for key, pin in self._shown_pins()
                 if place is not None and (pin.place.provider, pin.place.id) == (place.provider, place.id)
             ),
             None,
@@ -129,7 +175,12 @@ class PlacePins(Shumate.MarkerLayer):
         self._update()
 
     def count(self) -> int:
+        """The pins of the search, without the favourites' own pins."""
         return sum(len(pins) for pins in self._pins.values())
+
+    def favourite_places(self) -> list[Place]:
+        """The places of the favourites' own pins on the map."""
+        return [pin.place for pin in self._favourites.values() if pin.get_parent() is not None]
 
     def places(self) -> list[Place]:
         """Every pin's place, provider by provider in the order they arrived."""
@@ -139,11 +190,24 @@ class PlacePins(Shumate.MarkerLayer):
         for pin in self._pins.pop(provider_id, []):
             self.remove_marker(pin)
 
+    def _search_keys(self) -> set[tuple[str, str]]:
+        return {(pid, pin.place.id) for pid, pins in self._pins.items() for pin in pins}
+
+    def _shown_pins(self):
+        """(key, pin) of the search's pins, then of the favourites' own pins
+        that no search pin covers."""
+        search = self._search_keys()
+        for provider_id, pins in self._pins.items():
+            for pin in pins:
+                yield (provider_id, pin.place.id), pin
+        for key, pin in self._favourites.items():
+            if key not in search:
+                yield key, pin
+
     def _selected_pin(self) -> Pin | None:
         if self._selected is None:
             return None
-        provider_id, place_id = self._selected
-        return next((p for p in self._pins.get(provider_id, []) if p.place.id == place_id), None)
+        return next((pin for key, pin in self._shown_pins() if key == self._selected), None)
 
     def _on_tap(self, pin: Pin) -> None:
         if pin is not self._selected_pin():
@@ -154,12 +218,24 @@ class PlacePins(Shumate.MarkerLayer):
     def _update(self) -> None:
         """Bring look, stacking and the published selection in line."""
         selected = self._selected_pin()
-        for pins in self._pins.values():
+        search = self._search_keys()
+        for key, pin in self._favourites.items():
+            if key in search and pin.get_parent() is not None:
+                self.remove_marker(pin)
+            elif key not in search and pin.get_parent() is None:
+                self.add_marker(pin)
+        for provider_id, pins in self._pins.items():
             # The last child is on top: of overlapping pins the better rating,
             # at a tie the one the provider lists first. Only within a
             # provider, whose ratings are not ranked against another's
             # (docs/decisions/google-test-provider.md).
             for pin in sorted(reversed(pins), key=_rating_or_lowest):
+                pin.set_favourite((provider_id, pin.place.id) in self._favourite_keys)
+                pin.show_selected(pin is selected)
+                pin.insert_before(self, None)
+        # Above the search's pins: the filters do not hide a favourite.
+        for key, pin in self._favourites.items():
+            if key not in search:
                 pin.show_selected(pin is selected)
                 pin.insert_before(self, None)
         if selected is not None:

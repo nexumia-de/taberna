@@ -75,6 +75,8 @@ src/taberna/
     filters.py           FilterPage: category, minimum rating and count, sort, Reset with Undo
     place_page.py        PlacePage: facts without the missing ones, attribution; star, "Open at …" and "Directions" in the bottom bar
     favourite_button.py  the star: add or remove a favourite, Undo toast
+    favourite_places.py  what each favourite shows; its details from the last search or fetched by id, in memory only
+    favourites_page.py   FavouritesPage from the main menu: sorted by name, a row opens the place page, empty status page
     preferences.py       Preferences dialog: provider switches with free searches left, a key group per switched-on provider, place search server, Trust in Few Ratings (only once the score is shown), style row
     provider_key.py      the provider key group: enter, check, keep, remove with Undo
     about.py             About dialog: version and build label, links, release notes
@@ -478,6 +480,54 @@ could not be read. Each change is written to a `.tmp` file (mode 600,
 
 Logs name provider and place ids and counts only, never names,
 positions or paths.
+
+## Favourites page and pins
+
+Issue #36. **Favourites** in the main menu (`app.favourites`, which
+opens the active window's `win.favourites`) pushes
+`ui/favourites_page.py`: every favourite sorted by name, each row with a
+star, its rating, count and category, its provider's attribution and the
+link to the provider's page, like a row of the result list. A row opens
+the place page (swipe back returns to the list; an Undo of a removed
+star moves to the list's own toast overlay). Without favourites an
+`AdwStatusPage` says "Open a place and tap its star to keep it here".
+
+`ui/favourite_places.py` decides what a favourite shows. A favourite
+keeps only what its provider's terms allow, so rating, address and, for
+Google, name and position come from the provider again: from the
+provider's last search where it found the place (no call), else by id
+through `Provider.details`. Details are fetched when the Favourites page
+opens and after each search (the map needs the positions), at most once
+per favourite and run. Only a missing connection or key or a used-up
+allowance is asked again by itself; anything else after a key or
+provider changed or a tap on the row (`forget_failures`). Each provider
+is asked for one place first and for the others only once it answered,
+so that being offline or a refused key costs one call of the allowance,
+not one per favourite. The favourite keeps its id when the provider
+answers with a renewed one. They stay in memory like search results and
+are never written. A provider's `free_details_per_month` (Google: Place
+Details Enterprise, 1,000) is counted in the settings' `searches` under
+`<id>:details` and kept like the search allowance. Without details a row
+shows what is kept and says why: "Details need a connection", "Google
+key missing" (with a banner that opens the Preferences), "Google did not
+accept the key", "Google is switched off" (a switched-off provider is
+not asked and needs no key), "… no longer knows this place", "Free …
+details of this month used up", "Its provider is no longer offered". A
+favourite keeps its row and pin while details arrive, so that a tap is
+not lost. A row without a known position asks again and toasts the
+reason instead of opening a page; it has a button that removes the
+favourite, with Undo, because the star is on the place page.
+
+`map/pins.py` gives a favourite's pin a star beside its rating (a
+symbol, not only a colour). Every favourite with a known position also
+has its own pin, above the search's pins, whatever the filters or the
+category hide; it is left out where a pin of the search already shows
+the place. Its own pins never enter the result list. A tap selects such
+a pin, a second tap opens its place page, like any pin. The window
+redraws them when `Favourites.connect` reports a change and when
+details arrive, and names the providers of the shown details above the
+map's own attribution (`MapView.set_pin_attribution`): the list names
+only its own places' providers, and only after a search.
 
 # Data flow
 

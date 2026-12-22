@@ -378,7 +378,12 @@ address.
 Issue #35. A favourite keeps only the provider's id, the provider's
 place id and the time it was added, plus the place fields the
 provider's terms allow to keep (`Provider.favourite_fields`); the rest
-is fetched again when the favourites are shown (#36).
+is fetched again when the favourites are shown (#36): from the last
+search, else with `Provider.details` (Google: Place Details (New),
+`GET places/<id>` with the same fields as the search, Place Details
+Enterprise SKU, 1,000 free calls a month,[^gmp-pricing-details] counted
+apart from the searches). Fetched details stay in memory for the run,
+like search results.
 
 | Provider | Kept besides the ids | Why |
 |---|---|---|
@@ -390,6 +395,7 @@ is fetched again when the favourites are shown (#36).
 A provider that does not set `favourite_fields` keeps the id only.
 
 [^gmp-places-policies]: Google Places API (New), Policies and attributions, "Exceptions from caching restrictions" (read 2026-12-22).
+[^gmp-pricing-details]: Google Maps Platform pricing, as recorded in [provider terms](provider-terms.md) ("the rating needs Place Details Enterprise … 1,000 free calls a month").
 
 # Opening hours and price level
 

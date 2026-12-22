@@ -242,3 +242,17 @@ def test_logs_name_ids_and_counts_only(path, caplog):
     assert "p1" in text
     for private in ("Café Rosa", "48.13", str(path.parent)):
         assert private not in text
+
+
+def test_listeners_hear_every_saved_change_only(path):
+    store = _open(path)
+    heard = []
+    store.connect(lambda: heard.append(len(store)))
+    store.add(PLACE, "fake", ("name",))
+    removed = store.remove("fake", PLACE.id)
+    store.restore(removed)
+    assert heard == [1, 0, 1]
+    assert store.get("fake", PLACE.id) == removed
+    store.disconnect(store._listeners[0])
+    store.remove("fake", PLACE.id)
+    assert heard == [1, 0, 1]

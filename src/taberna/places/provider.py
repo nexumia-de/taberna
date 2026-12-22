@@ -26,6 +26,10 @@ class NetworkError(ProviderError):
     """The provider could not be reached or answered with garbage."""
 
 
+class PlaceGone(ProviderError):
+    """The provider no longer knows the place id `details` was asked for."""
+
+
 class SearchCancelled(ProviderError):
     """The search was cancelled, for example because the map moved on."""
 
@@ -69,6 +73,12 @@ class Provider(Protocol):
     `favourite_fields` names the `Place` fields besides the id that its
     terms allow to keep in the favourites ("name", "position"); empty:
     only the place id (docs/data-sources.md, "Favourites").
+
+    `details(place_id, cancellable)`, where a provider has it, blocks like
+    `search` and returns the one place with that id, or raises
+    `PlaceGone` or another `ProviderError`. The favourites use it for what
+    they may not keep; `free_details_per_month`, where set, is its free
+    allowance, counted apart from the searches.
     """
 
     id: str
