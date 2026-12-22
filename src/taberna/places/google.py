@@ -174,44 +174,12 @@ def _error(status: int, data) -> ProviderError:
 
 
 def _soup_transport(url, headers, body, cancellable):
-    """POST through phosh_toolkit.http, reading the body of errors too."""
-    from gi.repository import Gio
+    """POST through taberna.fetch, reading the body of errors too."""
+    from taberna import fetch
 
-    from phosh_toolkit import http
-    from taberna import USER_AGENT
-
-    gio_cancellable = cancellable if isinstance(cancellable, Gio.Cancellable) else None
     try:
-        status, _headers, stream = _client(USER_AGENT).open(
-            "POST", url, headers, body, "application/json", gio_cancellable
-        )
-        chunks = []
-        try:
-            while True:
-                chunk = stream.read_bytes(65536, gio_cancellable)
-                if chunk.get_size() == 0:
-                    break
-                chunks.append(chunk.get_data())
-        finally:
-            stream.close(None)
-    except http.HttpError as error:
-        if error.kind == http.CANCELLED:
-            raise SearchCancelled() from None
+        return fetch.fetch("POST", url, headers, body, "application/json", cancellable)
+    except fetch.Cancelled:
+        raise SearchCancelled() from None
+    except fetch.Unreachable as error:
         raise NetworkError(str(error)) from None
-    except Exception as error:  # GLib.Error while reading
-        if gio_cancellable is not None and gio_cancellable.is_cancelled():
-            raise SearchCancelled() from None
-        raise NetworkError(getattr(error, "message", "") or "The connection broke.") from None
-    return status, b"".join(chunks)
-
-
-_CLIENT = None
-
-
-def _client(user_agent):
-    global _CLIENT
-    if _CLIENT is None:
-        from phosh_toolkit import http
-
-        _CLIENT = http.Client(user_agent)
-    return _CLIENT

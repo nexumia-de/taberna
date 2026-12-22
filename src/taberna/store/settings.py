@@ -19,6 +19,8 @@ class Settings:
     category: str | None = None
     # Searches per provider in the current month: {id: {"month": "2026-12", "count": 3}}.
     searches: dict[str, dict] = field(default_factory=dict)
+    # The Nominatim server for Search Places; "" is OpenStreetMap's own.
+    place_search_server: str = ""
 
 
 class Store(JsonStore):
@@ -41,6 +43,11 @@ class Store(JsonStore):
     def set_category(self, category: str | None) -> None:
         settings = self.load()
         settings.category = category
+        self.save(settings)
+
+    def set_place_search_server(self, url: str) -> None:
+        settings = self.load()
+        settings.place_search_server = url.strip()
         self.save(settings)
 
     def searches_this_month(self, provider_id: str, today=None) -> int:

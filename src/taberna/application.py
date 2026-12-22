@@ -51,6 +51,7 @@ class Application(Adw.Application):
             action.connect("activate", handler)
             self.add_action(action)
         self.set_accels_for_action("app.preferences", ["<Control>comma"])
+        self.set_accels_for_action("win.search-places", ["<Control>f"])
         # The token is kept in the keyring (phosh-toolkit docs/feedback.md).
         feedback.install(
             self, repo=REPO, app_name=NAME, version=VERSION_LABEL, client=http.Client(USER_AGENT)

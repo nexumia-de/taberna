@@ -1,7 +1,8 @@
 """The main window: one AdwNavigationView with the main page, a map that fills it.
 
-The bottom bar holds the search: a category, **Search Here** for the
-visible area, the result list and **My Location**. A banner asks for a
+The header bar opens **Search Places** (a place by name). The bottom bar
+holds the search: a category, **Search Here** for the visible area, the
+result list and **My Location**. A banner asks for a
 provider or a key the search still needs, once the keyring has answered
 (a locked keyring waits for its unlock prompt).
 """
@@ -18,6 +19,7 @@ from taberna.places.place import BoundingBox
 from taberna.places.provider import Provider
 from taberna.store.keys import ProviderKeys
 from taberna.ui import search_errors
+from taberna.ui.key_request import ready, request_text
 from taberna.ui.results import CATEGORY_NAMES
 
 MENU = (
@@ -37,31 +39,6 @@ def main_menu() -> Gio.Menu:
     for label, action in MENU:
         menu.append(label, action)
     return menu
-
-
-def needs_key(provider: Provider | None, keys: ProviderKeys) -> bool:
-    """Only once the key is known: the window never waits for the keyring."""
-    return (
-        provider is not None
-        and provider.requires_key
-        and keys.known(provider.id)
-        and keys.get(provider.id) is None
-    )
-
-
-def ready(provider: Provider, keys: ProviderKeys) -> bool:
-    """Whether a search may ask the provider now."""
-    return not provider.requires_key or (keys.known(provider.id) and keys.get(provider.id) is not None)
-
-
-def request_text(enabled: Sequence[Provider], keys: ProviderKeys) -> str | None:
-    """What the banner asks for, None when nothing is missing."""
-    if not enabled:
-        return "Switch on a rating provider to search"
-    missing = [p.name for p in enabled if needs_key(p, keys)]
-    if missing:
-        return f"Add your own {' and '.join(missing)} key to look up ratings"
-    return None
 
 
 class MainPage(Adw.NavigationPage):
@@ -94,6 +71,10 @@ class MainPage(Adw.NavigationPage):
         )
         button.update_property([Gtk.AccessibleProperty.LABEL], ["Main Menu"])
         header.pack_end(button)
+        find = Gtk.Button(icon_name="system-search-symbolic", action_name="win.search-places")
+        find.set_tooltip_text("Search Places")
+        find.update_property([Gtk.AccessibleProperty.LABEL], ["Search Places"])
+        header.pack_start(find)
 
         self.bottom_bar = Gtk.ActionBar()
         self.category = Gtk.DropDown.new_from_strings([CATEGORY_NAMES[c] for c in CATEGORIES])
@@ -202,7 +183,9 @@ class MainPage(Adw.NavigationPage):
 class Window(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application) -> None:
         # Imported here: search pulls in Gio workers the shell tests do not need.
+        from taberna.places import nominatim
         from taberna.places.search import Search
+        from taberna.ui.place_search import PlaceSearchPage
         from taberna.ui.results import ResultsPage
 
         super().__init__(application=app, title=NAME)
@@ -215,6 +198,15 @@ class Window(Adw.ApplicationWindow):
         self.set_content(self.navigation)
         self.results = ResultsPage(self.open_place)
         self.search = Search(app.store, self._on_result)
+        self.place_search = PlaceSearchPage(
+            nominatim.Geocoder(),
+            lambda: nominatim.server_url(app.store.load().place_search_server),
+            self.main_page.map_view.visible_box,
+            self.go_to_place,
+        )
+        action = Gio.SimpleAction.new("search-places", None)
+        action.connect("activate", lambda *_: self.show_page(self.place_search))
+        self.add_action(action)
         self._found = 0
         self.main_page.on_search = self.run_search
         self.main_page.on_cancel_search = self.cancel_search
@@ -281,9 +273,16 @@ class Window(Adw.ApplicationWindow):
         if not places:
             self.main_page.show_toast(f"{provider.name} found no places here")
 
+    def go_to_place(self, place) -> None:
+        self.navigation.pop_to_page(self.main_page)
+        self.main_page.map_view.show_area(place.latitude, place.longitude, place.area)
+
     def show_results(self) -> None:
-        if self.navigation.get_visible_page() is not self.results:
-            self.navigation.push(self.results)
+        self.show_page(self.results)
+
+    def show_page(self, page: Adw.NavigationPage) -> None:
+        if self.navigation.get_visible_page() is not page:
+            self.navigation.push(page)
 
     def open_place(self, place) -> None:
         from taberna.ui.place_page import PlacePage

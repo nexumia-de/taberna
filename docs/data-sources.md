@@ -1,7 +1,7 @@
 ---
 type: Concept
 title: Data sources
-description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map. Google, Foursquare and TomTom were checked on 2026-12-01 (provider terms check), Tripadvisor Terra on 2026-12-03 (below); Yelp is not yet.
+description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map; the Nominatim place search and its usage policy (read 2026-12-22). Google, Foursquare and TomTom were checked on 2026-12-01 (provider terms check), Tripadvisor Terra on 2026-12-03 (below); Yelp is not yet.
 tags: [data, api, terms, ratings]
 generated: { by: claude-code/2.1.330, at: 2026-12-17T12:00:00Z }
 sources:
@@ -56,6 +56,9 @@ sources:
   - id: ta-allowlist
     resource: https://docs.terra.tripadvisor.com/docs/guide-for-managing-allowed-locations
     title: Terra, How to Manage your Allowlist (read 2026-12-03, updated 2026-11-03)
+  - id: nominatim-policy
+    resource: https://operations.osmfoundation.org/policies/nominatim/
+    title: OSMF, Nominatim Usage Policy (aka Geocoding Policy) (read 2026-12-22)
 ---
 
 The map is OpenStreetMap; ratings must come from elsewhere. Only
@@ -319,6 +322,37 @@ under the [tile usage policy](https://operations.osmfoundation.org/policies/tile
   times.
 - No tile prefetching or bulk download; only the tiles of the visible map
   are requested.
+
+# Place search (Nominatim)
+
+**Search Places** (issue #22) finds a town, street or landmark by name
+with Nominatim, OpenStreetMap's geocoder, at
+`https://nominatim.openstreetmap.org/search` (`format=jsonv2`, at most
+10 results, the visible map area as `viewbox` so that nearby places come
+first, the locale as `accept-language`). It needs no key and no account.
+Chosen because the map is OpenStreetMap already, so the results match
+the map and the attribution is the same; the commercial geocoders need a
+key and an account. Its usage policy, read on its own page on
+2026-12-22[^nominatim-policy], and what the app does:
+
+| Policy | The app |
+|---|---|
+| "No heavy uses (an absolute maximum of 1 request per second)" | `Geocoder` sends one request at a time and waits until a second has passed since the last one |
+| "Provide a valid HTTP Referer or User-Agent identifying the application" | `taberna.USER_AGENT` through `taberna/fetch.py` |
+| "Clearly display attribution as suitable for your medium"; data under the ODbL | "© OpenStreetMap contributors" with a link to the copyright page under the result list |
+| "Auto-complete search … you must not implement such a service on the client side using the API" | a search runs only on Enter, never while typing |
+| "Apps must make sure that they can switch the service at our request at any time … without requiring a software update" | the server is a setting (Preferences, **Place Search**, `place_search_server`); `TABERNA_GEOCODER_URL` replaces it for tests and screenshots |
+| "If at all possible, set up a proxy and also enable caching of requests"; "Clients sending repeatedly the same query may be classified as faulty" | the last 50 answers stay in memory for the session, so the same search does not ask again; the firm runs no proxy |
+| Use "directly triggered by the end-user … is ok, provided that your number of users is moderate"; "periodic requests from apps are considered bulk geocoding" | only the user's own searches, nothing periodic or in the background |
+| "Please do not submit personal data" | only the typed text, the visible area and the language are sent |
+
+Policy text on LLMs: "Use of the public API is only permitted where the
+application developer has made a deliberate, informed decision to use
+it and is directly responsible for complying with this policy." The
+firm decided this for the app on issue #22 and keeps the table above.
+If the app ever has many users, the policy asks for an own Nominatim or
+a commercial provider; the server setting makes that a change of
+address.
 
 # Rules for any provider
 
