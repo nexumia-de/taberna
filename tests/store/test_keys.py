@@ -3,6 +3,8 @@
 import logging
 from unittest import mock
 
+from phosh_toolkit.keyring import Keyring
+
 from taberna.places import FakeProvider
 from taberna.store import keys as keys_module
 from taberna.store.keys import ProviderKeys
@@ -62,6 +64,36 @@ def test_default_keyring_in_memory_mode_never_touches_the_host(monkeypatch):
     assert keys.get("fake-key") == KEY
     keys.clear("fake-key")
     assert keys.get("fake-key") is None
+
+
+def test_a_key_the_keyring_did_not_take_is_for_this_session_only(keyring):
+    keyring.works = False
+    keys = ProviderKeys(keyring)
+    keys.set("fake-key", KEY)
+    assert keys.get("fake-key") == KEY
+    assert keys.session_only("fake-key")
+    keyring.restart()
+    keys = ProviderKeys(keyring)
+    assert keys.get("fake-key") is None
+    assert not keys.session_only("fake-key")
+
+
+def test_a_key_the_keyring_took_or_none_is_not_for_this_session_only(keys):
+    assert not keys.session_only("fake-key")
+    keys.set("fake-key", KEY)
+    assert not keys.session_only("fake-key")
+
+
+def test_the_toolkits_keyring_reports_a_refused_key(monkeypatch):
+    """The real `Keyring` without libsecret, not the fake one."""
+    monkeypatch.delenv("PHOSH_TOOLKIT_TEST_KEYRING", raising=False)
+    keyring = Keyring("de.nexumia.Taberna.Test", {})
+    monkeypatch.setattr(keyring, "_secret", lambda: None)
+    keys = ProviderKeys(keyring)
+    keys.set("fake-key", KEY)
+    assert keys.session_only("fake-key")
+    keys.clear("fake-key")
+    assert not keys.session_only("fake-key")
 
 
 def run_at_once(fn, done=None, *args):
