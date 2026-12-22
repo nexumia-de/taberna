@@ -6,6 +6,9 @@ tags: [log]
 generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
+## 2026-12-22
+* **Update**: the toolkit pin (manifest, submodule `toolkit/`, reusable workflows, pre-commit hooks) is `v0.15.0` (`8ce45ad`, was `v0.14.0`), PR #95. None of the modules Taberna uses changed; the Flatpak workflow now keys its build cache on the resolved manifest, so a change in `toolkit/flatpak/libshumate.yml` gives a new cache entry.
+
 ## 2026-12-17
 * **Update**: the toolkit pin (manifest, submodule `toolkit/`, reusable workflows, pre-commit hooks) is `v0.14.0` (`a74da69`, was `v0.10.0`), issue #68: results of `tasks.run` arrive even while slow frames keep redrawing (toolkit #100). This also provides `Keyring.session_only` for #65. No call changed.
 * **Code**: issue #39: `rating/combined.py` combines the rating (weighted by count), count and histogram of a place found by several providers; its Bayesian score uses `m` and `C` of the combined values. Pure functions with tests, not shown ([rating maths](rating.md#several-providers-pure-module-not-shown)). `rating/bayes.py` reads `m` and `C` from anything with a rating and count (`Rated`).
