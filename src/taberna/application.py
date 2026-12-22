@@ -9,6 +9,7 @@ from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 from phosh_toolkit import feedback, http, style  # noqa: E402
 from taberna import APP_ID, NAME, REPO, USER_AGENT, VERSION_LABEL  # noqa: E402
 from taberna.places.registry import available_providers  # noqa: E402
+from taberna.store.favourites import Favourites  # noqa: E402
 from taberna.store.keys import ProviderKeys  # noqa: E402
 from taberna.store.settings import Store  # noqa: E402
 from taberna.ui import about, preferences  # noqa: E402
@@ -27,7 +28,9 @@ class Application(Adw.Application):
 
     def do_startup(self) -> None:
         Adw.Application.do_startup(self)
-        # Only in the primary instance: a second launch just activates it.
+        # Only in the primary instance: a second launch just activates it,
+        # and must not read (or move aside) the favourites file.
+        self.favourites = Favourites()
         self._add_actions()
         self._apply_style()
         if not Gio.File.new_for_path(STYLE).query_exists():

@@ -131,3 +131,80 @@ def test_no_toast_when_the_user_closes_the_app_chooser(monkeypatch):
     for error in (dismissed, cancelled):
         _finish_launch(page, page.directions_button, error)
     assert shown == []
+
+
+def _starred_page(tmp_path, fields=("name", "position")):
+    from taberna.store.favourites import Favourites
+
+    store = Favourites(tmp_path / "favourites.json")
+    page = PlacePage(RankedPlace(FULL, None, None), "Invented sample data, not real places", store, "fake", fields)
+    return page, store
+
+
+def test_the_star_adds_and_removes_with_undo_and_survives_a_restart(tmp_path):
+    from taberna.store.favourites import Favourites
+    from taberna.ui import favourite_button
+
+    page, store = _starred_page(tmp_path)
+    star = page.star
+    assert star.get_parent() is page.link_button.get_parent()
+    assert star.get_icon_name() == "non-starred-symbolic"
+    assert star.get_tooltip_text() == "Add to Favourites"
+    star.emit("clicked")
+    assert star.get_icon_name() == "starred-symbolic"
+    assert star.get_tooltip_text() == "Remove from Favourites"
+    assert Favourites(tmp_path / "favourites.json").contains("fake", "f1")
+
+    toasts = []
+    star.show_toast = toasts.append
+    star.emit("clicked")
+    assert not Favourites(tmp_path / "favourites.json").contains("fake", "f1")
+    assert star.get_icon_name() == "non-starred-symbolic"
+    (toast,) = toasts
+    assert toast.get_title() == favourite_button.REMOVED_TEXT and toast.get_button_label() == "Undo"
+    assert store.entries() == []
+    toast.emit("button-clicked")
+    again = Favourites(tmp_path / "favourites.json")
+    assert again.contains("fake", "f1") and again.entries()[0].name == "Café Rosa"
+    assert star.get_icon_name() == "starred-symbolic"
+
+
+def test_a_pending_undo_moves_on_when_the_page_closes(tmp_path):
+    page, store = _starred_page(tmp_path)
+    star = page.star
+    star.emit("clicked")
+    on_page, after = [], []
+    star.show_toast = on_page.append
+    star.emit("clicked")
+    star.hand_over_undo(after.append)
+    (toast,) = after
+    assert toast is not on_page[0] and toast.get_button_label() == "Undo"
+    toast.emit("button-clicked")
+    assert store.contains("fake", "f1")
+    # Nothing pending (Undo used): closing again offers nothing.
+    toast.dismiss()
+    star.hand_over_undo(after.append)
+    assert len(after) == 1
+
+
+def test_a_page_opens_starred_when_the_place_is_a_favourite(tmp_path):
+    page, store = _starred_page(tmp_path)
+    page.star.emit("clicked")
+    again, _store = _starred_page(tmp_path)
+    assert again.star.get_icon_name() == "starred-symbolic"
+
+
+def test_a_star_that_cannot_save_says_so_and_stays_off(tmp_path):
+    from taberna.ui import favourite_button
+
+    page, store = _starred_page(tmp_path)
+    toasts = []
+    page.star.show_toast = toasts.append
+    with mock.patch.object(store, "_write", side_effect=OSError(28, "No space left on device")):
+        page.star.emit("clicked")
+    assert [t.get_title() for t in toasts] == [favourite_button.SAVE_FAILED_TEXT]
+    assert page.star.get_icon_name() == "non-starred-symbolic"
+
+
+def test_without_favourites_there_is_no_star():
+    assert PlacePage(RankedPlace(FULL, None, None), "x").star is None

@@ -66,6 +66,8 @@ class FakeProvider:
     )
     offers_open_now = True
     offers_price = True
+    # Invented data under no terms: a favourite keeps its name and position.
+    favourite_fields = ("name", "position")
 
     def __init__(self, error: ProviderError | None = None, requires_key: bool = False):
         self.id = "fake-key" if requires_key else "fake"

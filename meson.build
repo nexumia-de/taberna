@@ -37,6 +37,7 @@ python.install_sources(
 python.install_sources(
   'src/taberna/ui/__init__.py',
   'src/taberna/ui/about.py',
+  'src/taberna/ui/favourite_button.py',
   'src/taberna/ui/filters.py',
   'src/taberna/ui/key_request.py',
   'src/taberna/ui/main_page.py',
@@ -68,6 +69,7 @@ python.install_sources(
 )
 python.install_sources(
   'src/taberna/store/__init__.py',
+  'src/taberna/store/favourites.py',
   'src/taberna/store/keys.py',
   'src/taberna/store/settings.py',
   'src/taberna/store/usage.py',

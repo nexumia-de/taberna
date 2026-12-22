@@ -65,6 +65,10 @@ class Provider(Protocol):
     `Place.open_now` and `Place.price`; the Filters page offers those
     filters only then, and only then do rows say "Hours unknown" or
     "Price unknown".
+
+    `favourite_fields` names the `Place` fields besides the id that its
+    terms allow to keep in the favourites ("name", "position"); empty:
+    only the place id (docs/data-sources.md, "Favourites").
     """
 
     id: str
@@ -75,6 +79,7 @@ class Provider(Protocol):
     key_help: KeyHelp
     offers_open_now: bool
     offers_price: bool
+    favourite_fields: tuple[str, ...]
 
     def check_key(self, key: str) -> None:
         """Blocks like `search`; returns when `key` works, else raises
