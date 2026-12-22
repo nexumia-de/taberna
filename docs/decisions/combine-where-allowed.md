@@ -43,6 +43,8 @@ so far ([data sources](../data-sources.md#several-providers)).
 - A new provider's client sets `combinable` only after its terms were
   read for it, with the clause quoted in
   [provider terms](../provider-terms.md).
+- Users see nothing of this until then, so the change has no changelog
+  entry; the first combinable provider they can switch on brings it.
 - The Bayesian score of a combined place follows `SCORE_SHOWN` like any
   other ([score hidden](score-hidden.md)); the trimmed score is not built
   (#31, #32) and will use the summed histogram the merged place carries.

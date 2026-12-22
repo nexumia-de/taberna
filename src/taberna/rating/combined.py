@@ -52,7 +52,8 @@ def combine(entries: Sequence[Place]) -> Combined:
     if not kept:
         return Combined(None, 0, None)
     count = sum(e.count for e in kept)
-    rating = sum(e.count * e.rating for e in kept) / count
+    # Rounded, or 3.2 and 3.2 give 3.1999999999999997, which "3.2 or more" hides.
+    rating = round(sum(e.count * e.rating for e in kept) / count, 6)
     return Combined(rating, count, _summed([e.histogram for e in kept]))
 
 

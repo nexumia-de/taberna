@@ -56,6 +56,16 @@ def test_several_answers_list_the_best_combined_rating_first():
     assert merge([b, a]) == places
 
 
+@pytest.mark.parametrize("minimum", [3.2, 3.4, 3.6, 3.8, 4.0, 4.2, 4.4, 4.6, 4.8])
+def test_a_place_both_rate_with_the_minimum_passes_the_filter(minimum):
+    """The weighted mean of 3.2 and 3.2 must not end just below 3.2."""
+    settings = FilterSettings(min_rating=minimum, min_count=None)
+    for a in range(20, 60):
+        for b in range(20, 60):
+            place = merged_place([entry("A", minimum, a), entry("B", minimum, b, "9")])
+            assert place.rating == minimum and rank([place], settings), (a, b)
+
+
 def test_rank_filters_sorts_and_scores_by_the_combined_values():
     places = merge([FakeProvider().search(WORLD, None), SecondFakeProvider().search(WORLD, None)])
     settings = FilterSettings(min_rating=None, min_count=None, sort=SortOrder.COUNT)

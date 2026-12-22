@@ -159,9 +159,15 @@ class ResultList(Adw.Bin):
     def ranked(self, place: Place) -> RankedPlace:
         """The place with the score and distance its row shows, for the
         place page, and with every provider's entry the row has; without
-        score and distance when no row holds it."""
+        score and distance when no row holds it. A place with an entry the
+        row lacks (a favourite whose other provider did not answer the
+        search) stays as given, with the distance alone."""
         row = next((r for r in self.rows() if r.place.keys & place.keys), None)
-        return row.ranked if row is not None else RankedPlace(place, None, None)
+        if row is None:
+            return RankedPlace(place, None, None)
+        if place.keys <= row.place.keys:
+            return row.ranked
+        return RankedPlace(place, None, row.ranked.distance)
 
     def summary(self) -> tuple[str, str]:
         """Title and subtitle of the collapsed bottom sheet: the number of

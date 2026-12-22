@@ -174,6 +174,9 @@ histogram = per-star sum of the histograms of the entries that have one
 - All ratings are already on 0–5 (see "Inputs per place").
 - An entry without a rating or with count 0 is left out of all three;
   without any entry left the place has no rating and count 0.
+- The combined rating is rounded to 6 decimals, so that two providers
+  with exactly the minimum rating of the filter pass it despite binary
+  fractions.
 - The trimmed score of a merged place uses the summed histogram; an
   entry without a histogram adds nothing to it.
 - A place found by one provider keeps exactly its own rating, count and

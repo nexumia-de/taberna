@@ -393,3 +393,19 @@ def test_a_selected_place_stays_selected_when_the_second_provider_knows_it_too(r
     assert row.selected and len(row.place.sources) == 2
     # The place page gets both entries, whichever provider's place it is asked for.
     assert results.ranked(rosa).place is row.place
+
+
+def test_the_place_page_keeps_a_provider_the_row_does_not_have(results):
+    """A favourite of two providers while only one of them answered the search."""
+    from taberna.rating import merged_place
+
+    a = _place("1", 4.8, 40, name="Café Rosa")
+    favourite = merged_place([a, _place("9", 4.2, 1200, "B", name="Rosa")])
+    results.set_origin(Position(48.6, 9.0))
+    results.show(Provider("a", "A", combinable=True), [a])
+    ranked = results.ranked(favourite)
+    assert ranked.place is favourite
+    assert ranked.distance == results.rows()[0].ranked.distance
+    # The row's score is that of its own rating, not of the combined one.
+    assert ranked.score is None
+    assert results.ranked(a) is results.rows()[0].ranked

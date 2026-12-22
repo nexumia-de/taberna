@@ -208,6 +208,8 @@ page treat it like any other place, so the UI computes nothing.
   `ResultList.groups()` names the providers behind each. `PlacePins`
   gets the providers that answered, so that a selection kept over a
   search ends only when none of the place's providers has it any more.
+- A favourite may know a provider that did not answer the last search:
+  its page then shows the favourite's own entries, not only the row's.
 - A place page that is open when a further answer arrives keeps what it
   shows; opened again it has all providers.
 
