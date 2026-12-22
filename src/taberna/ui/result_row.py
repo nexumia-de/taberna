@@ -1,9 +1,9 @@
 """One row of the result list: name, rating and count (combined, with the
 number of providers, when several know the place), category, distance,
 whether it is open and its price where a provider gives them, the
-providers' attribution and a link to each provider's page of the place;
-a score badge once the score may be shown
-(docs/decisions/score-hidden.md)."""
+providers' attribution, an icon when the place has suspicion hints
+(`ui/hints.py`) and a link to each provider's page of the place; a score
+badge once the score may be shown (docs/decisions/score-hidden.md)."""
 
 from datetime import datetime, timedelta
 
@@ -13,6 +13,7 @@ from taberna.places.place import Place
 from taberna.rating import filters
 from taberna.rating.filters import RankedPlace
 from taberna.rating.merged import rated_by
+from taberna.ui.hints import HintIcon
 from taberna.ui.provider_links import provider_link
 
 CATEGORY_NAMES = {
@@ -120,6 +121,10 @@ class ResultRow(Adw.ActionRow):
                 tooltip_text="Score",
             )
             self.add_prefix(self.score_badge)
+        self.hint: HintIcon | None = None
+        if ranked.hints:
+            self.hint = HintIcon(ranked.place, ranked.hints)
+            self.add_suffix(self.hint)
         self.link = provider_link(ranked.place)
         if self.link is not None:
             self.add_suffix(self.link)

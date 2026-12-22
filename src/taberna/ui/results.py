@@ -26,6 +26,8 @@ from taberna.places.place import Place, Position, unique
 from taberna.places.provider import Provider
 from taberna.rating.bayes import Trust
 from taberna.rating.filters import FilterSettings, RankedPlace, rank
+from taberna.rating.hints import place_hints
+from taberna.rating.shares import median_share
 from taberna.ui.result_groups import Answer, ResultGroup, combinable
 from taberna.ui.result_row import STALE_AFTER, ResultRow, rating_text, status_text
 
@@ -157,17 +159,19 @@ class ResultList(Adw.Bin):
         return sum(len(section.places) for section in self._sections.values())
 
     def ranked(self, place: Place) -> RankedPlace:
-        """The place with the score and distance its row shows, for the
-        place page, and with every provider's entry the row has; without
+        """The place with the score, distance and hints its row shows, for
+        the place page, and with every provider's entry the row has; without
         score and distance when no row holds it. A place with an entry the
         row lacks (a favourite whose other provider did not answer the
-        search) stays as given, with the distance alone."""
+        search) stays as given, with the distance and its own hints alone."""
         row = next((r for r in self.rows() if r.place.keys & place.keys), None)
-        if row is None:
-            return RankedPlace(place, None, None)
-        if place.keys <= row.place.keys:
+        if row is not None and place.keys <= row.place.keys:
             return row.ranked
-        return RankedPlace(place, None, row.ranked.distance)
+        # Also for a place the filters hide the search knows what is usual here.
+        section = next((s for s in self._sections.values() if any(p.keys & place.keys for p in s.places)), None)
+        five_star_median = median_share((p.histogram for p in section.places), 5) if section is not None else None
+        distance = row.ranked.distance if row is not None else None
+        return RankedPlace(place, None, distance, tuple(place_hints(place, five_star_median)))
 
     def summary(self) -> tuple[str, str]:
         """Title and subtitle of the collapsed bottom sheet: the number of

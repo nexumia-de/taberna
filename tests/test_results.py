@@ -1,5 +1,8 @@
 """The result list: row content, its states and the selection it shares with the pins."""
 
+from dataclasses import replace
+from unittest import mock
+
 import pytest
 
 gi = pytest.importorskip("gi")
@@ -15,7 +18,9 @@ from gi.repository import Adw, Gtk, Shumate  # noqa: E402
 from taberna.places import Place, Position  # noqa: E402
 from taberna.rating import filters  # noqa: E402
 from taberna.rating.filters import RankedPlace  # noqa: E402
+from taberna.rating.hints import Hint  # noqa: E402
 from taberna.ui import provider_links, result_row  # noqa: E402
+from taberna.ui.hints import HintIcon  # noqa: E402
 
 
 class Provider:
@@ -96,6 +101,34 @@ def test_rows_show_the_pins_places_in_the_pins_order(results):
         pins.show(provider.id, places)
         assert results.places() == pins.places()
     assert [p.id for p in results.places()] == ["9", "4", "2"]
+
+
+def test_a_row_with_hints_has_one_icon_that_names_them(results):
+    # Ten histograms, so that the search has a usual 5★ share (0 here).
+    usual = [replace(_place(f"u{i}", 4.0, 100), histogram=(0, 0, 0, 100, 0)) for i in range(10)]
+    both = replace(_place("both", 5.0, 12), histogram=(0, 0, 0, 0, 12))
+    results.show(Provider(), [both, *usual])
+    row = results.rows()[0]
+    assert row.hint.get_icon_name() == "dialog-information-symbolic"
+    assert row.hint.get_tooltip_text() == "Only 12 ratings\nMore 5★ ratings than usual here"
+    with mock.patch.object(HintIcon, "update_property") as update:
+        HintIcon(row.place, row.ranked.hints)
+    update.assert_called_once_with(
+        [Gtk.AccessibleProperty.LABEL], ["Only 12 ratings, More 5★ ratings than usual here"]
+    )
+    assert all(other.hint is None for other in results.rows()[1:])
+
+
+def test_the_page_of_a_place_the_filters_hide_keeps_its_hints(results):
+    usual = [replace(_place(f"u{i}", 4.0, 100), histogram=(0, 0, 0, 100, 0)) for i in range(10)]
+    many = replace(_place("many", 5.0, 40), histogram=(0, 0, 0, 0, 40))
+    results.show(Provider(), [many, *usual])
+    results.set_filters(filters.FilterSettings(min_rating=None, min_count=None, hide_hints=True))
+    assert many not in results.places() and len(results.places()) == 10
+    assert results.ranked(many) == RankedPlace(many, None, None, (Hint.MANY_FIVE_STARS,))
+    # Not in this search: only the hints that need no comparison.
+    outside = replace(_place("outside", 5.0, 3), histogram=(0, 0, 0, 0, 3))
+    assert results.ranked(outside).hints == (Hint.FEW_RATINGS_VERY_HIGH,)
 
 
 def test_states_of_a_search(results):
