@@ -1,0 +1,162 @@
+"""The result list: row content, its states and the selection it shares with the pins."""
+
+import pytest
+
+gi = pytest.importorskip("gi")
+try:
+    gi.require_version("Gtk", "4.0")
+    gi.require_version("Adw", "1")
+    gi.require_version("Shumate", "1.0")
+except ValueError:
+    pytest.skip("GTK, libadwaita or libshumate typelibs missing", allow_module_level=True)
+
+from gi.repository import Adw, Gtk, Shumate  # noqa: E402
+
+from taberna.places import Place, Position  # noqa: E402
+from taberna.rating import filters  # noqa: E402
+from taberna.rating.filters import RankedPlace  # noqa: E402
+from taberna.ui import result_row  # noqa: E402
+
+
+class Provider:
+    def __init__(self, id="a", name="A", attribution="Ratings from A"):
+        self.id, self.name, self.attribution = id, name, attribution
+
+
+def _place(id, rating=4.6, count=2000, provider="A", latitude=48.5, name=None):
+    return Place(id, name or f"Place {id}", Position(latitude, 9.0), rating, count, "cafe", "", provider, "")
+
+
+@pytest.fixture
+def results():
+    from taberna.ui.results import ResultList
+
+    Adw.init()
+    return ResultList()
+
+
+@pytest.mark.parametrize(
+    ("metres", "text"),
+    [(3, "10 m"), (84, "80 m"), (994, "990 m"), (995, "1.0 km"), (1240, "1.2 km"), (9949, "9.9 km"), (15400, "15 km")],
+)
+def test_distances_are_as_exact_as_they_help(metres, text):
+    assert result_row.distance_text(metres) == text
+
+
+def test_a_row_says_rating_count_category_distance_and_attribution(results):
+    place = _place("x")
+    assert result_row.facts(RankedPlace(place, 4.5, 350)) == "★ 4.6 · 2,000 ratings · Café · 350 m"
+    assert result_row.facts(RankedPlace(_place("y", None, 0), None, None)) == "No rating · Café"
+    assert result_row.facts(RankedPlace(_place("z", 5.0, 1), 4.0, None)) == "★ 5.0 · 1 rating · Café"
+    results.show(Provider(), [_place("x", name="Fish & Chips")])
+    row = results.rows()[0]
+    assert row.get_title() == "Fish &amp; Chips"
+    assert row.get_subtitle() == "★ 4.6 · 2,000 ratings · Café\nRatings from A"
+
+
+def test_no_score_badge_while_the_score_is_hidden(results, monkeypatch):
+    assert not filters.SCORE_SHOWN
+    results.show(Provider(), [_place("x")])
+    assert results.rows()[0].score_badge is None
+    monkeypatch.setattr(filters, "SCORE_SHOWN", True)
+    results.show(Provider(), [_place("x"), _place("y", None, 0)])
+    badges = [row.score_badge for row in results.rows()]
+    assert badges[0] is not None and badges[0].get_label().replace(".", "").isdigit()
+    assert badges[1].get_label() == "–"
+
+
+def test_rows_show_the_pins_places_in_the_pins_order(results):
+    from taberna.map.pins import PlacePins
+
+    pins = PlacePins(Shumate.Viewport())
+    answers = [
+        (Provider("a", "A"), [_place("1", 3.0), _place("2", 4.8), _place("1", 3.5), _place("3", None, 0)]),
+        (Provider("b", "B"), [_place("9", 4.0, provider="B")]),
+        # A second answer of A replaces its places and moves them last, on both.
+        (Provider("a", "A"), [_place("4", 4.1), _place("2", 4.8)]),
+    ]
+    for provider, places in answers:
+        results.show(provider, places)
+        pins.show(provider.id, places)
+        assert results.places() == pins.places()
+    assert [p.id for p in results.places()] == ["9", "4", "2"]
+
+
+def test_states_of_a_search(results):
+    assert results.state == "empty"
+    results.begin()
+    assert results.state == "searching"
+    results.show(Provider(), [])
+    results.finish()
+    assert results.state == "none"
+    assert results.summary() == ("Nothing Found", "Move the map or choose another category")
+
+    results.begin()
+    results.fail("Could not reach A", offline=True)
+    results.fail("B needs a key", preferences=True)
+    results.fail("Could not reach C", offline=True)
+    results.finish()
+    assert results.state == "failed"
+    # The problem the user can fix comes first, with its button.
+    assert results.failed.get_description() == "B needs a key"
+    assert results.preferences_button.get_visible()
+    assert results.preferences_button.get_action_name() == "app.preferences"
+
+    results.begin()
+    results.fail("Could not reach A", offline=True)
+    results.finish()
+    assert (results.failed.get_icon_name(), results.preferences_button.get_visible()) == (
+        "network-offline-symbolic",
+        False,
+    )
+
+    results.begin()
+    results.finish(cancelled=True)
+    assert results.state == "empty"
+
+
+def test_places_from_one_provider_win_over_anothers_failure(results):
+    results.begin()
+    results.fail("Could not reach B", offline=True)
+    results.show(Provider(), [_place("x", name="Café Zentral"), _place("y")])
+    results.finish()
+    assert results.state == "list"
+    assert results.summary() == ("2 Places", "Café Zentral · ★ 4.6 · 2,000 ratings")
+
+
+def test_a_row_selects_first_then_opens(results):
+    chosen, opened = [], []
+    results.on_select, results.on_activate = chosen.append, opened.append
+    results.show(Provider(), [_place("x"), _place("y")])
+    first, second = results.rows()
+    first.emit("activated")
+    assert (chosen, opened) == ([first.place], [])
+    # The window answers by selecting the pin, which selects the row.
+    results.select(first.place)
+    assert (first.selected, second.selected) == (True, False)
+    assert first.has_css_class("taberna-selected")
+    first.emit("activated")
+    assert opened == [first.place]
+    results.select(None)
+    assert not any(row.selected for row in results.rows())
+
+
+def test_the_selection_returns_with_the_next_answer(results):
+    place = _place("x")
+    results.show(Provider(), [place])
+    results.select(place)
+    results.clear()
+    results.show(Provider(), [_place("y"), place])
+    assert [row.selected for row in results.rows()] == [False, True]
+
+
+def test_distances_follow_the_own_position_without_reordering(results):
+    near, far = _place("near", latitude=48.5), _place("far", latitude=48.6)
+    results.show(Provider(), [far, near])
+    results.set_origin(Position(48.5, 9.0))
+    assert [row.facts.rsplit(" · ", 1)[1] for row in results.rows()] == ["11 km", "10 m"]
+    assert results.places() == [far, near]
+
+
+def test_the_list_never_scrolls_sideways(results):
+    assert results.scroller.get_policy()[0] == Gtk.PolicyType.NEVER

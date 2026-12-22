@@ -77,7 +77,11 @@ Re-check these numbers when the accent or the libadwaita version changes.
 
 - **Main**: map fills the window; header bar with title, search and
   main menu; a bottom sheet with the result list that can be pulled up
-  (thumb reach). Filter button and "My Location" in the bottom bar:
+  (thumb reach); collapsed it shows the number of places and the first
+  one. A row: name, raw rating and count, category, distance, the
+  provider's attribution as text; the selected row is tinted and shows an
+  arrow. A tap on a row selects its pin and lowers the sheet, a second
+  tap opens the place. Filter button and "My Location" in the bottom bar:
   "My Location" is an icon button (`find-location-symbolic`) at the end
   of the bar; the own position is a dot in the accent colour inside a
   circle of the fix's accuracy; a refusal shows a toast.
@@ -103,8 +107,8 @@ Re-check these numbers when the accent or the libadwaita version changes.
 - **Preferences**: provider and key, the place search server,
   confidence weight (once the score is shown), style.
 
-Desktop width: `AdwBreakpoint` shows the list as a sidebar beside the
-map instead of the bottom sheet.
+Desktop width (from 700 sp): `AdwBreakpoint` shows the list as a 360 px
+sidebar beside the map instead of the bottom sheet.
 
 # Texts
 

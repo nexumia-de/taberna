@@ -3,7 +3,7 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.355, at: 2026-12-22T12:30:00Z }
+generated: { by: claude-code/2.1.355, at: 2026-12-22T15:00:00Z }
 ---
 
 Python, GTK4, libadwaita, libshumate (map, from the toolkit's shared
@@ -65,7 +65,9 @@ src/taberna/
     hints.py             suspicion hints (shown in M4)
     shares.py            star shares of a histogram and their median over a search
   ui/
-    results.py           ResultsPage: one group per provider, in the provider's own order
+    results.py           ResultList: one group per provider, in the provider's own order; the search's states
+    result_row.py        ResultRow: name, rating and count, category, distance, attribution (score badge once shown)
+    result_panel.py      the list as a bottom sheet over the map (phone) or a sidebar beside it (wide window)
     place_search.py      PlaceSearchPage: a place by name; choosing one moves the map
     key_request.py       what a search still needs: a provider switched on, a key
     filters.py           filter page
@@ -100,8 +102,8 @@ before the window opens.
 
 Owner decision: [free providers first, Google as a test provider](decisions/google-test-provider.md).
 The bottom bar holds a category (`Gtk.DropDown`: restaurant, café, bar,
-bakery, shop; kept in the settings), **Search Here**, the result list
-button and **My Location**. **Search Here** asks every switched-on
+bakery, shop; kept in the settings), **Search Here** and **My
+Location**; the places are in the [result list](#result-list). **Search Here** asks every switched-on
 provider that is ready (no key needed, or its key is known and set) for
 the visible area (`MapView.visible_box()`: the smallest and largest
 latitude and longitude of all four widget corners, so a rotated map
@@ -130,8 +132,10 @@ Google searches for this key are used up"); a refused key is a lasting
 problem, so "Google did not accept the key" shows in the key banner with
 **Open Preferences** until the key changes; the provider's own message, meant
 for developers, goes to the log with the key redacted and shows only in
-the key status in the Preferences. The others still show. A row or the selected pin
-opens the place page.
+the key status in the Preferences. The others still show. "Sample data
+found no places here" is a toast only when another provider found places;
+otherwise the result list says "Nothing Found". The selected row or the
+selected pin opens the place page.
 
 A provider with `free_searches_per_month` (Google: 1,000) has its
 searches counted per local calendar month in the settings
@@ -160,7 +164,8 @@ the pill in it smaller, so that the map stays visible.
   opens its page (`on_activate`). At most one place is selected over all
   providers. `selected` is the place, `select(place)` sets it from
   outside (the result list, issue #16) and the signal
-  `selection-changed` tells the new place or `None`. A tap on the map
+  `selection-changed` tells the new place or `None`; the result list
+marks the same place's row. A tap on the map
   outside the pins ends the selection (`MapView.map_tap`); a drag does not.
 - **Over a search**: the pins remember provider and place id. A new
   search removes the pins (`selection-changed` with `None`); when the
@@ -311,6 +316,38 @@ signals (`changed`, `failed`) and no portal.
   replace the toast instead of queueing it again.
 - The location stops when the page goes away.
 
+# Result list
+
+`ResultList` (`ui/results.py`) holds one boxed group per provider with
+one `ResultRow` per place: name, "★ 4.6 · 2,000 ratings", category, the
+distance from the own position once **My Location** has a fix (it
+follows the fix without reordering), and the provider's attribution as
+plain text. Each row runs `rating.filters.rank()` with every filter off
+and the provider's order, so the UI computes no score; the score badge
+appears only once `SCORE_SHOWN` ([decision](decisions/score-hidden.md)).
+
+- **Layout** (`ui/result_panel.py`): one `AdwMultiLayoutView`. Below
+  700 sp an `AdwBottomSheet` lies over the map; collapsed its bar says
+  "12 Places" and the first place with its rating, and it can be pulled
+  up. The bar appears with the first search. The map's attribution and
+  scale move up by the bar's height (`MapView.set_bottom_inset`). From
+  700 sp (a desktop window, a phone in landscape) the window's
+  breakpoint switches to an `AdwOverlaySplitView` with the list as a
+  360 px sidebar. The main page is the navigation root, so the sheet's
+  vertical drag never meets a swipe back; pushed pages have no sheet.
+- **Selection**: a tap on a row selects its pin, the map glides there at
+  the same zoom and the sheet goes down so the pin shows; a tap on the
+  selected row (it shows an arrow) opens the place, like the pin. A
+  selected pin marks its row and scrolls to it; a tap on the map clears
+  both.
+- **States** as compact `AdwStatusPage`s: "No Results Yet" before a
+  search, "Searching", "Nothing Found" (move the map or choose another
+  category; "loosen the filters" once #17 adds them), "Search Failed"
+  with the error sentence (offline icon for a network error), and
+  "Cannot Search" with **Open Preferences** when a provider or key is
+  missing. A problem shows only if no provider found places. "Zoom in to
+  search" stays a toast, because the last places stay in the list.
+
 # Data flow
 
 1. A tap on **Search Here** → `places.search` cancels the previous
@@ -319,9 +356,11 @@ signals (`changed`, `failed`) and no portal.
 2. Provider module returns `Place` objects (id, name, position,
    rating 0–5, count, optional histogram, category, url).
 3. `map.pins` and `ui.results` show the same places of a provider, in
-   the provider's own order and apart from the other providers'.
-4. Not wired yet: `rating` applies the filters (issue #17) and a pin and
-   its row select each other (issue #16).
+   the provider's own order and apart from the other providers': both
+   take the answer through `places.place.unique`, and a provider's new
+   answer moves its places last on both. A pin and its row select each
+   other ([result list](#result-list)).
+4. Not wired yet: `rating` applies the filters (issue #17).
 
 # Providers
 

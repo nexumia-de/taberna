@@ -3,7 +3,7 @@
 from gi.repository import Adw, GLib, Gtk
 
 from taberna.places.place import Place
-from taberna.ui.results import CATEGORY_NAMES
+from taberna.ui.result_row import CATEGORY_NAMES
 
 
 class PlacePage(Adw.NavigationPage):

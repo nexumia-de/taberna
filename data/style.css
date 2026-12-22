@@ -44,3 +44,17 @@
   color: var(--accent-fg-color);
   border-color: var(--accent-fg-color);
 }
+
+/* The result row whose pin is selected; it also shows an arrow (ui/result_row.py). */
+row.taberna-selected {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 18%, transparent);
+}
+
+/* The score badge of a result row, shown only once SCORE_SHOWN (rating/filters.py). */
+.taberna-score {
+  min-width: 32px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background-color: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+}

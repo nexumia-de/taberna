@@ -1,8 +1,9 @@
 """The main window: one AdwNavigationView with the main page, a map that fills it.
 
 The header bar opens **Search Places** (a place by name). The bottom bar
-holds the search: a category, **Search Here** for the visible area, the
-result list and **My Location**. A banner asks for a
+holds the search: a category, **Search Here** for the visible area and
+**My Location**. The result list is a bottom sheet over the map, or a
+sidebar beside it in a wide window (`ui/result_panel.py`). A banner asks for a
 provider or a key the search still needs, once the keyring has answered
 (a locked keyring waits for its unlock prompt).
 """
@@ -16,11 +17,13 @@ from taberna import NAME
 from taberna.map import locate
 from taberna.map.view import MapView
 from taberna.places.place import BoundingBox
-from taberna.places.provider import Provider
+from taberna.places.provider import NetworkError, Provider
 from taberna.store.keys import ProviderKeys
-from taberna.ui import search_errors
+from taberna.ui import result_panel, search_errors
 from taberna.ui.key_request import ready, request_text
-from taberna.ui.results import CATEGORY_NAMES
+from taberna.ui.result_panel import ResultPanel
+from taberna.ui.result_row import CATEGORY_NAMES
+from taberna.ui.results import ResultList
 
 MENU = (
     ("_Preferences", "app.preferences"),
@@ -42,17 +45,20 @@ def main_menu() -> Gio.Menu:
 
 
 class MainPage(Adw.NavigationPage):
-    """The map under the header bar and above the bottom bar; a banner says when tiles do not load."""
+    """The map and the result list under the header bar and above the bottom bar; a banner says when tiles do not load."""
 
     def __init__(self, map_view: MapView | None = None, location_source=locate.portal_location) -> None:
         super().__init__(title=NAME, tag="main")
         self.map_view = map_view or MapView()
-        self.toasts = Adw.ToastOverlay(child=self.map_view)
+        self.results = ResultList()
+        self.panel = ResultPanel(self.map_view, self.results)
+        # Over the sheet's bar, so that a toast is not hidden behind it.
+        self.toasts = Adw.ToastOverlay(child=self.panel)
         self._error_toast = None
-        # Set by the window: on_search(box, category), on_cancel_search() and on_show_results().
+        # Set by the window: on_search(box, category) and on_cancel_search().
         self.on_search: Callable[[BoundingBox, str], None] | None = None
         self.on_cancel_search: Callable[[], None] | None = None
-        self.on_show_results: Callable[[], None] | None = None
+        self.map_view.connect("own-location-moved", lambda view: self.results.set_origin(view.own_position))
         self.locator = locate.Locator(self.map_view, self.get_root, self._show_error, location_source)
         self.connect("unrealize", lambda *_: self.locator.stop())
         self.map_view.connect("tile-result", self._on_tile_result)
@@ -104,17 +110,6 @@ class MainPage(Adw.NavigationPage):
         self.locate_button.update_property([Gtk.AccessibleProperty.LABEL], ["My Location"])
         self.locate_button.connect("clicked", lambda _: self.locator.locate())
         self.bottom_bar.pack_end(self.locate_button)
-        self.results_button = Gtk.Button(
-            icon_name="view-list-bullet-symbolic",
-            css_classes=["flat"],
-            width_request=44,
-            height_request=44,
-            tooltip_text="Results",
-            sensitive=False,
-        )
-        self.results_button.update_property([Gtk.AccessibleProperty.LABEL], ["Results"])
-        self.results_button.connect("clicked", lambda _: self.on_show_results and self.on_show_results())
-        self.bottom_bar.pack_end(self.results_button)
 
         view = Adw.ToolbarView(content=self.toasts)
         view.add_top_bar(header)
@@ -186,7 +181,6 @@ class Window(Adw.ApplicationWindow):
         from taberna.places import nominatim
         from taberna.places.search import Search
         from taberna.ui.place_search import PlaceSearchPage
-        from taberna.ui.results import ResultsPage
 
         super().__init__(application=app, title=NAME)
         self.app = app
@@ -196,7 +190,13 @@ class Window(Adw.ApplicationWindow):
         self.main_page = MainPage()
         self.navigation.add(self.main_page)
         self.set_content(self.navigation)
-        self.results = ResultsPage(self.open_place)
+        wide = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(result_panel.WIDE))
+        wide.add_setter(self.main_page.panel.view, "layout-name", result_panel.SIDEBAR)
+        self.add_breakpoint(wide)
+        self.results = self.main_page.results
+        self.results.on_select = self.select_place
+        self.results.on_activate = self.open_place
+        self._found_nothing: list[Provider] = []
         self.search = Search(app.store, self._on_result)
         self.place_search = PlaceSearchPage(
             nominatim.Geocoder(),
@@ -207,11 +207,11 @@ class Window(Adw.ApplicationWindow):
         action = Gio.SimpleAction.new("search-places", None)
         action.connect("activate", lambda *_: self.show_page(self.place_search))
         self.add_action(action)
-        self._found = 0
         self.main_page.on_search = self.run_search
         self.main_page.on_cancel_search = self.cancel_search
-        self.main_page.on_show_results = self.show_results
-        self.main_page.map_view.pins.on_activate = self.open_place
+        pins = self.main_page.map_view.pins
+        pins.on_activate = self.open_place
+        pins.connect("selection-changed", lambda _pins, place: self.results.select(place))
         self.main_page.select_category(app.store.load().category)
         app.keys.connect(self.refresh)
         self.refresh()
@@ -232,53 +232,68 @@ class Window(Adw.ApplicationWindow):
         self.app.store.set_category(category)
         providers = [p for p in self.enabled() if ready(p, self.app.keys)]
         if not providers:
-            self.main_page.show_toast(request_text(self.enabled(), self.app.keys) or "No provider is ready")
+            text = request_text(self.enabled(), self.app.keys) or "No provider is ready"
+            self.main_page.show_toast(text)
+            self.results.fail(text, preferences=True)
+            self.results.finish()
             return
         if not self.main_page.map_view.can_search():
             # Checked after the providers, so zooming in is not asked in vain.
             # Nothing is asked or counted; the places of the last search stay.
             self.main_page.show_toast(ZOOM_IN_TEXT)
             return
-        self._found = 0
         self.main_page.map_view.pins.clear()
-        self.results.clear()
-        self.main_page.results_button.set_sensitive(False)
+        self.results.begin()
+        self._found_nothing = []
         self.main_page.set_searching(True)
         self.search.run(providers, box, category)
         if self.search.pending == 0:
-            self.main_page.set_searching(False)
+            self._search_done()
 
     def cancel_search(self) -> None:
         """Stop waiting for the providers; places that already arrived stay."""
         self.search.cancel()
         self.main_page.set_searching(False)
+        self.results.finish(cancelled=True)
+
+    def _search_done(self) -> None:
+        self.main_page.set_searching(False)
+        self.results.finish()
+        if self.results.state == "list":
+            # Otherwise the list itself says "Nothing Found".
+            for provider in self._found_nothing:
+                self.main_page.show_toast(f"{provider.name} found no places here")
 
     def _on_result(self, provider: Provider, places, error) -> None:
-        # Answers that came without a call (allowance, category) arrive
-        # while the run is still starting; the button waits for the calls.
-        if self.search.pending == 0 and not self.search.starting:
-            self.main_page.set_searching(False)
         if error is not None:
             text = search_errors.describe(provider, error, self.app.keys.get(provider.id))
-            if search_errors.needs_preferences(error):
+            preferences = search_errors.needs_preferences(error)
+            if preferences:
                 self.main_page.show_key_problem(text)
             else:
                 self.main_page.show_toast(text)
-            return
-        self.main_page.map_view.pins.show(provider.id, places)
-        self.results.show(provider, places)
-        self._found += len(places)
-        self.main_page.results_button.set_sensitive(self._found > 0)
-        self.main_page.results_button.set_tooltip_text(f"Results ({self._found})")
-        if not places:
-            self.main_page.show_toast(f"{provider.name} found no places here")
+            self.results.fail(text, preferences=preferences, offline=isinstance(error, NetworkError))
+        else:
+            # The list first: the pins then publish a selection kept over the
+            # search, and the list marks its row.
+            self.results.show(provider, places)
+            self.main_page.map_view.pins.show(provider.id, places)
+            if not places:
+                self._found_nothing.append(provider)
+        # Answers that came without a call (allowance, category) arrive
+        # while the run is still starting; the button waits for the calls.
+        if self.search.pending == 0 and not self.search.starting:
+            self._search_done()
 
     def go_to_place(self, place) -> None:
         self.navigation.pop_to_page(self.main_page)
         self.main_page.map_view.show_area(place.latitude, place.longitude, place.area, place.settlement)
 
-    def show_results(self) -> None:
-        self.show_page(self.results)
+    def select_place(self, place) -> None:
+        """A row was chosen: its pin is selected and the map glides to it."""
+        self.main_page.map_view.pins.select(place)
+        self.main_page.map_view.glide_to(place.position.latitude, place.position.longitude)
+        self.main_page.panel.show_map()
 
     def show_page(self, page: Adw.NavigationPage) -> None:
         if self.navigation.get_visible_page() is not page:

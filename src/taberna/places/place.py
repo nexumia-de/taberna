@@ -1,5 +1,6 @@
 """The Place model and the map area a search asks for."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import NamedTuple
 
@@ -56,3 +57,12 @@ class Place:
             raise ValueError(f"rating {self.rating} of {self.id} is outside 0-5")
         if self.count < 0:
             raise ValueError(f"count {self.count} of {self.id} is negative")
+
+
+def unique(places: Iterable[Place]) -> list[Place]:
+    """One place per id, at its first position, with its last entry.
+
+    Pins and the result list both show a provider's answer through this,
+    so they always hold the same places in the same order.
+    """
+    return list({p.id: p for p in places}.values())
