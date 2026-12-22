@@ -210,6 +210,16 @@ def test_a_hidden_filter_does_not_apply_and_is_not_counted(page):
     )
 
 
+def test_hide_places_with_hints_is_off_by_default_and_applies_at_once(page):
+    assert not page.hide_hints.get_active()
+    page.hide_hints.set_active(True)
+    assert page.changes == [FilterSettings(hide_hints=True)]
+    assert filters.button_label(page.applied()) == "Filters (1)"
+    assert page.reset_button.get_sensitive()
+    page.reset()
+    assert page.changes[-1] == FilterSettings() and not page.hide_hints.get_active()
+
+
 def test_reset_switches_open_now_off_and_every_price_on(page):
     page.set_offered(hours=True, price=True)
     page.set_filters(FilterSettings(open_now=True, prices=frozenset({2})))

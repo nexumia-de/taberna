@@ -1,5 +1,6 @@
 """One place: name, its rating as the provider gives it, address and
-distance, the provider's attribution, and in the bottom bar the star
+distance, the provider's attribution, its suspicion hints
+(`ui/hints.py`), and in the bottom bar the star
 (`ui/favourite_button.py`), "Open at <provider>" and "Directions" (a
 `geo:` URI for a navigation app).
 
@@ -25,6 +26,7 @@ from taberna.rating.filters import RankedPlace
 from taberna.rating.merged import rated_by
 from taberna.store.favourites import Favourites, Key
 from taberna.ui.favourite_button import FavouriteButton
+from taberna.ui.hints import HintGroup
 from taberna.ui.provider_links import Launch, LinkButton, link_title, open_failed_text, website_button
 from taberna.ui.result_row import category_name, distance_text, rating_text, score_text
 
@@ -135,6 +137,10 @@ class PlacePage(Adw.NavigationPage):
             for row in self.provider_rows:
                 group.add(row)
             page.add(group)
+        self.hints: HintGroup | None = None
+        if ranked.hints:
+            self.hints = HintGroup(place, ranked.hints)
+            page.add(self.hints)
         note = score_note(ranked)
         if note is not None:
             page.add(Adw.PreferencesGroup(description=GLib.markup_escape_text(note)))

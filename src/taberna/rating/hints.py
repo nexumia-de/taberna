@@ -1,8 +1,9 @@
 """Suspicion hints (docs/rating.md, "Suspicion hints").
 
-A hint is information for the user, never a filter or a penalty in a
-score. Three signals; "many ratings in a short time" is not built
-because no official API compared gives rating dates.
+A hint is information for the user, never a penalty in a score; it hides
+a place only when the user asks for that (`FilterSettings.hide_hints`).
+Three signals; "many ratings in a short time" is not built because no
+official API compared gives rating dates.
 """
 
 from collections.abc import Iterable

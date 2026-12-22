@@ -33,6 +33,8 @@ class Settings:
     # open now off and every price level, as before.
     open_now: bool = FilterSettings.open_now
     prices: list[int] = field(default_factory=lambda: sorted(FilterSettings.prices))
+    # Hide Places With Hints; off in files written before the switch.
+    hide_hints: bool = FilterSettings.hide_hints
     # Preferences, "Trust in Few Ratings" (rating/bayes.py, `Trust`);
     # files written before the row lack it and get Medium.
     trust: str = Trust.MEDIUM.value
@@ -96,6 +98,8 @@ class Store(JsonStore):
             pass
         if isinstance(settings.open_now, bool):
             values["open_now"] = settings.open_now
+        if isinstance(settings.hide_hints, bool):
+            values["hide_hints"] = settings.hide_hints
         prices = settings.prices
         # No level at all is not a choice the page offers (the last one
         # stays on): it would hide every place with a price.
@@ -119,6 +123,7 @@ class Store(JsonStore):
         settings.sort = filters.sort.value
         settings.open_now = filters.open_now
         settings.prices = sorted(filters.prices)
+        settings.hide_hints = filters.hide_hints
         self.save(settings)
 
     def trust(self) -> Trust:

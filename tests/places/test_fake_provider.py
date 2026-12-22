@@ -16,6 +16,7 @@ from taberna.places import (
     QuotaExceeded,
     SearchCancelled,
 )
+from taberna.rating import Hint, place_hints
 
 WORLD = BoundingBox(south=-90, west=-180, north=90, east=180)
 
@@ -73,8 +74,13 @@ def test_data_has_unrated_places(places):
     assert any(place.rating is None and place.count == 0 for place in places)
 
 
-def test_data_has_no_histogram(places):
-    assert all(place.histogram is None for place in places)
+def test_one_place_has_a_j_shaped_histogram_that_fits_its_rating(places):
+    (polarised,) = (place for place in places if place.histogram is not None)
+    assert polarised.id == "fake-028"
+    assert sum(polarised.histogram) == polarised.count
+    average = sum(stars * n for stars, n in enumerate(polarised.histogram, 1)) / polarised.count
+    assert round(average, 1) == polarised.rating
+    assert place_hints(polarised, None) == [Hint.POLARISED]
 
 
 def test_only_places_inside_the_box(places):

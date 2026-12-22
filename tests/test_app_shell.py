@@ -633,6 +633,42 @@ def test_raising_the_minimum_count_removes_pins_and_rows_without_a_request(app, 
     app.store.set_category(None)
 
 
+def test_the_j_shaped_sample_place_shows_its_hint_and_stays_until_hints_are_hidden(app, counted):
+    """Issue #42, done when: the sample place with a J-shaped histogram shows
+    its hint in row and page and stays in the list by default."""
+    from taberna.places import BoundingBox
+    from taberna.rating.filters import FilterSettings
+    from taberna.window import Window
+
+    win, boxes = counted
+    page = win.main_page
+    try:
+        win.filter_page.set_filters(FilterSettings())
+        page.on_search(BoundingBox(48, 8, 49, 10))
+        _wait(lambda: not page.searching)
+        asked = len(boxes)
+        hinted = [row for row in win.results.rows() if row.hint is not None]
+        assert [row.place.id for row in hinted] == ["fake-028"]
+        assert hinted[0].hint.get_tooltip_text() == "Mostly 1★ and 5★ ratings"
+        polarised = hinted[0].place
+        win.open_place(polarised)
+        assert [row.get_title() for row in win.navigation.get_visible_page().hints.rows] == [
+            "Mostly 1★ and 5★ ratings"
+        ]
+        # Hidden only when the user asks for it: list and pins, no request.
+        win.filter_page.hide_hints.set_active(True)
+        assert polarised not in win.results.places() and win.results.places()
+        assert page.map_view.pins.places() == win.results.places()
+        assert page.filter_button.get_label() == "Filters (1)"
+        assert len(boxes) == asked
+        # A page opened from elsewhere (a favourite's pin) still has the hint.
+        assert win.results.ranked(polarised).hints
+        assert Window(app).filter_page.hide_hints.get_active()
+    finally:
+        win.filter_page.set_filters(FilterSettings())
+        app.store.set_category(None)
+
+
 def test_switching_trust_from_high_to_low_moves_few_perfect_ratings_down(app, counted, monkeypatch):
     """Issue #33, done when: with the sample data, a place with few
     perfect ratings moves down the list and the pins, without a request."""

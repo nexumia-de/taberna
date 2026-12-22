@@ -17,7 +17,9 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 from taberna.places import Place, Position  # noqa: E402
 from taberna.rating import filters  # noqa: E402
 from taberna.rating.filters import RankedPlace  # noqa: E402
+from taberna.rating.hints import Hint  # noqa: E402
 from taberna.ui import place_page  # noqa: E402
+from taberna.ui.hints import hint_text  # noqa: E402
 from taberna.ui.place_page import PlacePage, fact_rows, score_note  # noqa: E402
 
 FULL = Place(
@@ -65,6 +67,28 @@ def test_missing_fields_are_left_out_not_shown_empty():
     assert page.link_button is None
     assert page.directions_button.get_label() == "Directions"
     assert page.facts.get_description() == "Invented sample data, not real places"
+
+
+def test_a_place_without_hints_has_no_hint_group():
+    assert PlacePage(RankedPlace(FULL, 4.4, None), "A").hints is None
+
+
+def test_one_row_per_hint_describes_the_numbers():
+    few = replace(FULL, rating=4.9, count=12, histogram=(0, 0, 0, 1, 11))
+    page = PlacePage(RankedPlace(few, None, None, (Hint.FEW_RATINGS_VERY_HIGH, Hint.MANY_FIVE_STARS)), "A")
+    assert [(row.get_title(), row.get_subtitle()) for row in page.hints.rows] == [
+        ("Only 12 ratings", "A few more can change the average"),
+        ("More 5★ ratings than usual here", "92% of 12 ratings are 5★"),
+    ]
+    assert hint_text(Hint.FEW_RATINGS_VERY_HIGH, replace(few, count=1))[0] == "Only 1 rating"
+    polarised = replace(FULL, count=1540, histogram=(300, 50, 60, 80, 1050))
+    page = PlacePage(RankedPlace(polarised, None, None, (Hint.POLARISED,)), "A")
+    (row,) = page.hints.rows
+    assert row.get_title() == "Mostly 1★ and 5★ ratings"
+    assert row.get_subtitle() == "Of 1,540 ratings, 300 are 1★ and 1,050 are 5★"
+    # Information, not a warning.
+    for style in ("error", "warning", "destructive-action"):
+        assert not row.has_css_class(style) and not page.hints.has_css_class(style)
 
 
 def test_no_score_while_it_is_hidden(monkeypatch):

@@ -3,7 +3,7 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.355, at: 2026-12-22T18:30:00Z }
+generated: { by: claude-code/2.1.355, at: 2026-12-22T18:45:00Z }
 ---
 
 Python, GTK4, libadwaita, libshumate (map, from the toolkit's shared
@@ -69,7 +69,7 @@ src/taberna/
     filters.py           filter settings, sort orders, rank()
     combined.py          combined rating, count and histogram over providers; their score
     merged.py            one Place for the entries of several providers, with the combined values
-    hints.py             suspicion hints (shown in M4)
+    hints.py             suspicion hints of a place or a search
     shares.py            star shares of a histogram and their median over a search
   ui/
     main_page.py         MainPage: header bar, main menu, map with the result list, banners, bottom bar
@@ -78,11 +78,12 @@ src/taberna/
     provider_links.py    a row's link to the provider's page, or a menu of one per provider; the website button
     attribution.py       the label "© OpenStreetMap contributors" with its link
     osm_details.py       what the provider lacks, from OpenStreetMap: when to look it up, the group on the place page
-    result_row.py        ResultRow: name, rating and count, category, distance, attribution, link to the provider (score badge once shown)
+    result_row.py        ResultRow: name, rating and count, category, distance, attribution, hint icon, link to the provider (score badge once shown)
     result_panel.py      the list as a bottom sheet over the map (phone) or a sidebar beside it (wide window)
     place_search.py      PlaceSearchPage: a place by name; choosing one moves the map
     key_request.py       what a search still needs: a provider switched on, a key
-    filters.py           FilterPage: category, minimum rating and count, sort, Reset with Undo
+    filters.py           FilterPage: category, minimum rating and count, sort, hiding places with hints, Reset with Undo
+    hints.py             suspicion hints in words: HintIcon for a row, HintGroup for the place page
     place_page.py        PlacePage: facts without the missing ones, attribution; star, "Open at …" and "Directions" in the bottom bar
     favourite_button.py  the star: add or remove a favourite, Undo toast
     favourite_places.py  what each favourite shows; its details from the last search or fetched by id, in memory only
@@ -421,13 +422,15 @@ next **Search Here**, because it needs a new request. **Open Now** (an
 `AdwSwitchRow`) and **Price** (`ui/price_buttons.py`) also apply at
 once; the window shows them (`FilterPage.set_offered`) only while a
 switched-on provider has `offers_open_now` or `offers_price`, and a
-hidden one does not apply or count (`filters.effective`). Each row's
+hidden one does not apply or count (`filters.effective`). **Hide Places
+With Hints** (off) hides every place with a
+[suspicion hint](rating.md#suspicion-hints). Each row's
 answer keeps its fetch time; a minute timer on the wall clock adds it to
 the row once the answer is 15 minutes old (`ResultList.refresh_hours`).
 
-- Stored as `min_rating`, `min_count`, `min_score`, `sort`, `open_now`
-  and `prices` beside the other settings; a file without them (before
-  #17, or before #34 for the last two) opens with the
+- Stored as `min_rating`, `min_count`, `min_score`, `sort`, `open_now`,
+  `prices` and `hide_hints` beside the other settings; a file without
+  them (before #17, #34 for open now and price, #42 for the last) opens with the
   defaults of [rating maths](rating.md#filters), and a value the app
   cannot use (outside 0–5, unknown sort, a score filter while the score
   is hidden, no price level at all) falls back to its default (`Store.filters`, tested). A
@@ -441,7 +444,7 @@ the row once the answer is 15 minutes old (`ResultList.refresh_hours`).
   search, also those the filters hide (`ResultList.found`).
 - `app.filters` opens the page of the active window (release shot
   `filters`).
-- The button says how many of rating, count and sort differ from the
+- The button says how many settings but the category differ from the
   defaults ("Filters (2)", accent colour); **Reset Filters** at the end
   of the page sets them back, with Undo in a toast. The category is not
   a filter of the shown places, so neither counts nor resets it.
@@ -452,7 +455,7 @@ the row once the answer is 15 minutes old (`ResultList.refresh_hours`).
 view by a tap on the selected row or the selected pin. It takes the
 row's `RankedPlace` (`ResultList.ranked`), so score and distance are the
 ones the list shows and the UI computes nothing; a place without a row
-gets neither. One boxed group: the name as its title, the provider's
+gets neither, but still its suspicion hints. One boxed group: the name as its title, the provider's
 attribution as its description (the provider's terms), and property
 rows Rating ("★ 4.6 of 5"), Ratings, Category, Address and Distance
 (from the own position). A fact the provider did not give is left out,
@@ -461,6 +464,13 @@ Ratings rows. Only once `SCORE_SHOWN`: the score badge beside the title
 and one sentence below the group, "Score corrected for the number of
 ratings", with "; <provider> gives no star distribution" when the place
 has no histogram ([decision](decisions/score-hidden.md)).
+
+A place with [suspicion hints](rating.md#suspicion-hints) gets a second
+group, **About These Ratings**, with one row per hint (`HintGroup`,
+`ui/hints.py`). `RankedPlace.hints` carries them; for a place the
+filters hide, `ResultList.ranked` takes every provider's entry the search
+has and compares with the whole search, and for one outside the search it
+gives only the hints that need no comparison.
 
 The bottom bar (thumb reach) holds "Open at <provider>" (the provider's
 page of the place; left out without a URL) and **Directions**, the
