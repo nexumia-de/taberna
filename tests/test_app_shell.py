@@ -1055,3 +1055,45 @@ def test_a_favourite_the_category_hides_is_on_the_map_and_opens_its_place(app, c
     assert win.main_page.map_view.pins.favourite_places() == []
     assert win.favourites_page.state == "empty"
     assert not win.main_page.map_view.pin_attribution.get_visible()
+
+
+def test_a_place_two_providers_know_appears_once_with_both_ratings_on_its_page(app, keys):
+    """Issue #40, "Done when"."""
+    from taberna.places import BoundingBox, FakeProvider, SecondFakeProvider
+    from taberna.window import Window
+
+    providers = [FakeProvider(), SecondFakeProvider()]
+    for provider in providers:
+        app.store.set_provider_enabled(provider.id, True)
+    with mock.patch.object(app, "providers", providers), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        _zoom_in(win)
+        win.run_search(BoundingBox(-90, -180, 90, 180), "restaurant")
+        _wait(lambda: not win.main_page.searching)
+        pins = win.main_page.map_view.pins
+        assert win.results.places() == pins.places()
+        (place,) = [p for p in pins.places() if "vista" in p.name.lower()]
+        assert place.keys == {("Sample data", "fake-009"), ("Second sample", "second-001")}
+        row = next(r for r in win.results.rows() if r.place == place)
+        row.emit("activated")
+        assert pins.selected == place and row.selected
+        row.emit("activated")
+        page = win.navigation.get_visible_page()
+        assert [r.get_title() for r in page.provider_rows] == ["Sample data", "Second sample"]
+        assert [r.get_subtitle().split("\n")[0] for r in page.provider_rows] == [
+            "★ 4.4 · 3,100 ratings",
+            "★ 4.1 · 860 ratings",
+        ]
+        assert [r.get_subtitle().split("\n")[1] for r in page.provider_rows] == [p.attribution for p in providers]
+        page.star.emit("clicked")
+        (entry,) = app.favourites.entries()
+        assert entry.keys == (("fake", "fake-009"), ("fake-two", "second-001"))
+        # One pin still, now with the star, and one row on the Favourites page.
+        assert pins.favourite_places() == []
+        assert [p.favourite for p in pins if getattr(p, "place", None) == place] == [True]
+        win.favourites_page.rows[0].emit("activated")
+        assert win.navigation.get_visible_page().place == place
+        app.favourites.remove("fake-two", "second-001")
+        win.destroy()
+    for provider in providers:
+        app.store.set_provider_enabled(provider.id, False)

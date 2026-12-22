@@ -4,7 +4,8 @@ user starred, in `favourites.json` in the user data directory.
 Each entry keeps the provider's id, the provider's place id and the time
 it was added, plus only the place fields the provider's terms allow to
 keep (`Provider.favourite_fields`, docs/data-sources.md, "Favourites");
-the rest is fetched again when needed. The file is written atomically.
+the rest is fetched again when needed. A place several providers know is
+one entry with the other providers' ids in `others`. The file is written atomically.
 A file the app cannot read is kept under another name and the list
 starts empty (`problem` says so); a file of a newer version is copied
 aside before it is first overwritten. Logs name ids and counts only.
@@ -25,10 +26,16 @@ from taberna.places.place import Place, Position
 
 log = logging.getLogger("taberna.favourites")
 
-VERSION = 1
+VERSION = 2
+# (provider id, place id)
+Key = tuple[str, str]
 # Steps that turn the data of file version n into version n + 1; a file
 # of an older version runs every step up to VERSION.
-MIGRATIONS: dict[int, Callable[[dict], dict]] = {}
+MIGRATIONS: dict[int, Callable[[dict], dict]] = {
+    # 2 adds the optional "others"; without it an entry has one provider.
+    # The new number makes a version 1 app copy the file aside first.
+    1: lambda data: data,
+}
 # The fields besides the ids that an entry may keep.
 FIELDS = ("name", "position")
 
@@ -41,18 +48,28 @@ class Favourite:
     added: str
     name: str | None = None
     position: Position | None = None
+    # The other providers that know the place, with its id there.
+    others: tuple[Key, ...] = ()
 
     @property
-    def key(self) -> tuple[str, str]:
+    def key(self) -> Key:
         return (self.provider, self.id)
+
+    @property
+    def keys(self) -> tuple[Key, ...]:
+        """Every provider's id of the place, its own first."""
+        return (self.key, *self.others)
 
 
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def favourite(place: Place, provider_id: str, fields: Iterable[str], added: str) -> Favourite:
-    """The entry for `place`, with only the `fields` its provider allows to keep."""
+def favourite(
+    place: Place, provider_id: str, fields: Iterable[str], added: str, others: Iterable[Key] = ()
+) -> Favourite:
+    """The entry for `place`, with only the `fields` its provider allows to
+    keep, and the ids alone of the `others`."""
     fields = set(fields)
     return Favourite(
         provider_id,
@@ -60,6 +77,7 @@ def favourite(place: Place, provider_id: str, fields: Iterable[str], added: str)
         added,
         name=place.name if "name" in fields else None,
         position=Position(*place.position) if "position" in fields else None,
+        others=tuple(others),
     )
 
 
@@ -67,18 +85,30 @@ def _entry(item: object) -> Favourite | None:
     """One entry of the file; None when it lacks the ids."""
     if not isinstance(item, dict):
         return None
-    provider, place_id, added = item.get("provider"), item.get("id"), item.get("added")
-    if not (isinstance(provider, str) and provider and isinstance(place_id, str) and place_id):
+    key, added = _key(item), item.get("added")
+    if key is None:
         return None
+    others = item.get("others")
+    keys = [_key(other) for other in others] if isinstance(others, list) else []
     name = item.get("name")
     position = _position(item.get("position"))
     return Favourite(
-        provider,
-        place_id,
+        *key,
         added if isinstance(added, str) else "",
         name=name if isinstance(name, str) else None,
         position=position,
+        others=tuple(dict.fromkeys(k for k in keys if k is not None and k != key)),
     )
+
+
+def _key(item: object) -> Key | None:
+    """The provider and place id of an entry or of one of its `others`."""
+    if not isinstance(item, dict):
+        return None
+    provider, place_id = item.get("provider"), item.get("id")
+    if not (isinstance(provider, str) and provider and isinstance(place_id, str) and place_id):
+        return None
+    return provider, place_id
 
 
 def _position(value: object) -> Position | None:
@@ -96,6 +126,8 @@ def _item(entry: Favourite) -> dict:
         item["name"] = entry.name
     if entry.position is not None:
         item["position"] = list(entry.position)
+    if entry.others:
+        item["others"] = [{"provider": provider, "id": place_id} for provider, place_id in entry.others]
     return item
 
 
@@ -109,7 +141,9 @@ class Favourites:
         self.clock = clock
         # Set when the file could not be read; the window shows a toast.
         self.problem: str | None = None
-        self._entries: dict[tuple[str, str], Favourite] = {}
+        self._entries: dict[Key, Favourite] = {}
+        # Every entry by each of its keys.
+        self._index: dict[Key, Favourite] = {}
         self._newer: int | None = None
         # Set when an unreadable file could not be moved aside: writing
         # would replace the only copy, so every change fails instead.
@@ -125,10 +159,11 @@ class Favourites:
         return list(self._entries.values())
 
     def contains(self, provider_id: str, place_id: str) -> bool:
-        return (provider_id, place_id) in self._entries
+        return (provider_id, place_id) in self._index
 
     def get(self, provider_id: str, place_id: str) -> Favourite | None:
-        return self._entries.get((provider_id, place_id))
+        """The favourite that has this id of this provider."""
+        return self._index.get((provider_id, place_id))
 
     def connect(self, listener: Callable[[], None]) -> None:
         """Call `listener` after every change that was saved."""
@@ -138,28 +173,37 @@ class Favourites:
         if listener in self._listeners:
             self._listeners.remove(listener)
 
-    def add(self, place: Place, provider_id: str, fields: Iterable[str]) -> Favourite:
-        """Star `place`; raises OSError when the file cannot be written, and then keeps nothing."""
-        key = (provider_id, place.id)
-        if key in self._entries:
-            return self._entries[key]
-        return self.restore(favourite(place, provider_id, fields, self.clock()))
+    def add(
+        self, place: Place, provider_id: str, fields: Iterable[str], others: Iterable[Key] = ()
+    ) -> Favourite:
+        """Star `place`, which the `others` know as well; raises OSError when
+        the file cannot be written, and then keeps nothing."""
+        entry = favourite(place, provider_id, fields, self.clock(), others)
+        self.restore(entry)
+        return next(self._index[key] for key in entry.keys if key in self._index)
 
-    def restore(self, entry: Favourite) -> Favourite:
-        """Put a removed favourite back as it was (Undo); raises OSError like `add`."""
-        if entry.key not in self._entries:
-            self._write({**self._entries, entry.key: entry})
-            log.info("favourite added: %s %s, %d in all", entry.provider, entry.id, len(self._entries))
-        return self._entries[entry.key]
+    def restore(self, *entries: Favourite) -> None:
+        """Put removed favourites back as they were (Undo); raises OSError
+        like `add`. One that is starred again by now is left as it is."""
+        new = {e.key: e for e in entries if not any(key in self._index for key in e.keys)}
+        if new:
+            self._write({**self._entries, **new})
+            for entry in new.values():
+                log.info("favourite added: %s %s, %d in all", entry.provider, entry.id, len(self._entries))
 
     def remove(self, provider_id: str, place_id: str) -> Favourite | None:
         """Unstar a place at once; returns the entry for Undo. Raises OSError like `add`."""
-        key = (provider_id, place_id)
-        entry = self._entries.get(key)
-        if entry is not None:
-            self._write({k: v for k, v in self._entries.items() if k != key})
-            log.info("favourite removed: %s %s, %d in all", provider_id, place_id, len(self._entries))
-        return entry
+        return next(iter(self.remove_all([(provider_id, place_id)])), None)
+
+    def remove_all(self, keys: Iterable[Key]) -> list[Favourite]:
+        """Unstar every favourite that has one of these ids, like `remove`: a
+        place several providers know may have been starred at each of them."""
+        found = {e.key: e for key in keys if (e := self._index.get(key)) is not None}
+        if found:
+            self._write({k: v for k, v in self._entries.items() if k not in found})
+            for entry in found.values():
+                log.info("favourite removed: %s %s, %d in all", entry.provider, entry.id, len(self._entries))
+        return list(found.values())
 
     def _load(self) -> None:
         try:
@@ -174,9 +218,15 @@ class Favourites:
         except Unreadable as error:
             self._keep_unreadable(str(error))
             return
+        first: dict[Key, Favourite] = {}
         for entry in entries:
-            self._entries.setdefault(entry.key, entry)
+            first.setdefault(entry.key, entry)
+        self._set(first)
         log.info("favourites loaded: %d", len(self._entries))
+
+    def _set(self, entries: dict[Key, Favourite]) -> None:
+        self._entries = entries
+        self._index = {other: entry for entry in entries.values() for other in entry.others} | entries
 
     def _parse(self, text: str) -> list[Favourite]:
         try:
@@ -242,6 +292,6 @@ class Favourites:
             tmp.unlink(missing_ok=True)
             raise
         self._newer = None
-        self._entries = entries
+        self._set(entries)
         for listener in self._listeners:
             listener()

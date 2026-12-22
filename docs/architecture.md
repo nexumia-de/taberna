@@ -3,7 +3,7 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.355, at: 2026-12-22T15:00:00Z }
+generated: { by: claude-code/2.1.355, at: 2026-12-22T18:30:00Z }
 ---
 
 Python, GTK4, libadwaita, libshumate (map, from the toolkit's shared
@@ -49,9 +49,10 @@ src/taberna/
     distance.py          distance between two positions (haversine)
     geo_uri.py           the geo: URI (RFC 5870) of a position, for Directions
     provider.py          Provider interface and its errors
-    fake.py              fake provider, answers from fake-places.json
+    fake.py              fake providers, answer from fake-places.json and fake-places-2.json
     fake-places.json     invented sample data, a few dozen places
-    registry.py          the offered providers: Google always, the sample provider with TABERNA_PROVIDER (fake, fake-key)
+    fake-places-2.json   the second sample provider's, some of them the same places
+    registry.py          the offered providers: Google always, the sample providers with TABERNA_PROVIDER (fake, fake-key, fake-two)
     google.py            Google Places (New) Text Search in the visible area (test provider)
     foursquare.py        Foursquare client (not built for now, decisions/google-test-provider.md)
     matching.py          same place across providers: distance and normalised names
@@ -63,11 +64,14 @@ src/taberna/
     trimmed.py           trimmed score from a histogram (waits for a provider)
     filters.py           filter settings, sort orders, rank()
     combined.py          combined rating, count and histogram over providers; their score
+    merged.py            one Place for the entries of several providers, with the combined values
     hints.py             suspicion hints (shown in M4)
     shares.py            star shares of a histogram and their median over a search
   ui/
     main_page.py         MainPage: header bar, main menu, map with the result list, banners, bottom bar
     results.py           ResultList: one group per provider, in the provider's own order; the search's states
+    result_groups.py     ResultGroup: the answers shown together (one provider, or all combinable ones)
+    provider_links.py    a row's link to the provider's page, or a menu of one per provider
     result_row.py        ResultRow: name, rating and count, category, distance, attribution, link to the provider (score badge once shown)
     result_panel.py      the list as a bottom sheet over the map (phone) or a sidebar beside it (wide window)
     place_search.py      PlaceSearchPage: a place by name; choosing one moves the map
@@ -133,8 +137,8 @@ checks this after the providers: without a ready provider the toast
 asks for one first, since zooming in would not help yet.
 
 Each provider's answer replaces its own pins (`map/pins.py`) and its own
-group in the result list (`ui/results.py`); nothing is merged or ranked
-across providers. A failed provider shows a toast with one plain sentence
+group in the result list (`ui/results.py`); only providers whose terms
+allow it share a group ([below](#places-several-providers-know)). A failed provider shows a toast with one plain sentence
 per error kind (`ui/search_errors.py`: "Could not reach Google", "The free
 Google searches for this key are used up"); a refused key is a lasting
 problem, so "Google did not accept the key" shows in the key banner with
@@ -184,6 +188,30 @@ marks the same place's row. A tap on the map
   Between providers the later answer is on top, because their ratings
   are not ranked against each other
   ([decision](decisions/google-test-provider.md)).
+
+# Places several providers know
+
+Issue #40, [decision](decisions/combine-where-allowed.md). The answers of
+all providers with `combinable` share one group of the list
+(`ui/result_groups.py`), rebuilt with each answer; every other provider
+has its own. `rating.merged.merge()` matches the group's answers
+([matching](data-sources.md#matching-the-same-place)) and gives one
+`Place` per place, with the combined rating and count in its own fields
+and each provider's own place in `entries`. List, pins, filters and place
+page treat it like any other place, so the UI computes nothing.
+
+- `Place.sources` are the entries, or the place itself; `Place.keys` the
+  (provider name, id) of each. Selection, the row for a place and the
+  favourites compare these sets, so a place stays the same one when a
+  second provider's answer joins it.
+- The group's id is that of its first provider that answered;
+  `ResultList.groups()` names the providers behind each. `PlacePins`
+  gets the providers that answered, so that a selection kept over a
+  search ends only when none of the place's providers has it any more.
+- A favourite may know a provider that did not answer the last search:
+  its page then shows the favourite's own entries, not only the row's.
+- A place page that is open when a further answer arrives keeps what it
+  shows; opened again it has all providers.
 
 # Provider key
 
@@ -454,8 +482,8 @@ star as they were and says "Could not save Favourites".
 so a second launch that only activates the running app does not touch
 the file) is the only
 place that reads and writes `$XDG_DATA_HOME/taberna/favourites.json`:
-`{"version": 1, "favourites": [{"provider", "id", "added", "name"?,
-"position"?}]}`, keyed by provider id and place id, with only the
+`{"version": 2, "favourites": [{"provider", "id", "added", "name"?,
+"position"?, "others"?: [{"provider", "id"}]}]}`, keyed by provider id and place id, with only the
 fields the provider's terms allow ([data sources](data-sources.md#favourites)).
 It is not the settings store of `phosh_toolkit.settings`: favourites
 are user data, not configuration, and the app must know when the file
@@ -471,7 +499,8 @@ could not be read. Each change is written to a `.tmp` file (mode 600,
   the file is never overwritten: every change says "Could not save
   Favourites" until the next start;
 - an older version runs the steps in `MIGRATIONS` up to `VERSION`
-  (none yet; a test pins that a version 1 file keeps opening);
+  (1 → 2, issue #40: `others` is new and optional, nothing else changes;
+  tests pin that a version 1 file opens and is written with nothing lost);
 - a newer version is read as far as this app understands it and copied
   to `favourites.json.v<n>` before the first write, so a downgrade
   loses nothing (skipped when that file is gone by then);
@@ -480,6 +509,13 @@ could not be read. Each change is written to a `.tmp` file (mode 600,
 
 Logs name provider and place ids and counts only, never names,
 positions or paths.
+
+A place several providers know is one favourite: the provider of its
+first entry, and the ids alone of the `others`. It shows as starred when
+any of its ids is a favourite, and the star then removes every favourite
+with one of them (two, if it was starred at each provider before), Undo
+brings all back. A favourite starred with one id does not gain others by
+itself.
 
 ## Favourites page and pins
 
@@ -504,7 +540,9 @@ provider changed or a tap on the row (`forget_failures`). Each provider
 is asked for one place first and for the others only once it answered,
 so that being offline or a refused key costs one call of the allowance,
 not one per favourite. The favourite keeps its id when the provider
-answers with a renewed one. They stay in memory like search results and
+answers with a renewed one. A favourite with several ids is asked of each
+provider and shows what they gave, combined where allowed; one answer is
+enough. They stay in memory like search results and
 are never written. A provider's `free_details_per_month` (Google: Place
 Details Enterprise, 1,000) is counted in the settings' `searches` under
 `<id>:details` and kept like the search allowance. Without details a row
@@ -536,10 +574,11 @@ only its own places' providers, and only after a search.
    visible box and the chosen category ([search](#search)).
 2. Provider module returns `Place` objects (id, name, position,
    rating 0–5, count, optional histogram, category, url).
-3. `map.pins` and `ui.results` show the same places of a provider, in
-   the provider's own order and apart from the other providers': both
-   take the answer through `places.place.unique`, and a provider's new
-   answer moves its places last on both. A pin and its row select each
+3. `map.pins` and `ui.results` show the same places, group by group: a
+   provider's in its own order, or those of all combinable providers
+   ([several providers](#places-several-providers-know)). Both take them
+   through `places.place.unique`, and a provider's new answer moves its
+   group last on both. A pin and its row select each
    other ([result list](#result-list)).
 4. `rating.filters.rank()` hides and sorts each provider's places by the
    stored filters; the pins show the list's places
@@ -556,12 +595,19 @@ Errors: `NoKey`, `KeyRejected`, `QuotaExceeded`, `NetworkError` and
 `west` is greater than its `east` crosses the 180th meridian. The
 `places` package does not import GTK and never writes results to disk.
 
+A provider says with `combinable` whether its ratings may be combined
+with others' ([above](#places-several-providers-know)); without it they
+are not.
+
 A provider also has an `id`, `requires_key`, `key_help` (`KeyHelp`: text,
 link label and URL) and a blocking `check_key(key)` that makes one cheap
 request.
 
 `TABERNA_PROVIDER=fake-key` selects a fake provider that requires a key
 and accepts only `sample-key` (for tests and screenshots of the key row).
+`TABERNA_PROVIDER=fake-two` selects `fake` and a second one
+(`SecondFakeProvider`, 17 places): 12 are places of the first under
+slightly different names and positions with other ratings, 5 only it knows.
 `TABERNA_PROVIDER=fake` selects the fake provider (`FakeProvider`): no
 network, no key. Its data is invented (35 places around an invented
 town, categories restaurant, cafe, bar, bakery and shop) and has what

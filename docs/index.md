@@ -27,6 +27,7 @@ bundle; shared knowledge is in phosh-toolkit's `docs/`. Changes:
 # Decisions
 
 * [Free providers first; Google as a test provider](decisions/google-test-provider.md) - No paid provider for now; Google Places switchable with the user's own key despite the EEA terms; several providers at once, kept apart; searches only on Search Here, counted against the free allowance. Owner decisions of 2026-12-15.
+* [Ratings are combined only where terms allow it](decisions/combine-where-allowed.md) - Places several providers know show once with a combined rating, only for providers marked combinable; Google stays apart. Firm decision of 2026-12-22.
 * [Own app on libshumate](decisions/own-app.md) - Build a new app instead of forking GNOME Maps or another maps app.
 * [The visible name is Good Places](decisions/visible-name.md) - Code name Taberna stays; users see Good Places. Owner decision of 2026-11-29.
 * [The trimmed score drops only the unusual share](decisions/trim-rule.md) - Not all 1★ and 5★ ratings, only those above the area's median share. Owner decision of 2026-11-30.

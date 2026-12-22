@@ -46,6 +46,11 @@ class Place:
     `open_now` is the provider's answer at search time (None: unknown)
     and `price` its price level from 1 (cheap) to 4 (very expensive),
     None when unknown (docs/rating.md, "Open now and price").
+
+    A place several providers know holds each provider's own place in
+    `entries` and their combined rating, count and histogram in its own
+    fields (`rating/merged.py`); `id`, `name`, `provider` and `url` are
+    then those of its first entry.
     """
 
     id: str
@@ -60,6 +65,17 @@ class Place:
     histogram: tuple[int, int, int, int, int] | None = None
     open_now: bool | None = None
     price: int | None = None
+    entries: tuple["Place", ...] = ()
+
+    @property
+    def sources(self) -> tuple["Place", ...]:
+        """What each provider says about the place: its entries, or itself."""
+        return self.entries or (self,)
+
+    @property
+    def keys(self) -> frozenset[tuple[str, str]]:
+        """(provider name, place id) of every source."""
+        return frozenset((s.provider, s.id) for s in self.sources)
 
     def __post_init__(self):
         if self.rating is not None and not 0 <= self.rating <= 5:
@@ -71,9 +87,9 @@ class Place:
 
 
 def unique(places: Iterable[Place]) -> list[Place]:
-    """One place per id, at its first position, with its last entry.
+    """One place per provider and id, at its first position, with its last entry.
 
     Pins and the result list both show a provider's answer through this,
     so they always hold the same places in the same order.
     """
-    return list({p.id: p for p in places}.values())
+    return list({(p.provider, p.id): p for p in places}.values())

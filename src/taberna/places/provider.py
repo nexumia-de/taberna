@@ -74,6 +74,12 @@ class Provider(Protocol):
     terms allow to keep in the favourites ("name", "position"); empty:
     only the place id (docs/data-sources.md, "Favourites").
 
+    `combinable` says whether its terms allow its ratings to be combined
+    with other providers' (docs/decisions/combine-where-allowed.md). The
+    places of all combinable providers are matched and shown once, with
+    a combined rating; every other provider's stay apart. A provider that
+    does not say so is not combinable.
+
     `details(place_id, cancellable)`, where a provider has it, blocks like
     `search` and returns the one place with that id, or raises
     `PlaceGone` or another `ProviderError`. The favourites use it for what
@@ -90,6 +96,7 @@ class Provider(Protocol):
     offers_open_now: bool
     offers_price: bool
     favourite_fields: tuple[str, ...]
+    combinable: bool
 
     def check_key(self, key: str) -> None:
         """Blocks like `search`; returns when `key` works, else raises

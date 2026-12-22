@@ -3,7 +3,7 @@ type: Concept
 title: Rating maths
 description: Filters, Bayesian score and trimmed score used to rank places, with formulas, defaults and worked examples.
 tags: [rating, score, algorithm]
-generated: { by: claude-code/2.1.330, at: 2026-12-22T17:00:00Z }
+generated: { by: claude-code/2.1.355, at: 2026-12-22T18:30:00Z }
 sources:
   - id: imdb
     resource: https://en.wikipedia.org/wiki/Bayesian_average
@@ -158,7 +158,7 @@ Example (m1 = 0.05, m5 = 0.50): 100 ratings as 30/2/3/5/60 have the raw
 average 3.63; kept are k1 = 5 and k5 = 50, so
 (5 + 4 + 9 + 20 + 250) / 65 = 4.43.
 
-# Several providers (pure module, not shown)
+# Several providers
 
 When several providers report the same place (matching:
 [data sources](data-sources.md#several-providers)), the merged place
@@ -174,6 +174,9 @@ histogram = per-star sum of the histograms of the entries that have one
 - All ratings are already on 0–5 (see "Inputs per place").
 - An entry without a rating or with count 0 is left out of all three;
   without any entry left the place has no rating and count 0.
+- The combined rating is rounded to 6 decimals, so that two providers
+  with exactly the minimum rating of the filter pass it despite binary
+  fractions.
 - The trimmed score of a merged place uses the summed histogram; an
   entry without a histogram adds nothing to it.
 - A place found by one provider keeps exactly its own rating, count and
@@ -189,10 +192,19 @@ Example (m = 4.1, C = 50): provider A 4.8 from 40 ratings, provider B
 4.2 from 1 200 → rating (192 + 5 040) / 1 240 = 4.22, count 1 240,
 score (205 + 5 232) / 1 290 = 4.21. The tests run this example.
 
-Nothing shows a combined value yet: Foursquare's and Tripadvisor's terms
-forbid mixing their ratings with other signals
-([data sources](data-sources.md#several-providers),
-[decision](decisions/score-hidden.md)).
+`src/taberna/rating/merged.py` makes one `Place` of the entries
+(`merged_place()`) with these values, so `rank()` filters, sorts and
+scores it like any other. The entry with the most ratings gives name,
+position and category; address, opening state and price come from the
+first entry that has one. `merge()` does this for a whole search: a
+single answer keeps the provider's order, several have no common one, so
+"provider order" is then the best combined rating first, then the most
+ratings.
+
+Only providers whose terms allow it are combined
+([decision](decisions/combine-where-allowed.md)); the terms of Google,
+Foursquare and Tripadvisor do not
+([data sources](data-sources.md#several-providers)).
 
 # Suspicion hints (pure module, not shown)
 

@@ -208,3 +208,84 @@ def test_a_star_that_cannot_save_says_so_and_stays_off(tmp_path):
 
 def test_without_favourites_there_is_no_star():
     assert PlacePage(RankedPlace(FULL, None, None), "x").star is None
+
+
+def _merged():
+    from taberna.rating import merged_place
+
+    second = replace(FULL, id="s9", rating=4.2, count=3000, provider="Second sample", url="https://example.org/second/s9")
+    return merged_place([FULL, second])
+
+
+ATTRIBUTIONS = {"Sample data": "Invented sample data", "Second sample": "More invented data"}
+
+
+def test_a_place_two_providers_know_shows_both_ratings_below_the_combined_one(monkeypatch):
+    ranked = RankedPlace(_merged(), 4.3, None)
+    page = PlacePage(ranked, "More invented data", attributions=ATTRIBUTIONS)
+    assert fact_rows(ranked)[:2] == [("Combined Rating", "★ 4.3 of 5"), ("Ratings", "4,234 from 2 providers")]
+    assert [(r.get_title(), r.get_subtitle()) for r in page.provider_rows] == [
+        ("Second sample", "★ 4.2 · 3,000 ratings\nMore invented data"),
+        ("Sample data", "★ 4.6 · 1,234 ratings\nInvented sample data"),
+    ]
+    # The links are in the rows, not in the bottom bar as well.
+    assert page.link_button is None
+    with mock.patch.object(place_page.Gtk, "UriLauncher") as launcher:
+        for row in page.provider_rows:
+            assert row.get_activatable_widget() is row.link
+            row.link.emit("clicked")
+    assert [c.kwargs["uri"] for c in launcher.call_args_list] == [
+        "https://example.org/second/s9",
+        "https://example.org/place/f1",
+    ]
+    shown = _toasts(page, monkeypatch)
+    failed = GLib.Error.new_literal(Gio.io_error_quark(), "no handler", Gio.IOErrorEnum.NOT_SUPPORTED)
+    _finish_launch(page, page.provider_rows[1].link, failed)
+    assert shown == ["Could not open Sample data"]
+
+
+def test_the_score_of_a_combined_place_names_no_single_provider(monkeypatch):
+    ranked = RankedPlace(_merged(), 4.3, None)
+    assert PlacePage(ranked, "x").score_badge is None
+    monkeypatch.setattr(filters, "SCORE_SHOWN", True)
+    assert PlacePage(ranked, "x").score_badge.get_label() == "4.3"
+    assert score_note(ranked) == "Score corrected for the number of ratings; no provider gives a star distribution"
+
+
+def test_one_provider_has_no_provider_rows():
+    assert PlacePage(RankedPlace(FULL, None, None), "x").provider_rows == []
+
+
+def test_starring_a_combined_place_keeps_every_providers_id(tmp_path):
+    from taberna.store.favourites import Favourites
+
+    store = Favourites(tmp_path / "favourites.json")
+    page = PlacePage(
+        RankedPlace(_merged(), None, None), "x", store, "fake-two", ("name",), [("fake", "f1")], ATTRIBUTIONS
+    )
+    page.star.emit("clicked")
+    (entry,) = Favourites(store.path).entries()
+    assert entry.keys == (("fake-two", "s9"), ("fake", "f1"))
+    # Found by one provider only, it is still starred.
+    alone = PlacePage(RankedPlace(FULL, None, None), "x", store, "fake")
+    assert alone.star.starred()
+    alone.star.emit("clicked")
+    assert store.entries() == [] and not alone.star.starred()
+    alone.star.undo([entry])
+    assert store.entries() == [entry]
+
+
+def test_a_place_starred_at_both_providers_before_is_unstarred_as_a_whole(tmp_path):
+    from taberna.store.favourites import Favourites
+
+    store = Favourites(tmp_path / "favourites.json")
+    first, second = reversed(_merged().entries)
+    store.add(first, "fake", ())
+    store.add(second, "fake-two", ())
+    page = PlacePage(RankedPlace(_merged(), None, None), "x", store, "fake-two", (), [("fake", "f1")], ATTRIBUTIONS)
+    toasts = []
+    page.star.show_toast = toasts.append
+    page.star.emit("clicked")
+    assert store.entries() == [] and len(toasts) == 1
+    toasts[0].emit("button-clicked")
+    assert len(store) == 2

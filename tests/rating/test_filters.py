@@ -221,10 +221,10 @@ def test_rank_scores_with_the_trust_factor(trust):
 def test_low_trust_moves_few_perfect_ratings_of_the_fake_data_down():
     """Issue #33, done when: switching from High to Low moves a place
     with few perfect ratings down the score order."""
-    from taberna.places.fake import _load
+    from taberna.places import BoundingBox, FakeProvider
 
     # The app searches one category at a time; fake-035 is 5.0 from 12 ratings.
-    restaurants = [p for p in _load() if p.category == "restaurant"]
+    restaurants = FakeProvider().search(BoundingBox(-90, -180, 90, 180), "restaurant")
     position = {
         trust: ids(rank(restaurants, NOTHING, factor=trust.factor)).index("fake-035")
         for trust in Trust

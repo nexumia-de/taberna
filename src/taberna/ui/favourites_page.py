@@ -13,7 +13,8 @@ from taberna.places.place import Place
 from taberna.store.favourites import Favourite
 from taberna.ui.favourite_button import REMOVE_TEXT, REMOVED_TEXT, SAVE_FAILED_TEXT
 from taberna.ui.favourite_places import FAILED_TEXT, LOADING_TEXT, FavouritePlaces, Shown, key_missing_text
-from taberna.ui.result_row import LinkButton, category_name, rating_text
+from taberna.ui.provider_links import provider_link
+from taberna.ui.result_row import category_name, rating_text
 
 TITLE = "Favourites"
 EMPTY_TITLE = "No Favourites"
@@ -21,7 +22,7 @@ EMPTY_TEXT = "Open a place and tap its star to keep it here"
 
 
 def subtitle(shown: Shown) -> str:
-    """"★ 4.6 · 312 ratings · Café" and the provider's attribution below,
+    """"★ 4.6 · 312 ratings · Café" and the providers' attribution below,
     or why the details are missing."""
     if shown.note is not None:
         return shown.note
@@ -32,9 +33,9 @@ def subtitle(shown: Shown) -> str:
     if place.category:
         parts.append(category_name(place.category))
     lines = [" · ".join(parts)]
-    if shown.provider is not None:
-        # The provider's terms: its attribution on every row that shows its data.
-        lines.append(shown.provider.attribution)
+    if shown.attributions:
+        # The providers' terms: their attribution on every row that shows their data.
+        lines.append(" · ".join(dict.fromkeys(shown.attributions)))
     return "\n".join(lines)
 
 
@@ -56,7 +57,7 @@ class FavouriteRow(Adw.ActionRow):
     ) -> None:
         super().__init__(activatable=True)
         self.shown = shown
-        self.link: Gtk.Button | None = None
+        self.link: Gtk.Widget | None = None
         self.add_prefix(Gtk.Image(icon_name="starred-symbolic", accessible_role=Gtk.AccessibleRole.PRESENTATION))
         self._arrow = Gtk.Image(icon_name="go-next-symbolic", accessible_role=Gtk.AccessibleRole.PRESENTATION)
         self.add_suffix(self._arrow)
@@ -76,12 +77,12 @@ class FavouriteRow(Adw.ActionRow):
 
     def update(self, shown: Shown) -> None:
         """New facts of the same favourite."""
-        url = shown.place.url if shown.place is not None else ""
-        if self.link is not None and self.link.url != url:
+        link = provider_link(shown.place) if shown.place is not None else None
+        if self.link is not None and (link is None or self.link.urls != link.urls):
             self.remove(self.link)
             self.link = None
-        if self.link is None and url:
-            self.link = LinkButton(shown.place)
+        if self.link is None and link is not None:
+            self.link = link
             # Before the arrow, as in the result list.
             self.remove(self._arrow)
             self.add_suffix(self.link)
@@ -147,7 +148,7 @@ class FavouritesPage(Adw.NavigationPage):
     def open(self, shown: Shown) -> None:
         """The place page, with what is known; without a position, ask again."""
         if shown.place is not None:
-            self.on_open(shown.place, shown.entry.provider)
+            self.on_open(shown.place, shown.provider_id)
             return
         self.places.forget_failures()
         if not self.places.fetch_missing():

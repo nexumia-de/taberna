@@ -367,7 +367,7 @@ def test_rows_stay_while_details_arrive_and_link_to_the_providers_page(page, wor
     page.refresh()
     assert page.rows == [row]
     assert row.link.get_tooltip_text() == f"Open at {sample.name}"
-    assert row.link.url == linked.url
+    assert row.link.urls == [linked.url]
     link = row.link
     page.refresh()
     assert row.link is link
@@ -418,3 +418,79 @@ def test_a_missing_key_shows_in_the_banner_and_the_row(page, world):
     # Without a position there is no place page to open.
     page.rows[0].emit("activated")
     assert opened == []
+
+
+@pytest.fixture
+def pair(tmp_path, keys):
+    """Two sample providers that share places, and what the second one gives."""
+    from taberna.places import SecondFakeProvider
+
+    first, second = FakeProvider(), SecondFakeProvider()
+    store = Store(tmp_path / "settings.json")
+    for provider in (first, second):
+        store.set_provider_enabled(provider.id, True)
+    favourites = Favourites(tmp_path / "favourites.json")
+    places = FavouritePlaces(
+        favourites, [first, second], keys, store, lambda: store.load().providers, lambda: None
+    )
+    # The same restaurant at both, starred as one.
+    favourites.add(first.details("fake-009"), first.id, first.favourite_fields, [(second.id, "second-001")])
+    return places, favourites, first, second, store
+
+
+def test_a_favourite_of_two_providers_shows_their_combined_rating(pair):
+    places, _favourites, first, second, _store = pair
+    assert places.fetch_missing() == 2
+    _wait(lambda: not places._pending)
+    (shown,) = places.shown()
+    assert len(shown.place.sources) == 2 and shown.place.count == 3960
+    assert shown.attributions == (first.attribution, second.attribution)
+    assert places.attributions() == f"{first.attribution} · {second.attribution}"
+    assert places.pins() == [(first.id, shown.place)]
+    assert places.fetch_missing() == 0
+
+
+def test_a_favourite_of_two_providers_needs_only_one_that_answers(pair):
+    places, _favourites, first, second, store = pair
+    store.set_provider_enabled(first.id, False)
+    assert places.shown()[0].note is None
+    assert places.fetch_missing() == 1
+    _wait(lambda: places.shown()[0].complete)
+    (shown,) = places.shown()
+    # The place page gets the provider the place is from, not the favourite's first.
+    assert (shown.provider_id, shown.place.id) == (second.id, "second-001")
+    assert shown.attributions == (second.attribution,)
+
+
+def test_both_failing_says_why_and_keeps_the_stored_place(pair):
+    places, _favourites, first, second, _store = pair
+    first._error = second._error = NetworkError("offline")
+    places.fetch_missing()
+    _wait(lambda: not places._pending)
+    (shown,) = places.shown()
+    assert shown.note == module.OFFLINE_TEXT and not shown.complete
+    assert (shown.provider_id, shown.place.name) == (first.id, "Trattoria Bellavista")
+
+
+def test_ratings_that_may_not_be_combined_stay_the_first_providers(pair):
+    places, _favourites, first, second, _store = pair
+    second.combinable = False
+    places.fetch_missing()
+    _wait(lambda: not places._pending)
+    (shown,) = places.shown()
+    assert shown.place == first.details("fake-009")
+    assert shown.attributions == (first.attribution,)
+
+
+def test_the_page_names_and_links_both_providers(pair):
+    from taberna.ui.favourites_page import FavouritesPage
+
+    Adw.init()
+    places, *_ = pair
+    page = FavouritesPage(places, lambda *_: None)
+    places.fetch_missing()
+    _wait(lambda: not places._pending)
+    page.refresh()
+    (row,) = page.rows
+    assert row.get_subtitle().startswith("★ 4.3 · 3,960 ratings from 2 providers · Restaurant")
+    assert row.link.urls == [s.url for s in row.shown.place.sources]
