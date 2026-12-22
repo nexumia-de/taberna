@@ -1,39 +1,115 @@
-"""One place: its rating as the provider gives it, the address and a link to the provider."""
+"""One place: name, its rating as the provider gives it, address and
+distance, the provider's attribution, and in the bottom bar "Open at
+<provider>" and "Directions" (a `geo:` URI for a navigation app).
 
-from gi.repository import Adw, GLib, Gtk
+The score badge and the sentence that explains it appear only once
+`SCORE_SHOWN` (docs/decisions/score-hidden.md). A fact the provider did
+not give is left out, not shown empty.
+"""
 
-from taberna.places.place import Place
-from taberna.ui.result_row import category_name, link_title
+from gi.repository import Adw, Gio, GLib, Gtk, Pango
+
+from taberna.places.geo_uri import geo_uri
+from taberna.rating import filters
+from taberna.rating.filters import RankedPlace
+from taberna.ui.result_row import category_name, distance_text, link_title, score_text
+
+DIRECTIONS_FAILED_TEXT = "No app for directions is installed"
+
+
+def fact_rows(ranked: RankedPlace) -> list[tuple[str, str]]:
+    """Title and value of each fact row, without the facts that are missing."""
+    place = ranked.place
+    rows = []
+    if place.rating is not None:
+        rows.append(("Rating", f"★ {place.rating:.1f} of 5"))
+        rows.append(("Ratings", f"{place.count:,}"))
+    if place.category:
+        rows.append(("Category", category_name(place.category)))
+    if place.address.strip():
+        rows.append(("Address", place.address.strip()))
+    if ranked.distance is not None:
+        rows.append(("Distance", distance_text(ranked.distance)))
+    return rows
+
+
+def score_note(ranked: RankedPlace) -> str | None:
+    """The sentence under the facts that says what the score is; None while it is hidden."""
+    if not filters.SCORE_SHOWN:
+        return None
+    note = "Score corrected for the number of ratings"
+    if ranked.place.histogram is None:
+        note += f"; {ranked.place.provider} gives no star distribution"
+    return note
 
 
 class PlacePage(Adw.NavigationPage):
-    def __init__(self, place: Place, attribution: str) -> None:
+    def __init__(self, ranked: RankedPlace, attribution: str) -> None:
+        place = ranked.place
         super().__init__(title=place.name, tag="place")
         self.place = place
+        self.directions_uri = geo_uri(place.position)
         page = Adw.PreferencesPage()
-        facts = Adw.PreferencesGroup(title=GLib.markup_escape_text(place.name), description=attribution)
-        rating = f"★ {place.rating:.1f} of 5" if place.rating is not None else "No rating"
-        for title, value in (
-            ("Rating", rating),
-            ("Ratings", f"{place.count:,}"),
-            ("Category", category_name(place.category)),
-            ("Address", place.address or "Unknown"),
-        ):
+        # The provider's terms: its attribution wherever its data is shown.
+        self.facts = Adw.PreferencesGroup(
+            title=GLib.markup_escape_text(place.name), description=GLib.markup_escape_text(attribution)
+        )
+        self.score_badge: Gtk.Label | None = None
+        score = score_text(ranked)
+        if score is not None:
+            self.score_badge = Gtk.Label(
+                label=score,
+                css_classes=["taberna-score", "heading", "numeric"],
+                valign=Gtk.Align.CENTER,
+                tooltip_text="Score",
+            )
+            self.facts.set_header_suffix(self.score_badge)
+        self.rows: list[Adw.ActionRow] = []
+        for title, value in fact_rows(ranked):
             row = Adw.ActionRow(title=title, subtitle=GLib.markup_escape_text(value), subtitle_selectable=True)
             row.add_css_class("property")
-            facts.add(row)
-        page.add(facts)
+            self.facts.add(row)
+            self.rows.append(row)
+        page.add(self.facts)
+        note = score_note(ranked)
+        if note is not None:
+            page.add(Adw.PreferencesGroup(description=GLib.markup_escape_text(note)))
+
+        # Thumb reach: both ways out of the app in the bottom bar.
+        # Not homogeneous: "Open at <provider>" takes the room "Directions" leaves at 360 px.
+        bar = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6, margin_start=12, margin_end=12)
+        self.link_button: Gtk.Button | None = None
         if place.url:
-            links = Adw.PreferencesGroup()
-            self.link = Adw.ActionRow(title=link_title(place.provider), activatable=True)
-            self.link.add_suffix(Gtk.Image(icon_name="adw-external-link-symbolic"))
-            self.link.connect("activated", self._on_link)
-            links.add(self.link)
-            page.add(links)
-        view = Adw.ToolbarView(content=page)
+            self.link_button = Gtk.Button(
+                child=Gtk.Label(label=link_title(place.provider), ellipsize=Pango.EllipsizeMode.END),
+                height_request=44,
+                hexpand=True,
+                tooltip_text=link_title(place.provider),
+            )
+            self.link_button.connect("clicked", self._launch, place.url, f"Could not open {place.provider}")
+            bar.append(self.link_button)
+        self.directions_button = Gtk.Button(
+            label="Directions", height_request=44, hexpand=True, css_classes=["suggested-action"]
+        )
+        self.directions_button.connect("clicked", self._launch, self.directions_uri, DIRECTIONS_FAILED_TEXT)
+        bar.append(self.directions_button)
+        bar_clamp = Adw.Clamp(child=bar, maximum_size=480)
+
+        self.toasts = Adw.ToastOverlay(child=page)
+        view = Adw.ToolbarView(content=self.toasts)
         view.add_top_bar(Adw.HeaderBar())
+        view.add_bottom_bar(bar_clamp)
         self.set_child(view)
 
-    def _on_link(self, row: Adw.ActionRow) -> None:
-        Gtk.UriLauncher(uri=self.place.url).launch(row.get_root(), None, None, None)
+    def _launch(self, button: Gtk.Button, uri: str, failed_text: str) -> None:
+        def finished(launcher: Gtk.UriLauncher, result: Gio.AsyncResult) -> None:
+            try:
+                launcher.launch_finish(result)
+            except GLib.Error as error:
+                if not (
+                    error.matches(Gtk.DialogError.quark(), Gtk.DialogError.DISMISSED)
+                    or error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED)
+                ):
+                    self.toasts.add_toast(Adw.Toast(title=failed_text))
 
+        Gtk.UriLauncher(uri=uri).launch(button.get_root(), None, finished)
