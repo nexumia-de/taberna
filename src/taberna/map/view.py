@@ -7,6 +7,7 @@ gi.require_version("Shumate", "1.0")
 from gi.repository import GLib, GObject, Gtk, Shumate  # noqa: E402
 
 from taberna.map import tiles  # noqa: E402
+from taberna.map.fit import fit_zoom  # noqa: E402
 from taberna.map.own_marker import AccuracyCircle, OwnMarker  # noqa: E402
 from taberna.map.pins import PlacePins  # noqa: E402
 from taberna.map.state import MAX_ZOOM, MIN_ZOOM, ViewState, ViewStore  # noqa: E402
@@ -146,6 +147,29 @@ class MapView(Gtk.Box):
         """Glide to the position, zoomed in to at least `LOCATE_ZOOM`."""
         zoom = max(self.simple_map.get_viewport().get_zoom_level(), LOCATE_ZOOM)
         self.simple_map.get_map().go_to_full(latitude, longitude, zoom)
+
+    def show_area(
+        self, latitude: float, longitude: float, area: BoundingBox | None, searchable: bool = False
+    ) -> None:
+        """Glide to a found place, zoomed so that an area of its size fills the
+        map; `searchable` zooms in to at least `SEARCH_ZOOM`, so that Search
+        Here works at once in a large city (its edges may then be cut off)."""
+        widget = self.simple_map.get_map()
+        if widget.get_width() > 0 and widget.get_height() > 0:
+            zoom = fit_zoom(area, widget.get_width(), widget.get_height())
+            if searchable:
+                zoom = max(zoom, SEARCH_ZOOM)
+            widget.go_to_full(latitude, longitude, zoom)
+            return
+
+        def when_laid_out(*_):
+            # Not laid out yet (the page was never shown): wait for its first frame.
+            if widget.get_width() <= 0 or widget.get_height() <= 0:
+                return GLib.SOURCE_CONTINUE
+            self.show_area(latitude, longitude, area, searchable)
+            return GLib.SOURCE_REMOVE
+
+        widget.add_tick_callback(when_laid_out)
 
     def state(self) -> ViewState:
         viewport = self.simple_map.get_viewport()

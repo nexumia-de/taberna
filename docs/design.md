@@ -86,6 +86,12 @@ Re-check these numbers when the accent or the libadwaita version changes.
   the place's name (cut after about 18 characters), so that the first tap
   already says which place it is; a second tap opens the page, a tap on
   the map elsewhere unselects it.
+- **Search Places**: pushed page from the search button
+  (`system-search-symbolic`) at the start of the main header bar; the
+  search entry is its header bar title and has the focus. Results are
+  one boxed list (name, rest of the address) with
+  "© OpenStreetMap contributors" below; a tap goes back to the map and
+  moves it there.
 - **Filters**: pushed page with category, minimum rating (stepped
   slider 3.0–4.8), minimum count (0, 10, 20, 50, 100, 500), open now,
   sort (provider order, rating, count, distance; score only once it is
@@ -94,8 +100,8 @@ Re-check these numbers when the accent or the libadwaita version changes.
   shown), raw rating and count, histogram if available, address, hours,
   distance, buttons "Open at <provider>", "Directions" (`geo:`) and
   "Open in Google Maps", favourite toggle.
-- **Preferences**: provider and key, confidence weight (once the score
-  is shown), style.
+- **Preferences**: provider and key, the place search server,
+  confidence weight (once the score is shown), style.
 
 Desktop width: `AdwBreakpoint` shows the list as a sidebar beside the
 map instead of the bottom sheet.

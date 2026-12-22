@@ -29,11 +29,13 @@ the list with the files (issue #64).
 src/taberna/
   __main__.py            entry point
   config.py.in           APP_ID and BUILD_LABEL, written by meson
-  application.py         Adw.Application, actions (preferences, about, report-problem), style sheet
+  application.py         Adw.Application, actions (preferences, about, report-problem), style sheet, Ctrl+F
+  fetch.py               one blocking HTTP request with the app's user agent (providers, place search)
   window.py              main window: one AdwNavigationView, header bar, main menu, map, offline banner, bottom bar
   map/
     __init__.py
-    view.py              MapView: Shumate.SimpleMap, attribution, position kept over a restart
+    view.py              MapView: Shumate.SimpleMap, attribution, position kept over a restart, glide to a found place
+    fit.py               the zoom at which an area fills the map (Web Mercator)
     tiles.py             the OSM raster source
     tile_loading.py      TileLoading: has libshumate look at a resting map's tiles again
     downloader.py        tile download with the app's user agent and a disk cache; reports ok or failed
@@ -52,6 +54,7 @@ src/taberna/
     google.py            Google Places (New) Text Search in the visible area (test provider)
     foursquare.py        Foursquare client (not built for now, decisions/google-test-provider.md)
     matching.py          same place across providers: distance and normalised names
+    nominatim.py         place search by name: request, answer, one request a second, answers kept in memory
     search.py            Search: every switched-on provider in its own worker, results per provider, free allowance, cancel
   rating/
     __init__.py          public functions
@@ -63,15 +66,17 @@ src/taberna/
     shares.py            star shares of a histogram and their median over a search
   ui/
     results.py           ResultsPage: one group per provider, in the provider's own order
+    place_search.py      PlaceSearchPage: a place by name; choosing one moves the map
+    key_request.py       what a search still needs: a provider switched on, a key
     filters.py           filter page
     place_page.py        PlacePage: rating, count, category, address, link to the provider
-    preferences.py       Preferences dialog: provider switches with free searches left, a key group per switched-on provider, style row
+    preferences.py       Preferences dialog: provider switches with free searches left, a key group per switched-on provider, place search server, style row
     provider_key.py      the provider key group: enter, check, keep, remove with Undo
     about.py             About dialog: version and build label, links, release notes
   store/
     keys.py              the provider keys in the keyring (phosh_toolkit.keyring)
     favourites.py        favourites (JSON in user data dir)
-    settings.py          the app's settings: JSON store of phosh_toolkit.settings (style, providers, category, searches)
+    settings.py          the app's settings: JSON store of phosh_toolkit.settings (style, providers, category, searches, place search server)
     usage.py             searches per provider and month (free allowance)
 tests/                   pytest, run by the `test` job (README: Tests)
   rating/                unit tests for every formula
@@ -255,6 +260,25 @@ once the map is shown and after each move or new source. The gap of 50 ms
 counts from the end of libshumate's idle callback: slow frames hold that
 callback up, and looks counted in frames were used up before it ran
 (issue #93). It can go when libshumate no longer loses the check.
+
+# Place search
+
+The search button at the start of the main header bar (and Ctrl+F,
+`win.search-places`) pushes **Search Places**, a page whose header bar
+is a search entry; it takes the focus, since typing is the page's only
+job. Enter asks Nominatim in a worker (`phosh_toolkit.tasks`) and shows
+the places as one boxed list with the OpenStreetMap attribution below,
+or a status page (hint, no places, failure). A new search or leaving the
+page cancels the running one. A tap on a place pops back to the map and
+`MapView.show_area` glides there, zoomed so that the place's bounding
+box fills the map (`map/fit.py`, street level without one). The place's
+own position stays in the middle, not the middle of its box: Hamburg's
+box reaches to an island in the North Sea. A city or town
+(`FoundPlace.settlement`) opens at `SEARCH_ZOOM` or closer, so that
+**Search Here** works at once also in Berlin. A map that
+was never laid out waits for its first frame. It does not start a
+rating search: that stays on **Search Here**, which costs allowance.
+Rules of the server: [data sources](data-sources.md#place-search-nominatim).
 
 # Own location
 

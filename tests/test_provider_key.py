@@ -289,9 +289,9 @@ def test_main_page_without_a_key_asks_for_it_with_a_button_to_the_preferences(ke
 
 
 def test_the_request_without_a_provider_is_one_sentence_without_a_period(keys):
-    from taberna import window
+    from taberna.ui import key_request
 
-    assert window.request_text([], keys) == "Switch on a rating provider to search"
+    assert key_request.request_text([], keys) == "Switch on a rating provider to search"
 
 
 def test_main_page_shows_no_error_without_a_key(keys, provider):
@@ -306,12 +306,12 @@ def test_main_page_shows_no_error_without_a_key(keys, provider):
 
 @pytest.mark.parametrize("provider", [None, FakeProvider()], ids=["none", "no key needed"])
 def test_main_page_asks_for_no_key_where_none_is_needed(keys, provider):
-    from taberna import window
+    from taberna.ui import key_request
 
-    assert not window.needs_key(provider, keys)
+    assert not key_request.needs_key(provider, keys)
 
 
 def test_main_page_asks_for_no_key_before_the_keyring_answered(keys, provider):
-    from taberna import window
+    from taberna.ui import key_request
 
-    assert not window.needs_key(provider, keys)
+    assert not key_request.needs_key(provider, keys)

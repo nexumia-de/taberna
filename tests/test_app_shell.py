@@ -1,5 +1,6 @@
 """The app shell: actions, main menu, About dialog and Preferences dialog."""
 
+import json
 import threading
 import time
 from pathlib import Path
@@ -504,3 +505,81 @@ def test_the_main_page_fits_a_phone_with_every_category(category):
     # 360 px is the phone; the margin covers wider fonts (CI's screenshots
     # of v0.2.0 overflowed with a bar that measured 288 px here).
     assert minimum <= 300
+
+
+MARIENPLATZ = {
+    "lat": "48.1371436",
+    "lon": "11.5753989",
+    "name": "Marienplatz",
+    "display_name": "Marienplatz, Altstadt-Lehel, München, Deutschland",
+    "boundingbox": ["48.1321436", "48.1421436", "11.5703989", "11.5803989"],
+}
+
+
+def test_the_header_button_and_ctrl_f_open_the_page_once(app):
+    from taberna.window import Window
+
+    win = Window(app)
+    assert app.get_accels_for_action("win.search-places") == ["<Control>f"]
+    win.activate_action("win.search-places", None)
+    win.activate_action("win.search-places", None)
+    assert win.navigation.get_visible_page() is win.place_search
+    assert win.navigation.get_navigation_stack().get_n_items() == 2
+
+
+def test_choosing_a_place_goes_back_to_the_map_and_moves_it_there(app):
+    from taberna.places import nominatim
+    from taberna.window import Window
+
+    win = Window(app)
+    win.set_default_size(360, 720)
+    win.present()
+    win.place_search.geocoder = nominatim.Geocoder(
+        lambda url, headers, cancellable: (200, json.dumps([MARIENPLATZ]).encode())
+    )
+    win.activate_action("win.search-places", None)
+    win.place_search.search("Marienplatz")
+    _wait(lambda: win.place_search.state == "results")
+    win.place_search.list.emit("row-activated", win.place_search.list.get_row_at_index(0))
+    assert win.navigation.get_visible_page() is win.main_page
+    viewport = win.main_page.map_view.simple_map.get_viewport()
+    # The area of Marienplatz (about 700 m) fills the phone: street level, not the city.
+    _wait(
+        lambda: abs(viewport.get_latitude() - 48.1371) < 0.0005
+        and abs(viewport.get_longitude() - 11.5754) < 0.0005
+        and viewport.get_zoom_level() > 13,
+        10,
+    )
+    win.destroy()
+
+
+def test_a_large_city_opens_close_enough_for_search_here(app):
+    from taberna.places.nominatim import FoundPlace
+    from taberna.places.place import BoundingBox
+    from taberna.window import Window
+
+    # Berlin's own area fills a phone at zoom 9.3, where Search Here only says "Zoom in to search".
+    area = BoundingBox(south=52.338, west=13.088, north=52.676, east=13.761)
+    berlin = FoundPlace("Berlin", "Deutschland", 52.5174, 13.3951, area, settlement=True)
+    win = Window(app)
+    win.set_default_size(360, 720)
+    win.present()
+    map_view = win.main_page.map_view
+    viewport = map_view.simple_map.get_viewport()
+    viewport.set_zoom_level(4)
+    win.activate_action("win.search-places", None)
+    win.go_to_place(berlin)
+    _wait(lambda: abs(viewport.get_latitude() - 52.5174) < 0.0005 and map_view.can_search(), 10)
+    assert viewport.get_zoom_level() < 11
+    win.destroy()
+
+
+def test_escape_in_the_search_entry_goes_back_to_the_map(app):
+    from taberna.window import Window
+
+    win = Window(app)
+    win.present()
+    win.activate_action("win.search-places", None)
+    win.place_search.entry.emit("stop-search")
+    assert win.navigation.get_visible_page() is win.main_page
+    win.destroy()
