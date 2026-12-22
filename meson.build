@@ -27,6 +27,7 @@ python.install_sources(
   'src/taberna/map/own_marker.py',
   'src/taberna/map/pins.py',
   'src/taberna/map/state.py',
+  'src/taberna/map/tile_loading.py',
   'src/taberna/map/tiles.py',
   'src/taberna/map/view.py',
   subdir: 'taberna/map',
