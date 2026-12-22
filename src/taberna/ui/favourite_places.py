@@ -9,7 +9,9 @@ last search where it found the place, else fetched by id
 when the page opens and after a search. Fetched places stay in memory
 for this run only, like search results, and each favourite is fetched
 at most once per run unless it failed for lack of a connection or a key,
-or the user asks again (`forget_failures`).
+or the user asks again (`forget_failures`). A favourite with the ids of
+several providers is asked of each of them and shows their combined
+rating, like the result list (`rating/merged.py`).
 """
 
 import logging
@@ -29,8 +31,9 @@ from taberna.places.provider import (
     QuotaExceeded,
     SearchCancelled,
 )
+from taberna.rating.merged import merged_place
 from taberna.store import usage
-from taberna.store.favourites import Favourite, Favourites
+from taberna.store.favourites import Favourite, Favourites, Key
 from taberna.ui.key_request import needs_key, ready
 
 log = logging.getLogger("taberna.favourites")
@@ -40,8 +43,6 @@ OFFLINE_TEXT = "Details need a connection"
 FAILED_TEXT = "Details not available"
 UNKNOWN_PROVIDER_TEXT = "Its provider is no longer offered"
 
-# (provider id, place id), as `Favourite.key`.
-Key = tuple[str, str]
 # Why a favourite has no details: "offline", "key" (none yet), "refused"
 # (the key), "quota" (the provider's own limit), "allowance" (the free
 # calls the app keeps to), "gone" or "failed".
@@ -80,10 +81,12 @@ def usage_id(provider_id: str) -> str:
 class Shown:
     """One favourite as the page and the map show it.
 
-    `place` is what the provider gave in this run, else a place made of
+    `place` is what its providers gave in this run, else a place made of
     the stored name and position; None when not even the position is
-    known. `complete` says the place came from the provider. `note` says
-    why details are missing, None when nothing is.
+    known. `provider_id` is the provider of the place's first source and
+    `attributions` name every provider whose data it shows. `complete`
+    says the place came from a provider. `note` says why details are
+    missing, None when nothing is, and `provider` whom it is about.
     """
 
     entry: Favourite
@@ -92,6 +95,8 @@ class Shown:
     title: str
     note: str | None
     complete: bool
+    provider_id: str
+    attributions: tuple[str, ...] = ()
 
 
 def stored_place(entry: Favourite, provider: Provider | None, title: str) -> Place | None:
@@ -148,12 +153,12 @@ class FavouritePlaces:
                 self._places[(provider_id, place.id)] = place
                 self._failed.pop((provider_id, place.id), None)
 
-    def place(self, entry: Favourite) -> Place | None:
-        """The provider's place for the favourite in this run, None when not known."""
+    def _found(self, key: Key) -> Place | None:
+        """What the provider said about this place in this run, None when not known."""
         # The last search first: it is newer than what an earlier one or a fetch gave.
-        found = self._latest.get(entry.provider, {}).get(entry.id) or self._places.get(entry.key)
+        found = self._latest.get(key[0], {}).get(key[1]) or self._places.get(key)
         if found is not None:
-            self._places[entry.key] = found
+            self._places[key] = found
         return found
 
     def shown(self) -> list[Shown]:
@@ -164,27 +169,41 @@ class FavouritePlaces:
 
     def pins(self) -> list[tuple[str, Place]]:
         """(provider id, place) of every favourite whose position is known."""
-        return [(s.entry.provider, s.place) for s in self.shown() if s.place is not None]
+        return [(s.provider_id, s.place) for s in self.shown() if s.place is not None]
 
     def attributions(self) -> str:
         """The attribution of every provider whose data the pins show."""
-        return " · ".join(dict.fromkeys(s.provider.attribution for s in self.shown() if s.complete and s.provider))
+        return " · ".join(dict.fromkeys(text for s in self.shown() for text in s.attributions))
 
     def _shown(self, entry: Favourite, enabled: set[str]) -> Shown:
+        found = [(self.provider(key[0]), key[0], p) for key in entry.keys if (p := self._found(key)) is not None]
+        if len(found) > 1:
+            # Together only what the providers' terms allow to combine.
+            found = [f for f in found if getattr(f[0], "combinable", False)] or found[:1]
+        if found:
+            place = merged_place([p for _provider, _id, p in found])
+            provider, provider_id, _ = next(f for f in found if f[2] is place.sources[0])
+            attributions = tuple(p.attribution for p, _id, _place in found if p is not None)
+            return Shown(entry, provider, place, place.name, None, True, provider_id, attributions)
         provider = self.provider(entry.provider)
-        place = self.place(entry)
-        if place is not None:
-            return Shown(entry, provider, place, place.name, None, True)
         if entry.name:
             title = entry.name
         elif provider is not None:
             title = f"Place from {provider.name}"
         else:
             title = "Unknown place"
-        note = self._note(entry, provider, enabled)
-        return Shown(entry, provider, stored_place(entry, provider, title), title, note, False)
+        place = stored_place(entry, provider, title)
+        about = self._note_key(entry, enabled)
+        provider = self.provider(about[0])
+        return Shown(entry, provider, place, title, self._note(about, provider, enabled), False, entry.provider)
 
-    def _note(self, entry: Favourite, provider: Provider | None, enabled: set[str]) -> str | None:
+    def _note_key(self, entry: Favourite, enabled: set[str]) -> Key:
+        """The id the note is about: one being fetched, else the first of a
+        provider that is switched on, else the first."""
+        on = [key for key in entry.keys if key[0] in enabled and self.provider(key[0]) is not None]
+        return next((key for key in on if key in self._pending), next(iter(on), entry.key))
+
+    def _note(self, key: Key, provider: Provider | None, enabled: set[str]) -> str | None:
         if provider is None:
             return UNKNOWN_PROVIDER_TEXT
         # Before the key: a switched-off provider needs none.
@@ -192,9 +211,9 @@ class FavouritePlaces:
             return switched_off_text(provider)
         if needs_key(provider, self.keys):
             return key_missing_text(provider)
-        if entry.key in self._pending:
+        if key in self._pending:
             return LOADING_TEXT
-        reason = self._failed.get(entry.key)
+        reason = self._failed.get(key)
         if reason == "offline":
             return OFFLINE_TEXT
         if reason == "refused":
@@ -209,27 +228,26 @@ class FavouritePlaces:
 
     def fetch_missing(self) -> int:
         """Ask the providers for every favourite still without details;
-        returns how many are being fetched now.
+        returns how many ids are being fetched now.
 
         Each provider is asked for one place first and for the others only
         once it answered: without a connection or with a refused key a long
         list costs one call of the free allowance, not one per favourite."""
         enabled = set(self.enabled())
         waiting: dict[str, list[Key]] = {}
-        for entry in self.favourites.entries():
-            key = entry.key
-            if key in self._pending or self.place(entry) is not None:
+        for key in (key for entry in self.favourites.entries() for key in entry.keys):
+            if key in self._pending or self._found(key) is not None:
                 continue
             if self._failed.get(key, "offline") not in ASKED_AGAIN:
                 continue
-            if self._askable(entry.provider, enabled):
-                waiting.setdefault(entry.provider, []).append(key)
+            if self._askable(key[0], enabled):
+                waiting.setdefault(key[0], []).append(key)
         started = 0
         for first, *rest in waiting.values():
             if self._ask(first, rest):
                 started += 1 + len(rest)
         if started:
-            log.info("fetching details of %d favourites", started)
+            log.info("fetching details of %d ids", started)
         if waiting:
             self.on_change()
         return started
@@ -283,8 +301,7 @@ class FavouritePlaces:
         """The favourites that waited for the first answer, which failed for `reason`."""
         self._pending.difference_update(rest)
         # A search may have found some of them, or the user removed them, meanwhile.
-        entries = [entry for key in rest if (entry := self.favourites.get(*key)) is not None]
-        rest = [entry.key for entry in entries if self.place(entry) is None]
+        rest = [key for key in rest if self.favourites.contains(*key) and self._found(key) is None]
         if not rest or not self._askable(rest[0][0], set(self.enabled())):
             return
         if reason in STOPS:

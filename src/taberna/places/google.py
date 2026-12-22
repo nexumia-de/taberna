@@ -85,6 +85,8 @@ class GoogleProvider:
     offers_price = True
     # "The place ID … is exempt from the caching restrictions"; nothing else.
     favourite_fields: tuple[str, ...] = ()
+    # Its ratings stay apart (docs/decisions/google-test-provider.md).
+    combinable = False
     # Searches with ratings that cost nothing each month (Enterprise SKU).
     free_searches_per_month = 1000
     # Place Details with the rating fields (Enterprise SKU), a separate allowance.

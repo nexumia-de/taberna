@@ -3,7 +3,7 @@ type: Concept
 title: Design
 description: Taberna's screens at 360×720, accent colour and attribution placement.
 tags: [design, ui]
-generated: { by: claude-code/2.1.355, at: 2026-12-22T16:00:00Z }
+generated: { by: claude-code/2.1.355, at: 2026-12-22T18:30:00Z }
 sources:
   - id: gtk-accents
     resource: https://github.com/nexumia-de
@@ -101,6 +101,9 @@ category moved from the bar to the Filters page):
   one boxed list (name, rest of the address) with
   "© OpenStreetMap contributors" below; a tap goes back to the map and
   moves it there.
+  A place several providers know is one row and one pin: "★ 4.2 · 1,240
+  ratings from 2 providers", every provider's attribution, and the link
+  button opens a menu with one link per provider.
 - **Filters**: pushed page from the text button **Filters** at the
   start of the bottom bar ("Filters (2)" in the accent colour when two
   settings differ from the defaults). Category ("Applies with the next
@@ -117,7 +120,11 @@ category moved from the bar to the Filters page):
 - **Place**: pushed page with name, score badge (once the score is
   shown), raw rating and count, histogram if available, address, hours,
   distance, buttons "Open at <provider>", "Directions" (`geo:`) and
-  "Open in Google Maps", favourite toggle.
+  "Open in Google Maps", favourite toggle. A place several providers know:
+  "Combined Rating" and "Ratings: 1,240 from 2 providers", then the group
+  "Ratings by Provider" with one row each (its rating and count, its
+  attribution, the link to its page); the bottom bar then has only the
+  star and "Directions".
 - **Favourites**: pushed page from **Favourites**, the first entry of
   the main menu. One boxed list sorted by name: a star, the name, rating,
   count and category with the provider's attribution below, or why

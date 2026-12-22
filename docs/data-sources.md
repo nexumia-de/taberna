@@ -414,9 +414,11 @@ under the same terms as its ratings (test provider only,
 
 # Several providers
 
-Providers are queried in parallel (#37) and their entries matched to
-places (below); showing each provider's rating and a combined score
-weighted by count is later. Foursquare's terms forbid mixing its rating
+Providers are queried in parallel (#37). The entries of those whose terms
+allow it (`Provider.combinable`) are matched to places (below) and shown
+once, with each provider's rating and the combined one
+([decision](decisions/combine-where-allowed.md)); today these are only
+the sample providers. Foursquare's terms forbid mixing its rating
 with other signals (see above), so a combined score including Foursquare is
 not allowed without Foursquare's written consent; Google's terms forbid
 Google data on this map at all, and Tripadvisor's Master Terms forbid

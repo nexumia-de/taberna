@@ -42,7 +42,7 @@ def test_a_starred_place_is_still_starred_after_a_restart(path):
 
 def test_only_the_fields_the_terms_allow_are_kept(path):
     _open(path).add(PLACE, "google", ())
-    assert _file(path) == {"version": 1, "favourites": [{"provider": "google", "id": "p1", "added": ADDED}]}
+    assert _file(path) == {"version": 2, "favourites": [{"provider": "google", "id": "p1", "added": ADDED}]}
     assert "Café Rosa" not in path.read_text(encoding="utf-8")
 
 
@@ -192,21 +192,35 @@ def test_a_file_of_format_version_1_opens(path):
     ]
 
 
-def test_a_file_of_an_older_version_is_migrated_and_written_in_the_new_one(path, monkeypatch):
-    # The mechanism a version 2 will use: every step from the file's version up.
+def test_a_version_1_file_is_written_in_version_2_with_nothing_lost(path):
+    path.parent.mkdir(parents=True)
+    rows = [
+        {"provider": "google", "id": "g1", "added": ADDED},
+        {"provider": "fake", "id": "p9", "added": ADDED, "name": "Zur Post", "position": [48.2, 11.6]},
+    ]
+    path.write_text(json.dumps({"version": 1, "favourites": rows}), encoding="utf-8")
+    store = _open(path)
+    store.add(PLACE, "fake", (), [("fake-two", "s1")])
+    data = _file(path)
+    assert data["version"] == 2 and data["favourites"][:2] == rows
+    assert [e.id for e in _open(path).entries()] == ["g1", "p9", "p1"]
+
+
+def test_a_file_of_an_older_version_runs_every_step_up_to_the_new_one(path, monkeypatch):
+    # The mechanism a version 3 will use.
     path.parent.mkdir(parents=True)
     path.write_text(json.dumps({"version": 1, "favourites": [{"provider": "fake", "id": "p9"}]}), encoding="utf-8")
 
-    def to_2(data):
+    def to_3(data):
         items = [{**item, "added": item.get("added") or "unknown"} for item in data["favourites"]]
-        return {"version": 2, "favourites": items}
+        return {"version": 3, "favourites": items}
 
-    monkeypatch.setattr(module, "VERSION", 2)
-    monkeypatch.setattr(module, "MIGRATIONS", {1: to_2})
+    monkeypatch.setattr(module, "VERSION", 3)
+    monkeypatch.setattr(module, "MIGRATIONS", {**module.MIGRATIONS, 2: to_3})
     store = _open(path)
     assert store.entries() == [Favourite("fake", "p9", "unknown")]
     store.add(PLACE, "fake", ())
-    assert _file(path)["version"] == 2
+    assert _file(path)["version"] == 3
     assert [e.id for e in _open(path).entries()] == ["p9", "p1"]
 
 
@@ -219,7 +233,7 @@ def test_a_file_of_a_newer_version_is_read_and_copied_aside_before_it_is_written
     assert store.contains("fake", "p9")
     store.add(PLACE, "fake", ())
     assert json.loads((path.parent / "favourites.json.v7").read_text(encoding="utf-8")) == newer
-    assert _file(path)["version"] == 1
+    assert _file(path)["version"] == 2
 
 
 def test_a_newer_file_gone_before_the_first_write_does_not_block_saving(path):
@@ -256,3 +270,60 @@ def test_listeners_hear_every_saved_change_only(path):
     store.disconnect(store._listeners[0])
     store.remove("fake", PLACE.id)
     assert heard == [1, 0, 1]
+
+
+def test_a_place_two_providers_know_is_one_favourite_with_both_ids(path):
+    store = _open(path)
+    store.add(PLACE, "fake", ("name",), [("fake-two", "s1")])
+    assert _file(path)["favourites"] == [
+        {
+            "provider": "fake",
+            "id": "p1",
+            "added": ADDED,
+            "name": "Café Rosa",
+            "others": [{"provider": "fake-two", "id": "s1"}],
+        }
+    ]
+    again = _open(path)
+    assert len(again) == 1
+    # Either provider alone still finds it, and removes the whole favourite.
+    assert again.contains("fake", "p1") and again.contains("fake-two", "s1")
+    assert not again.contains("fake", "s1")
+    removed = again.remove("fake-two", "s1")
+    assert len(_open(path)) == 0
+    again.restore(removed)
+    assert _open(path).entries() == [removed] and removed.others == (("fake-two", "s1"),)
+
+
+def test_a_place_starred_at_each_provider_is_removed_and_restored_together(path):
+    store = _open(path)
+    store.add(PLACE, "fake", ())
+    store.add(OTHER, "fake-two", ())
+    heard = []
+    store.connect(lambda: heard.append(len(store)))
+    removed = store.remove_all([("fake", "p1"), ("fake-two", "p2"), ("fake", "unknown")])
+    assert [e.key for e in removed] == [("fake", "p1"), ("fake-two", "p2")]
+    store.restore(*removed)
+    # One write each.
+    assert heard == [0, 2]
+    assert _open(path).entries() == removed
+
+
+def test_an_undo_does_not_double_a_place_starred_again_meanwhile(path):
+    store = _open(path)
+    store.add(PLACE, "fake", (), [("fake-two", "p2")])
+    removed = store.remove("fake", "p1")
+    store.add(OTHER, "fake-two", ())
+    store.restore(removed)
+    assert [e.key for e in store.entries()] == [("fake-two", "p2")]
+
+
+def test_odd_other_ids_in_the_file_are_dropped(path):
+    path.parent.mkdir(parents=True)
+    others = [{"provider": "b", "id": "2"}, "x", {"provider": "b"}, {"provider": "a", "id": "1"}, {"provider": "b", "id": "2"}]
+    rows = [
+        {"provider": "a", "id": "1", "added": ADDED, "others": others},
+        {"provider": "a", "id": "3", "added": ADDED, "others": "b"},
+    ]
+    path.write_text(json.dumps({"version": 2, "favourites": rows}), encoding="utf-8")
+    assert [e.others for e in _open(path).entries()] == [(("b", "2"),), ()]

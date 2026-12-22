@@ -3,19 +3,28 @@ distance, the provider's attribution, and in the bottom bar the star
 (`ui/favourite_button.py`), "Open at <provider>" and "Directions" (a
 `geo:` URI for a navigation app).
 
+A place several providers know shows the combined rating and below it
+one row per provider: its own rating and count, its attribution and the
+link to its page, which then is not in the bottom bar.
+
 The score badge and the sentence that explains it appear only once
 `SCORE_SHOWN` (docs/decisions/score-hidden.md). A fact the provider did
 not give is left out, not shown empty.
 """
 
+from collections.abc import Callable, Iterable, Mapping
+
 from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
 from taberna.places.geo_uri import geo_uri
+from taberna.places.place import Place
 from taberna.rating import filters
 from taberna.rating.filters import RankedPlace
-from taberna.store.favourites import Favourites
+from taberna.rating.merged import rated_by
+from taberna.store.favourites import Favourites, Key
 from taberna.ui.favourite_button import FavouriteButton
-from taberna.ui.result_row import category_name, distance_text, link_title, score_text
+from taberna.ui.provider_links import LinkButton, link_title, open_failed_text
+from taberna.ui.result_row import category_name, distance_text, rating_text, score_text
 
 DIRECTIONS_FAILED_TEXT = "No app for directions is installed"
 
@@ -25,8 +34,9 @@ def fact_rows(ranked: RankedPlace) -> list[tuple[str, str]]:
     place = ranked.place
     rows = []
     if place.rating is not None:
-        rows.append(("Rating", f"★ {place.rating:.1f} of 5"))
-        rows.append(("Ratings", f"{place.count:,}"))
+        combined = rated_by(place) > 1
+        rows.append(("Combined Rating" if combined else "Rating", f"★ {place.rating:.1f} of 5"))
+        rows.append(("Ratings", f"{place.count:,}" + (f" from {rated_by(place)} providers" if combined else "")))
     if place.category:
         rows.append(("Category", category_name(place.category)))
     if place.address.strip():
@@ -42,8 +52,26 @@ def score_note(ranked: RankedPlace) -> str | None:
         return None
     note = "Score corrected for the number of ratings"
     if ranked.place.histogram is None:
-        note += f"; {ranked.place.provider} gives no star distribution"
+        place = ranked.place
+        note += "; no provider gives a" if place.entries else f"; {place.provider} gives no"
+        note += " star distribution"
     return note
+
+
+class ProviderRow(Adw.ActionRow):
+    """What one provider says about a place several know, and its attribution;
+    a tap opens its page of the place, like the link."""
+
+    def __init__(self, source: Place, attribution: str, launch: Callable[[Gtk.Button, str, str], None]) -> None:
+        super().__init__(
+            title=GLib.markup_escape_text(source.provider),
+            subtitle=GLib.markup_escape_text(f"{rating_text(source)}\n{attribution}"),
+        )
+        self.link: LinkButton | None = None
+        if source.url:
+            self.link = LinkButton(source, launch)
+            self.add_suffix(self.link)
+            self.set_activatable_widget(self.link)
 
 
 class PlacePage(Adw.NavigationPage):
@@ -54,15 +82,21 @@ class PlacePage(Adw.NavigationPage):
         favourites: Favourites | None = None,
         provider_id: str = "",
         favourite_fields: tuple[str, ...] = (),
+        others: Iterable[Key] = (),
+        attributions: Mapping[str, str] | None = None,
     ) -> None:
+        """`provider_id` and `favourite_fields` are those of the place's first
+        source, `others` the ids of the rest; `attributions` are by provider name."""
         place = ranked.place
         super().__init__(title=place.name, tag="place")
         self.place = place
         self.directions_uri = geo_uri(place.position)
         page = Adw.PreferencesPage()
-        # The provider's terms: its attribution wherever its data is shown.
+        # The provider's terms: its attribution wherever its data is shown;
+        # with several, each provider's row has its own.
         self.facts = Adw.PreferencesGroup(
-            title=GLib.markup_escape_text(place.name), description=GLib.markup_escape_text(attribution)
+            title=GLib.markup_escape_text(place.name),
+            description=None if place.entries else GLib.markup_escape_text(attribution),
         )
         self.score_badge: Gtk.Label | None = None
         score = score_text(ranked)
@@ -81,6 +115,15 @@ class PlacePage(Adw.NavigationPage):
             self.facts.add(row)
             self.rows.append(row)
         page.add(self.facts)
+        self.provider_rows = [
+            ProviderRow(source, (attributions or {}).get(source.provider, source.provider), self._launch)
+            for source in place.entries
+        ]
+        if self.provider_rows:
+            group = Adw.PreferencesGroup(title="Ratings by Provider")
+            for row in self.provider_rows:
+                group.add(row)
+            page.add(group)
         note = score_note(ranked)
         if note is not None:
             page.add(Adw.PreferencesGroup(description=GLib.markup_escape_text(note)))
@@ -91,17 +134,17 @@ class PlacePage(Adw.NavigationPage):
         self.toasts = Adw.ToastOverlay(child=page)
         self.star: FavouriteButton | None = None
         if favourites is not None and provider_id:
-            self.star = FavouriteButton(favourites, place, provider_id, favourite_fields, self.toasts.add_toast)
+            self.star = FavouriteButton(favourites, place, provider_id, favourite_fields, self.toasts.add_toast, others)
             bar.append(self.star)
         self.link_button: Gtk.Button | None = None
-        if place.url:
+        if place.url and not place.entries:
             self.link_button = Gtk.Button(
                 child=Gtk.Label(label=link_title(place.provider), ellipsize=Pango.EllipsizeMode.END),
                 height_request=44,
                 hexpand=True,
                 tooltip_text=link_title(place.provider),
             )
-            self.link_button.connect("clicked", self._launch, place.url, f"Could not open {place.provider}")
+            self.link_button.connect("clicked", self._launch, place.url, open_failed_text(place.provider))
             bar.append(self.link_button)
         self.directions_button = Gtk.Button(
             label="Directions", height_request=44, hexpand=True, css_classes=["suggested-action"]

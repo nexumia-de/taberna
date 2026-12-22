@@ -23,6 +23,7 @@ from taberna.ui.favourites_page import FavouritesPage
 from taberna.ui.filters import FilterPage, effective
 from taberna.ui.key_request import ready, request_text
 from taberna.ui.main_page import MainPage
+from taberna.ui.result_groups import names_text
 
 ZOOM_IN_TEXT = "Zoom in to search"
 FAVOURITES_UNREADABLE_TEXT = "Could not read Favourites, starting with none"
@@ -30,8 +31,7 @@ FAVOURITES_UNREADABLE_TEXT = "Could not read Favourites, starting with none"
 
 def found_nothing_text(names: list[str]) -> str:
     """"A found no places here", "A and B …", "A, B and C …": one toast for all."""
-    who = names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
-    return f"{who} found no places here"
+    return f"{names_text(names)} found no places here"
 
 
 class Window(Adw.ApplicationWindow):
@@ -77,6 +77,7 @@ class Window(Adw.ApplicationWindow):
         self.main_page.on_search = lambda box: self.run_search(box, self.filter_page.selected_category())
         self.main_page.on_cancel_search = self.cancel_search
         pins = self.main_page.map_view.pins
+        pins.provider_ids = {p.name: p.id for p in app.providers}
         pins.on_activate = self.open_place
         pins.connect("selection-changed", lambda _pins, place: self.results.select(place))
         # After the main page's handler, which gives the list the new origin.
@@ -121,7 +122,7 @@ class Window(Adw.ApplicationWindow):
 
     def apply_trust(self, trust: Trust) -> None:
         """Score the current results again; no provider is asked."""
-        ids = self.results.provider_ids()
+        ids = list(self.results.groups())
         before = [self.results.shown(i) for i in ids]
         self.results.set_trust(trust)
         # Pins show no score: redraw them only when the order changed.
@@ -139,10 +140,10 @@ class Window(Adw.ApplicationWindow):
             self.apply_filters(self.filter_page.filters, store=False)
 
     def _sync_pins(self) -> None:
-        """The pins show what the list shows, provider by provider in its order."""
+        """The pins show what the list shows, group by group in its order."""
         pins = self.main_page.map_view.pins
-        for provider_id in self.results.provider_ids():
-            pins.show(provider_id, self.results.shown(provider_id))
+        for group_id, provider_ids in self.results.groups().items():
+            pins.show(group_id, self.results.shown(group_id), provider_ids)
 
     def enabled(self) -> list[Provider]:
         ids = self.app.store.load().providers
@@ -230,9 +231,9 @@ class Window(Adw.ApplicationWindow):
         else:
             # The list first: the pins then publish a selection kept over the
             # search, and the list marks its row.
-            self.results.show(provider, places)
+            group_id = self.results.show(provider, places)
             self.favourite_places.remember(provider.id, places)
-            self.main_page.map_view.pins.show(provider.id, self.results.shown(provider.id))
+            self.main_page.map_view.pins.show(group_id, self.results.shown(group_id), [provider.id])
             self.show_favourites()
             if not places:
                 self._found_nothing.append(provider)
@@ -258,18 +259,23 @@ class Window(Adw.ApplicationWindow):
     def open_place(self, place, provider_id: str | None = None) -> None:
         from taberna.ui.place_page import PlacePage
 
-        if provider_id is not None:
+        # The row's place may know more providers than the one given.
+        ranked = self.results.ranked(place)
+        by_name = {p.name: p for p in self.app.providers}
+        first, *rest = ranked.place.sources
+        if provider_id is not None and (first.provider, first.id) == (place.provider, place.id):
             provider = next((p for p in self.app.providers if p.id == provider_id), None)
         else:
-            provider = next((p for p in self.app.providers if p.name == place.provider), None)
-        attribution = provider.attribution if provider is not None else place.provider
+            provider = by_name.get(first.provider)
         # A provider that does not say what its terms allow to keep: the id only.
         page = PlacePage(
-            self.results.ranked(place),
-            attribution,
+            ranked,
+            provider.attribution if provider is not None else first.provider,
             self.app.favourites,
             provider.id if provider is not None else "",
             getattr(provider, "favourite_fields", ()),
+            [(by_name[s.provider].id, s.id) for s in rest if s.provider in by_name],
+            {p.name: p.attribution for p in self.app.providers},
         )
         # Closing the page right after removing a favourite keeps the Undo.
         page.connect("hidden", self._on_place_hidden)

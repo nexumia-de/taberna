@@ -1,8 +1,8 @@
 """One search over every switched-on provider, each in its own worker.
 
-Results stay per provider: Foursquare-style terms forbid mixing one
-provider's ratings with another's (docs/provider-terms.md), so nothing
-here merges or ranks across providers. A new search cancels the last.
+Results stay per provider here; the result list combines those of the
+providers whose terms allow it (`Provider.combinable`). A new search
+cancels the last.
 """
 
 import logging

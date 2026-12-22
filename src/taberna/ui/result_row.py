@@ -1,7 +1,8 @@
-"""One row of the result list: name, raw rating and count, category,
-distance, whether it is open and its price where the provider gives
-them, the provider's attribution and a link to the provider's page of
-the place; a score badge once the score may be shown
+"""One row of the result list: name, rating and count (combined, with the
+number of providers, when several know the place), category, distance,
+whether it is open and its price where a provider gives them, the
+providers' attribution and a link to each provider's page of the place;
+a score badge once the score may be shown
 (docs/decisions/score-hidden.md)."""
 
 from datetime import datetime, timedelta
@@ -11,6 +12,8 @@ from gi.repository import Adw, GLib, Gtk
 from taberna.places.place import Place
 from taberna.rating import filters
 from taberna.rating.filters import RankedPlace
+from taberna.rating.merged import rated_by
+from taberna.ui.provider_links import provider_link
 
 CATEGORY_NAMES = {
     "restaurant": "Restaurant",
@@ -29,15 +32,14 @@ def category_name(category: str) -> str:
     return CATEGORY_NAMES.get(category, category.title())
 
 
-def link_title(provider_name: str) -> str:
-    return "Open in Google Maps" if provider_name == "Google" else f"Open at {provider_name}"
-
-
 def rating_text(place: Place) -> str:
-    """"★ 4.6 · 1,234 ratings", or "No rating"."""
+    """"★ 4.6 · 1,234 ratings", with "from 2 providers" when it combines
+    their ratings, or "No rating"."""
     if place.rating is None:
         return "No rating"
-    return f"★ {place.rating:.1f} · {place.count:,} rating" + ("" if place.count == 1 else "s")
+    text = f"★ {place.rating:.1f} · {place.count:,} rating" + ("" if place.count == 1 else "s")
+    providers = rated_by(place)
+    return f"{text} from {providers} providers" if providers > 1 else text
 
 
 def distance_text(metres: float) -> str:
@@ -88,27 +90,6 @@ def score_text(ranked: RankedPlace) -> str | None:
     return f"{ranked.score:.1f}" if ranked.score is not None else "–"
 
 
-class LinkButton(Gtk.Button):
-    """A row's link to the provider's own page of the place."""
-
-    def __init__(self, place: Place) -> None:
-        title = link_title(place.provider)
-        super().__init__(
-            icon_name="adw-external-link-symbolic",
-            css_classes=["flat"],
-            valign=Gtk.Align.CENTER,
-            width_request=44,
-            height_request=44,
-            tooltip_text=title,
-        )
-        self.url = place.url
-        self.update_property([Gtk.AccessibleProperty.LABEL], [title])
-        self.connect("clicked", self._on_clicked)
-
-    def _on_clicked(self, _button: Gtk.Button) -> None:
-        Gtk.UriLauncher(uri=self.url).launch(self.get_root(), None, None, None)
-
-
 class ResultRow(Adw.ActionRow):
     """A tap on the row selects its place; on the selected row it opens it.
     The selected row is tinted and shows an arrow, so the colour is not the
@@ -139,10 +120,8 @@ class ResultRow(Adw.ActionRow):
                 tooltip_text="Score",
             )
             self.add_prefix(self.score_badge)
-        self.link: Gtk.Button | None = None
-        if ranked.place.url:
-            # The provider's terms: a link to its page on every row that shows its data.
-            self.link = LinkButton(ranked.place)
+        self.link = provider_link(ranked.place)
+        if self.link is not None:
             self.add_suffix(self.link)
         self._open = Gtk.Image(icon_name="go-next-symbolic", visible=False)
         self.add_suffix(self._open)

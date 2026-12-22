@@ -212,3 +212,62 @@ def test_an_unchanged_favourite_keeps_its_pin_while_others_arrive(pins):
     assert _pin(pins, "f") is pin and sorted(_ids(pins)) == ["f", "g"]
     pins.show_favourites({("A", "f")}, [("A", _place("f", rating=4.5))])
     assert _ids(pins) == ["f"] and _pin(pins, "f").place.rating == 4.5
+
+
+def _merged(id="1", other="9"):
+    from taberna.rating import merged_place
+
+    return merged_place([_place(id, 4.8, "A", 40), _place(other, 4.2, "B", 1200)])
+
+
+@pytest.fixture
+def two(pins):
+    """Two providers, "a" and "b", whose places share the group "a"."""
+    pins.provider_ids = {"A": "a", "B": "b"}
+    return pins
+
+
+def test_a_place_two_providers_know_is_one_pin_with_the_combined_rating(two):
+    two.show("a", [_merged(), _place("9", 3.0)])
+    # The same id at another provider is another place.
+    assert two.count() == 2
+    assert _texts(_pin_of(two, "B")) == ["4.2"]
+
+
+def _pin_of(pins, provider):
+    return next(pin for pin in _stack(pins) if pin.place.provider == provider)
+
+
+def test_the_selection_waits_for_every_provider_that_knew_the_place(two, published):
+    two.show("a", [_merged()])
+    two.select(_place("1"))
+    assert two.selected == _merged()
+    two.clear()
+    # A no longer has it, B does.
+    two.show("a", [_place("x")], ["a"])
+    assert two.selected is None
+    two.show("a", [_place("x"), _place("9", 4.2, "B")], ["b"])
+    assert two.selected.id == "9"
+    two.clear()
+    # Neither has it: the selection ends, also for a later answer.
+    two.show("a", [_place("x")], ["a", "b"])
+    two.show("a", [_merged()], ["a"])
+    assert two.selected is None
+    assert published == ["9", None, "9", None]
+
+
+def test_a_selected_place_stays_selected_when_the_second_provider_answers(two):
+    two.show("a", [_place("1", 4.8)], ["a"])
+    two.select(_place("1"))
+    two.show("a", [_merged()], ["b"])
+    assert two.selected == _merged()
+
+
+def test_a_favourite_of_either_provider_stars_the_shared_pin(two):
+    two.show_favourites({("a", "1")}, [("a", _place("1", None))])
+    two.show("a", [_merged()])
+    (pin,) = _stack(two)
+    assert pin.place == _merged() and pin._star.get_visible()
+    # Hidden by the filters: the favourite's own pin comes back.
+    two.show("a", [])
+    assert _ids(two) == ["1"]

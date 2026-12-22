@@ -10,9 +10,8 @@ take part. The Bayesian score of a merged place is the one of
 `rating/bayes.py`, computed from these combined values, with `m` and
 `C` from the combined values of the whole search.
 
-Pure functions, no UI: the terms of Foursquare and Tripadvisor forbid
-mixing their ratings with others (docs/data-sources.md, "Several
-providers"), so nothing shows a combined value yet.
+Pure functions, no UI. `rating/merged.py` makes the places the UI shows
+of these values, only for providers whose terms allow it.
 """
 
 from collections.abc import Iterable, Sequence

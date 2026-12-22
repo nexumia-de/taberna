@@ -1,4 +1,5 @@
-"""One pin per place: a small pill with the place's rating, per provider.
+"""One pin per place: a small pill with the place's rating, per group of
+the result list (a provider, or the providers whose ratings are combined).
 
 A favourite's pin also shows a star. Favourites have their own pins as
 well, shown whatever the filters or the category hide, except where a
@@ -6,7 +7,7 @@ place's pin of the last search already shows them.
 A tap selects a pin, a tap on the selected pin opens its place.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 import gi
 
@@ -17,6 +18,8 @@ from gi.repository import GObject, Gtk, Pango, Shumate  # noqa: E402
 
 from taberna.places.place import Place, unique  # noqa: E402
 
+# (provider id, place id), as `Favourite.key`.
+Key = tuple[str, str]
 # A longer name is cut, so that the selected pin fits a phone's map.
 NAME_CHARS = 18
 TOUCH_SIZE = 44  # px, more than the pill shows
@@ -100,9 +103,11 @@ class Pin(Shumate.Marker):
 
 
 class PlacePins(Shumate.MarkerLayer):
-    """Pins of every provider, at most one of them selected.
+    """Pins of every group, at most one of them selected.
 
     `on_activate(place)` is called when the selected pin is tapped.
+    `provider_ids` gives a provider's id by its name; a place's source of
+    a provider that is not in it belongs to the group's own id.
     """
 
     __gtype_name__ = "TabernaPlacePins"
@@ -114,14 +119,16 @@ class PlacePins(Shumate.MarkerLayer):
     def __init__(self, viewport: Shumate.Viewport) -> None:
         super().__init__(viewport=viewport, selection_mode=Gtk.SelectionMode.NONE)
         self.on_activate: Callable[[Place], None] | None = None
+        self.provider_ids: dict[str, str] = {}
         self._pins: dict[str, list[Pin]] = {}
         # (provider id, place id) of every favourite, and the pins of those
         # whose position is known.
-        self._favourite_keys: set[tuple[str, str]] = set()
-        self._favourites: dict[tuple[str, str], Pin] = {}
-        # Provider and place id, not the pin: a search removes the pins, and
-        # the place is selected again when the provider's answer has it.
-        self._selected: tuple[str, str] | None = None
+        self._favourite_keys: set[Key] = set()
+        self._favourites: dict[Key, Pin] = {}
+        # (provider id, place id) of each source, not the pin: a search
+        # removes the pins, and the place is selected again when a
+        # provider's answer has it.
+        self._selected: set[Key] = set()
         self._published: Place | None = None
 
     @property
@@ -130,17 +137,20 @@ class PlacePins(Shumate.MarkerLayer):
         pin = self._selected_pin()
         return pin.place if pin is not None else None
 
-    def show(self, provider_id: str, places: list[Place]) -> None:
-        """Replace the provider's pins with these places."""
-        self._remove(provider_id)
-        self._pins[provider_id] = [Pin(p, self._on_tap) for p in unique(places)]
-        for pin in self._pins[provider_id]:
+    def show(self, group_id: str, places: list[Place], answered: Iterable[str] | None = None) -> None:
+        """Replace the group's pins with these places. `answered` are the
+        ids of the providers whose answer they show (default: the group's
+        id): a selected place none of them has any more is not waited for."""
+        self._remove(group_id)
+        self._pins[group_id] = [Pin(p, self._on_tap) for p in unique(places)]
+        for pin in self._pins[group_id]:
             self.add_marker(pin)
-        if self._selected is not None and self._selected[0] == provider_id and self._selected_pin() is None:
-            self._selected = None
+        if self._selected and self._selected_pin() is None:
+            gone = {group_id} if answered is None else set(answered)
+            self._selected = {key for key in self._selected if key[0] not in gone}
         self._update()
 
-    def show_favourites(self, keys: set[tuple[str, str]], places: list[tuple[str, Place]]) -> None:
+    def show_favourites(self, keys: set[Key], places: list[tuple[str, Place]]) -> None:
         """The favourites: (provider id, place id) of each, and (provider id,
         place) of those whose position is known."""
         self._favourite_keys = set(keys)
@@ -159,19 +169,14 @@ class PlacePins(Shumate.MarkerLayer):
     def select(self, place: Place | None) -> None:
         """Select the place's pin, or none; a place without a pin selects none."""
         self._selected = next(
-            (
-                key
-                for key, pin in self._shown_pins()
-                if place is not None and (pin.place.provider, pin.place.id) == (place.provider, place.id)
-            ),
-            None,
+            (keys for keys, pin in self._shown_pins() if place is not None and pin.place.keys & place.keys), set()
         )
         self._update()
 
-    def clear(self, provider_id: str | None = None) -> None:
+    def clear(self, group_id: str | None = None) -> None:
         """Remove the pins; the selection returns if the next `show` has its place."""
-        for pid in [provider_id] if provider_id is not None else list(self._pins):
-            self._remove(pid)
+        for gid in [group_id] if group_id is not None else list(self._pins):
+            self._remove(gid)
         self._update()
 
     def count(self) -> int:
@@ -183,31 +188,40 @@ class PlacePins(Shumate.MarkerLayer):
         return [pin.place for pin in self._favourites.values() if pin.get_parent() is not None]
 
     def places(self) -> list[Place]:
-        """Every pin's place, provider by provider in the order they arrived."""
+        """Every pin's place, group by group in the order they arrived."""
         return [pin.place for pins in self._pins.values() for pin in pins]
 
-    def _remove(self, provider_id: str) -> None:
-        for pin in self._pins.pop(provider_id, []):
+    def _remove(self, group_id: str) -> None:
+        for pin in self._pins.pop(group_id, []):
             self.remove_marker(pin)
 
-    def _search_keys(self) -> set[tuple[str, str]]:
-        return {(pid, pin.place.id) for pid, pins in self._pins.items() for pin in pins}
+    def _keys(self, group_id: str, place: Place) -> set[Key]:
+        """(provider id, place id) of every source of the place."""
+        return {(self.provider_ids.get(s.provider, group_id), s.id) for s in place.sources}
+
+    def _search_keys(self) -> set[Key]:
+        return {key for gid, pins in self._pins.items() for pin in pins for key in self._keys(gid, pin.place)}
+
+    def _uncovered(self):
+        """(keys, pin) of the favourites' own pins that no search pin covers."""
+        search = self._search_keys()
+        for (provider_id, place_id), pin in self._favourites.items():
+            keys = {(provider_id, place_id)} | self._keys(provider_id, pin.place)
+            if not keys & search:
+                yield keys, pin
 
     def _shown_pins(self):
-        """(key, pin) of the search's pins, then of the favourites' own pins
+        """(keys, pin) of the search's pins, then of the favourites' own pins
         that no search pin covers."""
-        search = self._search_keys()
-        for provider_id, pins in self._pins.items():
+        for group_id, pins in self._pins.items():
             for pin in pins:
-                yield (provider_id, pin.place.id), pin
-        for key, pin in self._favourites.items():
-            if key not in search:
-                yield key, pin
+                yield self._keys(group_id, pin.place), pin
+        yield from self._uncovered()
 
     def _selected_pin(self) -> Pin | None:
-        if self._selected is None:
+        if not self._selected:
             return None
-        return next((pin for key, pin in self._shown_pins() if key == self._selected), None)
+        return next((pin for keys, pin in self._shown_pins() if keys & self._selected), None)
 
     def _on_tap(self, pin: Pin) -> None:
         if pin is not self._selected_pin():
@@ -218,26 +232,25 @@ class PlacePins(Shumate.MarkerLayer):
     def _update(self) -> None:
         """Bring look, stacking and the published selection in line."""
         selected = self._selected_pin()
-        search = self._search_keys()
-        for key, pin in self._favourites.items():
-            if key in search and pin.get_parent() is not None:
+        uncovered = [pin for _keys, pin in self._uncovered()]
+        for pin in self._favourites.values():
+            if pin not in uncovered and pin.get_parent() is not None:
                 self.remove_marker(pin)
-            elif key not in search and pin.get_parent() is None:
+            elif pin in uncovered and pin.get_parent() is None:
                 self.add_marker(pin)
-        for provider_id, pins in self._pins.items():
+        for group_id, pins in self._pins.items():
             # The last child is on top: of overlapping pins the better rating,
-            # at a tie the one the provider lists first. Only within a
-            # provider, whose ratings are not ranked against another's
+            # at a tie the one the list shows first. Only within a group,
+            # whose ratings are not ranked against another's
             # (docs/decisions/google-test-provider.md).
             for pin in sorted(reversed(pins), key=_rating_or_lowest):
-                pin.set_favourite((provider_id, pin.place.id) in self._favourite_keys)
+                pin.set_favourite(bool(self._keys(group_id, pin.place) & self._favourite_keys))
                 pin.show_selected(pin is selected)
                 pin.insert_before(self, None)
         # Above the search's pins: the filters do not hide a favourite.
-        for key, pin in self._favourites.items():
-            if key not in search:
-                pin.show_selected(pin is selected)
-                pin.insert_before(self, None)
+        for pin in uncovered:
+            pin.show_selected(pin is selected)
+            pin.insert_before(self, None)
         if selected is not None:
             selected.insert_before(self, None)
         place = selected.place if selected is not None else None

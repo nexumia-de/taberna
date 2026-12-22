@@ -1,12 +1,14 @@
 """The result list: one group per provider, in the provider's own order,
-and the search's state when there is nothing to list.
+and one for all providers whose ratings may be combined, in which a
+place several of them know shows once (`ui/result_groups.py`); and the
+search's state when there is nothing to list.
 
 The same widget is the bottom sheet's content on the phone and the
 sidebar on the desktop (`ui/result_panel.py`). It shows each answer
-through `places.unique`, like the pins, so both hold the same places in
+through `places.place.unique`, like the pins, so both hold the same places in
 the same order. The filters (`set_filters`, from the Filters page) hide
 rows and sort them without a new search, as does `set_trust` (from
-Preferences); `shown(provider_id)` gives the
+Preferences); `shown(group_id)` gives the
 pins the same places in the same order. Selecting is two-way: a row asks `on_select(place)`,
 and `select(place)` (from the pins) marks and scrolls to its row.
 Once an answer is older than `STALE_AFTER`, its rows say when it came
@@ -15,7 +17,7 @@ holds after a suspend.
 """
 
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 
 from gi.repository import Adw, GLib, GObject, Gtk
@@ -24,6 +26,7 @@ from taberna.places.place import Place, Position, unique
 from taberna.places.provider import Provider
 from taberna.rating.bayes import Trust
 from taberna.rating.filters import FilterSettings, RankedPlace, rank
+from taberna.ui.result_groups import Answer, ResultGroup, combinable
 from taberna.ui.result_row import STALE_AFTER, ResultRow, rating_text, status_text
 
 # Every place, in the provider's order: until the window sets the stored filters.
@@ -37,19 +40,6 @@ EMPTY_TEXT = "Move the map to an area and tap Search Here"
 def filtered_text(count: int) -> str:
     """The places found but hidden, in sentence case for a description."""
     return f"Loosen the filters to see the {places_text(count).lower()} found"
-
-
-@dataclass
-class _Section:
-    group: Adw.PreferencesGroup
-    # Every place of the answer; the rows are those the filters keep.
-    places: list[Place]
-    attribution: str
-    # When the answer came, and whether its places carry hours and price.
-    fetched: datetime
-    hours: bool = False
-    price: bool = False
-    rows: list[ResultRow] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -79,8 +69,9 @@ class ResultList(Adw.Bin):
         super().__init__()
         self.on_select: Callable[[Place], None] | None = None
         self.on_activate: Callable[[Place], None] | None = None
-        self._sections: dict[str, _Section] = {}
-        self._selected: tuple[str, str] | None = None
+        self._sections: dict[str, ResultGroup] = {}
+        # `Place.keys` of the selected place.
+        self._selected: frozenset[tuple[str, str]] = frozenset()
         self._origin: Position | None = None
         self._filters = SHOW_ALL
         self._trust = Trust.MEDIUM
@@ -149,16 +140,17 @@ class ResultList(Adw.Bin):
         return [row for section in self._sections.values() for row in section.rows]
 
     def places(self) -> list[Place]:
-        """Every row's place, provider by provider in the order they arrived."""
+        """Every row's place, group by group in the order they arrived."""
         return [row.place for row in self.rows()]
 
-    def shown(self, provider_id: str) -> list[Place]:
-        """The provider's places the filters keep, in the list's order."""
-        section = self._sections.get(provider_id)
+    def shown(self, group_id: str) -> list[Place]:
+        """The group's places the filters keep, in the list's order."""
+        section = self._sections.get(group_id)
         return [row.place for row in section.rows] if section is not None else []
 
-    def provider_ids(self) -> list[str]:
-        return list(self._sections)
+    def groups(self) -> dict[str, list[str]]:
+        """The ids of the providers behind each group, by the group's id."""
+        return {group_id: list(section.answers) for group_id, section in self._sections.items()}
 
     def found(self) -> int:
         """Every place found, also those the filters hide."""
@@ -166,9 +158,9 @@ class ResultList(Adw.Bin):
 
     def ranked(self, place: Place) -> RankedPlace:
         """The place with the score and distance its row shows, for the
-        place page; without score and distance when no row holds it."""
-        key = (place.provider, place.id)
-        row = next((r for r in self.rows() if (r.place.provider, r.place.id) == key), None)
+        place page, and with every provider's entry the row has; without
+        score and distance when no row holds it."""
+        row = next((r for r in self.rows() if r.place.keys & place.keys), None)
         return row.ranked if row is not None else RankedPlace(place, None, None)
 
     def summary(self) -> tuple[str, str]:
@@ -191,7 +183,8 @@ class ResultList(Adw.Bin):
     def attributions(self) -> str:
         """The attribution of every provider whose places are listed, for
         the collapsed sheet, which shows their data without the rows."""
-        return " · ".join(dict.fromkeys(section.attribution for section in self._sections.values()))
+        providers = [p for section in self._sections.values() for p in section.providers()]
+        return " · ".join(dict.fromkeys(p.attribution for p in providers))
 
     def begin(self) -> None:
         """A search starts: the last places go."""
@@ -201,30 +194,38 @@ class ResultList(Adw.Bin):
         self.clear()
         self._set_state("searching")
 
-    def show(self, provider: Provider, places: list[Place]) -> None:
-        """Replace the provider's group with these places."""
-        self._remove(provider.id)
+    def show(self, provider: Provider, places: list[Place]) -> str:
+        """Replace the provider's answer with these places; returns the id
+        of the group they are in, which moves to the end of the list."""
+        group_id = self._group_id(provider)
+        old = self._sections.get(group_id)
+        answers = dict(old.answers) if old is not None else {}
+        answers.pop(provider.id, None)
+        self._remove(group_id)
         self._answered = True
         places = unique(places)
         if places:
-            group = Adw.PreferencesGroup(title=GLib.markup_escape_text(provider.name))
-            section = _Section(
-                group,
-                places,
-                provider.attribution,
-                self.clock(),
-                provider.offers_open_now,
-                provider.offers_price,
-            )
-            self._fill(section, rank(places, self._filters, self._origin, self._trust.factor))
-            self.box.append(group)
-            self._sections[provider.id] = section
+            answers[provider.id] = Answer(provider, places, self.clock())
+        if answers:
+            section = ResultGroup(answers)
+            self._fill(section, rank(section.places, self._filters, self._origin, self._trust.factor))
+            self.box.append(section.widget)
+            self._sections[group_id] = section
             if section.hours and not self._stale_timer:
                 self._stale_timer = GLib.timeout_add_seconds(60, self._on_stale_tick)
             if section.rows or not self._running:
                 self._set_state(self._list_state())
-                return
+                return group_id
         self.emit("changed")
+        return group_id
+
+    def _group_id(self, provider: Provider) -> str:
+        """The group of the provider's places: the one of the combinable
+        providers keeps the id of the first of them that answered."""
+        for group_id, section in self._sections.items():
+            if provider.id in section.answers or (combinable(provider) and section.combinable):
+                return group_id
+        return provider.id
 
     def fail(self, text: str, *, preferences: bool = False, offline: bool = False) -> None:
         """A provider could not search; shown by `finish` if nothing was found."""
@@ -254,14 +255,14 @@ class ResultList(Adw.Bin):
             self._set_state("empty" if cancelled and not self._answered else "none")
 
     def clear(self) -> None:
-        for provider_id in list(self._sections):
-            self._remove(provider_id)
+        for group_id in list(self._sections):
+            self._remove(group_id)
 
     def select(self, place: Place | None) -> None:
         """Mark the place's row, or none, and scroll to it."""
-        self._selected = None if place is None else (place.provider, place.id)
+        self._selected = frozenset() if place is None else place.keys
         for row in self.rows():
-            row.set_selected((row.place.provider, row.place.id) == self._selected)
+            row.set_selected(bool(row.place.keys & self._selected))
             if row.selected:
                 self._scroll_to(row)
 
@@ -294,7 +295,7 @@ class ResultList(Adw.Bin):
                     row.update(row.ranked, as_of)
         return waiting
 
-    def _as_of(self, section: _Section) -> datetime | None:
+    def _as_of(self, section: ResultGroup) -> datetime | None:
         return section.fetched if self.clock() - section.fetched >= STALE_AFTER else None
 
     def _on_stale_tick(self) -> bool:
@@ -311,7 +312,7 @@ class ResultList(Adw.Bin):
                     row.update(item, self._as_of(section))
             else:
                 for row in section.rows:
-                    section.group.remove(row)
+                    section.widget.remove(row)
                 section.rows.clear()
                 self._fill(section, ranked)
         if self.state in ("list", "filtered") or (self.state == "searching" and self._list_state() == "list"):
@@ -319,24 +320,24 @@ class ResultList(Adw.Bin):
         else:
             self.emit("changed")
 
-    def _fill(self, section: _Section, ranked) -> None:
+    def _fill(self, section: ResultGroup, ranked) -> None:
         as_of = self._as_of(section)
         for item in ranked:
-            row = ResultRow(item, section.attribution, section.hours, section.price, as_of)
+            row = section.new_row(item, as_of)
             row.connect("activated", self._on_row)
-            row.set_selected((item.place.provider, item.place.id) == self._selected)
-            section.group.add(row)
+            row.set_selected(bool(item.place.keys & self._selected))
+            section.widget.add(row)
             section.rows.append(row)
-        # A provider whose places are all hidden shows no empty group.
-        section.group.set_visible(bool(section.rows))
+        # A group whose places are all hidden shows no empty group.
+        section.widget.set_visible(bool(section.rows))
 
     def _list_state(self) -> str:
         return "list" if any(section.rows for section in self._sections.values()) else "filtered"
 
-    def _remove(self, provider_id: str) -> None:
-        section = self._sections.pop(provider_id, None)
+    def _remove(self, group_id: str) -> None:
+        section = self._sections.pop(group_id, None)
         if section is not None:
-            self.box.remove(section.group)
+            self.box.remove(section.widget)
 
     def _set_state(self, name: str) -> None:
         if name == "filtered":

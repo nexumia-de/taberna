@@ -15,13 +15,14 @@ from gi.repository import Adw, Gtk, Shumate  # noqa: E402
 from taberna.places import Place, Position  # noqa: E402
 from taberna.rating import filters  # noqa: E402
 from taberna.rating.filters import RankedPlace  # noqa: E402
-from taberna.ui import result_row  # noqa: E402
+from taberna.ui import provider_links, result_row  # noqa: E402
 
 
 class Provider:
-    def __init__(self, id="a", name="A", attribution="Ratings from A", hours=False, price=False):
+    def __init__(self, id="a", name="A", attribution="Ratings from A", hours=False, price=False, combinable=False):
         self.id, self.name, self.attribution = id, name, attribution
         self.offers_open_now, self.offers_price = hours, price
+        self.combinable = combinable
 
 
 def _place(id, rating=4.6, count=2000, provider="A", latitude=48.5, name=None, url=""):
@@ -66,7 +67,7 @@ def test_a_row_links_to_the_providers_page_of_the_place(results, monkeypatch):
     assert link.get_size_request() == (44, 44)
     link.emit("clicked")
     assert launched == ["https://a.example/x"]
-    assert result_row.link_title("Google") == "Open in Google Maps"
+    assert provider_links.link_title("Google") == "Open in Google Maps"
 
 
 def test_no_score_badge_while_the_score_is_hidden(results, monkeypatch):
@@ -225,7 +226,7 @@ def test_a_provider_whose_places_are_all_hidden_shows_no_group(results):
     results.show(Provider("b", "B"), [_place("y", count=50, provider="B")])
     results.set_filters(FilterSettings(min_rating=None, min_count=20))
     assert results.places() == [_place("y", count=50, provider="B")]
-    assert not results._sections["a"].group.get_visible()
+    assert not results._sections["a"].widget.get_visible()
 
 
 def test_when_the_filters_hide_everything_the_list_says_so(results):
@@ -319,3 +320,76 @@ def test_after_15_minutes_a_row_says_when_open_now_was_fetched(results):
     # Rows made again after a filter change keep the time.
     results.set_filters(FilterSettings(min_rating=None, min_count=None, min_score=None))
     assert results.rows()[0].status == "Closed as of 14:05"
+
+
+def _two_providers(results, reverse=False):
+    """A place both providers know, and one each knows alone; A gives no hours."""
+    a = Provider("a", "A", combinable=True, price=True)
+    b = Provider("b", "B", "Ratings from B", combinable=True, hours=True)
+    answers = [
+        (a, [_place("1", 4.8, 40, name="Café Rosa", url="https://a.example/1"), _place("2", 4.5, latitude=48.6)]),
+        (b, [_place("9", 4.2, 1200, "B", name="Rosa", url="https://b.example/9"), _place("8", 4.6, 50, "B", 48.7)]),
+    ]
+    return [results.show(provider, places) for provider, places in (reversed(answers) if reverse else answers)]
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_a_place_two_providers_know_is_one_row_with_the_combined_rating(results, reverse):
+    groups = _two_providers(results, reverse)
+    # One group for both, which keeps its id when the second answer comes.
+    assert groups == [groups[0]] * 2 and {g: set(ids) for g, ids in results.groups().items()} == {
+        groups[0]: {"a", "b"}
+    }
+    # Best combined rating first, whichever answer came first.
+    assert [row.get_title() for row in results.rows()] == ["Place 8", "Place 2", "Rosa"]
+    assert results.found() == 3
+    row = results.rows()[-1]
+    assert row.facts == "★ 4.2 · 1,240 ratings from 2 providers · Café"
+    assert row.get_subtitle().split("\n")[-1] == "Ratings from B · Ratings from A"
+    # A row only one of them knows names only that one.
+    assert results.rows()[1].get_subtitle() == "★ 4.5 · 2,000 ratings · Café\nPrice unknown\nRatings from A"
+    assert results.rows()[0].get_subtitle() == "★ 4.6 · 50 ratings · Café\nHours unknown\nRatings from B"
+
+
+def test_a_row_of_two_providers_links_to_both_pages(results, monkeypatch):
+    launched = []
+    monkeypatch.setattr(Gtk.UriLauncher, "launch", lambda self, *_: launched.append(self.get_uri()))
+    _two_providers(results)
+    link = results.rows()[-1].link
+    assert isinstance(link, Gtk.MenuButton) and link.get_size_request() == (44, 44)
+    assert [b.get_child().get_label() for b in link.buttons] == ["Open at B", "Open at A"]
+    for button in link.buttons:
+        button.emit("clicked")
+    assert launched == ["https://b.example/9", "https://a.example/1"]
+
+
+def test_filters_and_sort_work_on_the_combined_values(results):
+    _two_providers(results)
+    # 4.8 at A alone, 4.2 combined: below a minimum of 4.4.
+    results.set_filters(filters.FilterSettings(min_rating=4.4, min_count=None))
+    assert "Rosa" not in [row.get_title() for row in results.rows()]
+    # 40 ratings at A alone, 1,240 combined.
+    results.set_filters(filters.FilterSettings(min_rating=None, min_count=1201, sort=filters.SortOrder.COUNT))
+    assert [row.get_title() for row in results.rows()] == ["Place 2", "Rosa"]
+
+
+def test_the_places_of_a_provider_that_may_not_be_combined_stay_apart(results):
+    _two_providers(results)
+    google = Provider("google", "Google", "Ratings from Google")
+    assert results.show(google, [_place("g", 4.9, 10, "Google", name="Café Rosa")]) == "google"
+    assert list(results.groups()) == ["a", "google"]
+    assert [row.get_title() for row in results.rows()] == ["Place 8", "Place 2", "Rosa", "Café Rosa"]
+    assert results.rows()[-1].facts == "★ 4.9 · 10 ratings · Café"
+    assert results.attributions() == "Ratings from A · Ratings from B · Ratings from Google"
+
+
+def test_a_selected_place_stays_selected_when_the_second_provider_knows_it_too(results):
+    a = Provider("a", "A", combinable=True)
+    rosa = _place("1", 4.8, 40, name="Café Rosa")
+    results.show(a, [rosa])
+    results.select(rosa)
+    results.show(Provider("b", "B", combinable=True), [_place("9", 4.2, 1200, "B", name="Rosa")])
+    (row,) = results.rows()
+    assert row.selected and len(row.place.sources) == 2
+    # The place page gets both entries, whichever provider's place it is asked for.
+    assert results.ranked(rosa).place is row.place
