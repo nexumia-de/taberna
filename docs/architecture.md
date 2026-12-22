@@ -3,9 +3,7 @@ type: Concept
 title: Architecture
 description: Planned Python modules of Taberna, one job per file, and the data flow from provider to map.
 tags: [architecture, code, modules]
-generated: { by: claude-code/2.1.330, at: 2026-12-17T12:00:00Z }
-
-generated: { by: claude-code/2.1.330, at: 2026-12-01T16:00:00Z }
+generated: { by: claude-code/2.1.355, at: 2026-12-22T12:30:00Z }
 ---
 
 Python, GTK4, libadwaita, libshumate (map, from the toolkit's shared
@@ -107,7 +105,14 @@ are still answering, a spinner (`phosh_toolkit.widgets.spinner`) replaces
 the button's label; the button stays active (a greyed one looked broken)
 and a tap then stops the search (**Stop Searching**), keeping the places
 that already arrived. Nothing searches on a map move, so a metered
-provider is called only on a tap.
+provider is called only on a tap. This replaces the search 500 ms after
+the map stops that issue #14 planned.
+
+Below zoom level 10 (`SEARCH_ZOOM` in `map/view.py`; a phone then shows
+about 35 km across) a tap asks no provider and counts nothing: a toast
+says "Zoom in to search" and the places of the last search stay. A
+provider returns only a few places per search (Google 20), so a wider
+area would spend a search on a random handful.
 
 Each provider's answer replaces its own pins (`map/pins.py`) and its own
 group in the result list (`ui/results.py`); nothing is merged or ranked
@@ -246,14 +251,15 @@ signals (`changed`, `failed`) and no portal.
 
 # Data flow
 
-1. Map stops moving → `search` waits 500 ms, cancels the previous
-   request, asks the provider for the visible box and the chosen
-   category.
+1. A tap on **Search Here** → `places.search` cancels the previous
+   search and asks each ready provider, in its own worker, for the
+   visible box and the chosen category ([search](#search)).
 2. Provider module returns `Place` objects (id, name, position,
    rating 0–5, count, optional histogram, category, url).
-3. `rating` computes scores and applies filters.
-4. `map.pins` and `ui.results` show the same sorted list; selecting
-   either selects both.
+3. `map.pins` and `ui.results` show the same places of a provider, in
+   the provider's own order and apart from the other providers'.
+4. Not wired yet: `rating` applies the filters (issue #17) and a pin and
+   its row select each other (issues #15 and #16).
 
 # Providers
 

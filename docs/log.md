@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
 ## 2026-12-22
+* **Code**: issue #14: **Search Here** asks nothing below zoom level 10 and says "Zoom in to search" (`MapView.can_search`). The search after every map stop that the issue planned is not built, because the [decision](decisions/google-test-provider.md) of 2026-12-15 allows a search only on a tap; tests pin that a moved map asks nothing and a tap asks once. [Architecture](architecture.md#search): the zoom limit, and the data flow as it is now.
 * **Update**: the toolkit pin (manifest, submodule `toolkit/`, reusable workflows, pre-commit hooks) is `v0.15.0` (`8ce45ad`, was `v0.14.0`), PR #95. None of the modules Taberna uses changed; the Flatpak workflow now keys its build cache on the resolved manifest, so a change in `toolkit/flatpak/libshumate.yml` gives a new cache entry.
 
 ## 2026-12-17

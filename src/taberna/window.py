@@ -29,6 +29,7 @@ CATEGORIES = tuple(CATEGORY_NAMES)
 SEARCH_LABEL = "Search Here"
 STOP_LABEL = "Stop Searching"
 SEARCH_TOOLTIP = "Search the visible area"
+ZOOM_IN_TEXT = "Zoom in to search"
 
 
 def main_menu() -> Gio.Menu:
@@ -179,6 +180,9 @@ class MainPage(Adw.NavigationPage):
         if self.searching:
             if self.on_cancel_search is not None:
                 self.on_cancel_search()
+        elif not self.map_view.can_search():
+            # Nothing is asked or counted; the places of the last search stay.
+            self.show_toast(ZOOM_IN_TEXT)
         elif self.on_search is not None:
             self.on_search(self.map_view.visible_box(), self.selected_category())
 

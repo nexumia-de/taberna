@@ -15,6 +15,10 @@ from taberna.places.place import BoundingBox  # noqa: E402
 SAVE_DELAY_MS = 1000
 # Centring on the own position zooms in to street level, but never out.
 LOCATE_ZOOM = 15.0
+# A search needs at least this zoom: a phone then shows about 35 km across
+# (a city and its surroundings). A provider gives only a few places per
+# search, so a wider area would spend a search on a random handful.
+SEARCH_ZOOM = 10.0
 
 
 def clamp_box(south: float, west: float, north: float, east: float) -> BoundingBox:
@@ -107,6 +111,10 @@ class MapView(Gtk.Box):
         viewport = self.simple_map.get_viewport()
         viewport.set_min_zoom_level(int(MIN_ZOOM))
         viewport.set_max_zoom_level(int(MAX_ZOOM))
+
+    def can_search(self) -> bool:
+        """Whether the map is zoomed in far enough for a search."""
+        return self.simple_map.get_viewport().get_zoom_level() >= SEARCH_ZOOM
 
     def visible_box(self) -> BoundingBox:
         """The area the map shows now."""
