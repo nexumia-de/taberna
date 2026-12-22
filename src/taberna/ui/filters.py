@@ -1,6 +1,6 @@
 """The Filters page: category, open now, minimum rating, price, minimum
-number of ratings and sort order, pushed from the bottom bar of the main
-page.
+number of ratings, sort order and hiding places with hints, pushed from
+the bottom bar of the main page.
 
 The page only shows and edits values: the window stores them
 (`store/settings.py`) and applies them to the list and the pins
@@ -34,6 +34,7 @@ SORT_NAMES = {
 CATEGORY_HINT = "Applies with the next search"
 OPEN_NOW_HINT = "Places with unknown hours stay in the list"
 PRICE_HINT = "Places with unknown price stay in the list"
+HIDE_HINTS_HINT = "Such as a very high rating from only a few ratings"
 
 
 def effective(
@@ -56,7 +57,7 @@ def effective(
 
 
 def changed_count(filters: FilterSettings) -> int:
-    """How many of open now, rating, price, count and sort differ from the defaults."""
+    """How many settings but the category differ from the defaults."""
     return sum(
         (
             filters.open_now != DEFAULTS.open_now,
@@ -64,6 +65,7 @@ def changed_count(filters: FilterSettings) -> int:
             filters.prices != DEFAULTS.prices,
             (filters.min_count or 0) != (DEFAULTS.min_count or 0),
             filters.sort is not DEFAULTS.sort,
+            filters.hide_hints != DEFAULTS.hide_hints,
         )
     )
 
@@ -155,13 +157,18 @@ class FilterPage(Adw.NavigationPage):
         results.add(self.count)
         results.add(self.sort)
 
+        self.hide_hints = Adw.SwitchRow(title="Hide Places With Hints", subtitle=HIDE_HINTS_HINT)
+        self.hide_hints.connect("notify::active", self._on_change)
+        hints = Adw.PreferencesGroup()
+        hints.add(self.hide_hints)
+
         self.reset_button = Gtk.Button(label="Reset Filters", halign=Gtk.Align.CENTER, css_classes=["pill"])
         self.reset_button.connect("clicked", lambda _: self.reset())
         reset = Adw.PreferencesGroup()
         reset.add(self.reset_button)
 
         prefs = Adw.PreferencesPage()
-        for group in (search, self.hours, rating, self.price, results, reset):
+        for group in (search, self.hours, rating, self.price, results, hints, reset):
             prefs.add(group)
         self.toasts = Adw.ToastOverlay(child=prefs)
         view = Adw.ToolbarView(content=self.toasts)
@@ -241,6 +248,7 @@ class FilterPage(Adw.NavigationPage):
         self.count.set_selected(count)
         self.open_now.set_active(filters.open_now)
         self.prices.set_levels(filters.prices)
+        self.hide_hints.set_active(filters.hide_hints)
         self._sorts = offered_sort_orders(self._origin_known)
         self.sort.set_model(Gtk.StringList.new([SORT_NAMES[s] for s in self._sorts]))
         shown = effective(filters, self._origin_known).sort
@@ -269,6 +277,7 @@ class FilterPage(Adw.NavigationPage):
             sort=sort,
             open_now=self.open_now.get_active(),
             prices=self.prices.levels,
+            hide_hints=self.hide_hints.get_active(),
         )
 
     def _changed(self, filters: FilterSettings) -> None:

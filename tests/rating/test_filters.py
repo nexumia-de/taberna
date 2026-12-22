@@ -1,11 +1,14 @@
 """Filters and sort orders: every filter on and off, every order, ties, empty input."""
 
+from dataclasses import replace
+
 import pytest
 
 from taberna.places import Place, Position
 from taberna.rating import (
     SCORE_SHOWN,
     FilterSettings,
+    Hint,
     SortOrder,
     Trust,
     bayesian_scores,
@@ -343,6 +346,25 @@ def test_settings_at_the_limits_are_accepted():
     FilterSettings(min_rating=0.0, min_count=0, min_score=5.0)
     FilterSettings(min_rating=5.0, min_score=0.0)
     assert FilterSettings(prices=[2, 1]).prices == frozenset({1, 2})
+
+
+# Hiding places with suspicion hints (docs/rating.md, "Suspicion hints")
+
+
+def test_a_hint_hides_a_place_only_when_the_user_asks():
+    few, usual = place("few", rating=5.0, count=5), place("usual")
+    everything = FilterSettings(min_rating=None, min_count=None)
+    kept = rank([few, usual], everything)
+    assert [(r.place.id, r.hints) for r in kept] == [("few", (Hint.FEW_RATINGS_VERY_HIGH,)), ("usual", ())]
+    hidden = rank([few, usual], replace(everything, hide_hints=True))
+    assert [r.place.id for r in hidden] == ["usual"]
+
+
+def test_the_usual_5_star_share_comes_from_every_place_before_the_filters():
+    others = [replace(place(f"o{i}", rating=3.0), histogram=(0, 0, 50, 0, 0)) for i in range(10)]
+    many = replace(place("many", rating=4.8), histogram=(0, 0, 0, 10, 40))
+    (only,) = rank([many, *others], FilterSettings(min_rating=4.0, min_count=None))
+    assert only.place.id == "many" and only.hints == (Hint.MANY_FIVE_STARS,)
 
 
 # Offered sort orders (docs/decisions/score-hidden.md)

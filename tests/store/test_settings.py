@@ -158,3 +158,33 @@ def test_an_empty_price_selection_opens_with_every_level(tmp_path):
     path = tmp_path / "settings.json"
     Store(path).set_filters(FilterSettings(prices=frozenset()))
     assert Store(path).filters().prices == {1, 2, 3, 4}
+
+
+def test_a_file_from_before_hide_hints_keeps_its_filters_and_hides_nothing(tmp_path):
+    from taberna.rating.filters import FilterSettings, SortOrder
+
+    path = tmp_path / "settings.json"
+    # What main wrote before issue #42: every filter but "hide_hints".
+    path.write_text(
+        '{"version": 1, "account": {"style": "dark", "providers": ["fake"], "category": "bar",'
+        ' "searches": {}, "place_search_server": "", "min_rating": 3.6, "min_count": null,'
+        ' "min_score": null, "sort": "rating", "open_now": true, "prices": [1, 2], "trust": "low"}}'
+    )
+    store = Store(path)
+    old = FilterSettings(
+        min_rating=3.6, min_count=None, sort=SortOrder.RATING, open_now=True, prices=frozenset({1, 2})
+    )
+    assert store.filters() == old and not old.hide_hints
+    store.set_filters(FilterSettings(hide_hints=True))
+    again = Store(path)
+    assert again.filters() == FilterSettings(hide_hints=True)
+    assert (again.load().style, again.load().category, again.load().trust) == ("dark", "bar", "low")
+
+
+@pytest.mark.parametrize("value", ["yes", 1, None])
+def test_a_stored_hide_hints_the_app_cannot_use_is_off(tmp_path, value):
+    import json
+
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"version": 1, "account": {"hide_hints": value}}))
+    assert Store(path).filters().hide_hints is False

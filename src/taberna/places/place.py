@@ -40,7 +40,7 @@ class Place:
 
     `rating` is normalised to 0-5 (None: the provider has no rating) and
     `count` is the number of ratings behind it. `histogram` holds the
-    count per star 1-5 where a provider gives it; nothing uses it in M1.
+    count per star 1-5 where a provider gives it (rating/hints.py).
     `provider` is the provider's name and `url` the provider's own page
     for the place (docs/data-sources.md, "Rules for any provider").
     `open_now` is the provider's answer at search time (None: unknown)

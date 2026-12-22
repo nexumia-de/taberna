@@ -3,7 +3,7 @@ type: Concept
 title: Rating maths
 description: Filters, Bayesian score and trimmed score used to rank places, with formulas, defaults and worked examples.
 tags: [rating, score, algorithm]
-generated: { by: claude-code/2.1.355, at: 2026-12-22T18:30:00Z }
+generated: { by: claude-code/2.1.355, at: 2026-12-22T18:45:00Z }
 sources:
   - id: imdb
     resource: https://en.wikipedia.org/wiki/Bayesian_average
@@ -35,6 +35,7 @@ Applied before sorting; each can be switched off.
 | minimum score | off | on the Bayesian score; not offered while the score is hidden |
 | open now | off | keeps the places that are open |
 | price | all four levels | keeps the selected levels 1–4 |
+| hide places with hints | off | hides places with a [suspicion hint](#suspicion-hints) |
 
 A place without rating is hidden by a minimum rating, and a place
 without score by a minimum score.
@@ -206,13 +207,15 @@ Only providers whose terms allow it are combined
 Foursquare and Tripadvisor do not
 ([data sources](data-sources.md#several-providers)).
 
-# Suspicion hints (pure module, not shown)
+# Suspicion hints
 
 Without review texts a bot check is weak, so a hint is only
-information: never a filter and never a penalty in a score.
+information: never a penalty in a score, and it hides a place only when
+the user switches on **Hide Places With Hints**.
 `src/taberna/rating/hints.py` returns the hints of each place
-(`search_hints()`, an empty list without enough data); the thresholds
-are constants there:
+(`search_hints()`, an empty list without enough data); `rank()` puts
+them into `RankedPlace.hints`, with `m5` from all places of the search
+before any filter. The thresholds are constants there:
 
 | Hint | Rule | Needs |
 |---|---|---|
@@ -232,5 +235,23 @@ are constants there:
 "Many ratings in a short time" is not built: no official API compared
 gives rating dates ([data sources](data-sources.md)).
 
-No provider used today gives a histogram, so only the first hint can
-appear, and the UI shows none of them yet (M4).
+A result row shows one icon, the place page one row per hint
+(`ui/hints.py`, [design](design.md)). The words describe the numbers and
+never accuse:
+
+| Hint | Row title | Subtitle |
+|---|---|---|
+| few ratings, very high rating | Only 12 ratings | A few more can change the average |
+| polarised | Mostly 1★ and 5★ ratings | Of 154 ratings, 30 are 1★ and 105 are 5★ |
+| much more 5★ than usual here | More 5★ ratings than usual here | 92% of 12 ratings are 5★ |
+
+The hints of a place [several providers](#several-providers) know use its
+combined rating, count and histogram; the numbers in the words come from
+the histogram, so they leave out a provider that gives none.
+
+Google, the only real provider today, gives no histogram, so only the
+first hint can appear with it; and as that hint means fewer than 20
+ratings, it appears only once the minimum count (20 by default) is
+lowered. The sample restaurant `fake-028` (4.0 from 154 ratings) has a
+recorded J-shaped histogram and shows the polarised hint with the
+default filters.

@@ -3,7 +3,7 @@ type: Concept
 title: Design
 description: Taberna's screens at 360×720, accent colour and attribution placement.
 tags: [design, ui]
-generated: { by: claude-code/2.1.355, at: 2026-12-22T18:30:00Z }
+generated: { by: claude-code/2.1.355, at: 2026-12-22T18:45:00Z }
 sources:
   - id: gtk-accents
     resource: https://github.com/nexumia-de
@@ -82,7 +82,10 @@ Re-check these numbers when the accent or the libadwaita version changes.
   count, category, distance, a line "Open now · €€" where the provider
   gives hours or price ("Hours unknown", "Price unknown" when it does not
   know them; "Open as of 14:05" once the answer is 15 minutes old), the
-  provider's attribution as text, a link
+  provider's attribution as text, one dimmed
+  `dialog-information-symbolic` icon when the place has
+  [suspicion hints](rating.md#suspicion-hints) (tooltip and accessible
+  label name them), a link
   button to the provider's page of the place; the selected row is tinted and shows an
   arrow. A tap on a row selects its pin and lowers the sheet, a second
   tap opens the place. **Filters**, **Search Here** and "My Location" in the bottom bar (the
@@ -114,11 +117,14 @@ category moved from the bar to the Filters page):
   **Open Now** (a switch, after the category) and **Price** (four toggle
   buttons under the rating, each a € sign over a word: Cheap, Moderate,
   Pricey, Luxury, with a check mark while on; the last one stays on), both only while a
-  switched-on provider gives them, **Reset Filters** with Undo. Changes
+  switched-on provider gives them, **Hide Places With Hints** (a switch,
+  off by default), **Reset Filters** with Undo. Changes
   apply to list and pins at once. When the filters hide every place
   found, the list says "No Matching Places" with **Show Filters**.
 - **Place**: pushed page with name, score badge (once the score is
-  shown), raw rating and count, histogram if available, address, hours,
+  shown), raw rating and count, **About These Ratings** with one row per
+  suspicion hint (neutral words that describe the numbers, no red and no
+  warning style; left out without hints), histogram if available, address, hours,
   distance, buttons "Open at <provider>", "Directions" (`geo:`) and
   "Open in Google Maps", favourite toggle. A place several providers know:
   "Combined Rating" and "Ratings: 1,240 from 2 providers", then the group
