@@ -1,6 +1,7 @@
 """Rating maths: pure functions, no GTK and no I/O."""
 
 from taberna.rating.bayes import (
+    Trust,
     bayesian_score,
     bayesian_scores,
     confidence_weight,
@@ -25,6 +26,7 @@ __all__ = [
     "Hint",
     "RankedPlace",
     "SortOrder",
+    "Trust",
     "bayesian_score",
     "bayesian_scores",
     "combine",

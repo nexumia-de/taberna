@@ -88,6 +88,14 @@ def test_prior_and_weight_come_from_the_combined_values():
     assert scores[-1] == pytest.approx(bayesian_score(3.0, 100, prior, weight))
 
 
+def test_the_trust_factor_scales_the_combined_weight():
+    merged = [[entry("A", 4.0, 10), entry("B", 5.0, 30)] for _ in range(11)]
+    merged.append([entry("A", 3.0, 100)])
+    prior = (11 * 4.75 + 3.0) / 12
+    scores = combined_scores(merged, factor=2.0)
+    assert scores[0] == pytest.approx(bayesian_score(4.75, 40, prior, 80))
+
+
 def test_an_empty_merged_place_is_an_error():
     with pytest.raises(ValueError):
         combine([])

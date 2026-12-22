@@ -4,6 +4,7 @@ import pytest
 
 from taberna.places import Place, Position
 from taberna.rating import (
+    Trust,
     bayesian_score,
     bayesian_scores,
     confidence_weight,
@@ -85,6 +86,53 @@ def test_weight_is_clamped_to_200():
 def test_weight_without_results_is_the_lower_clamp():
     assert confidence_weight([]) == 10
     assert confidence_weight([place("a", None, 0)]) == 10
+
+
+@pytest.mark.parametrize(
+    ("trust", "weight"), [(Trust.HIGH, 20), (Trust.MEDIUM, 40), (Trust.LOW, 80)]
+)
+def test_trust_scales_the_median_count(trust, weight):
+    counts = [20, 30, 40, 100, 5000]
+    places = [place(f"p{i}", 4.0, c) for i, c in enumerate(counts)]
+    assert confidence_weight(places, trust.factor) == weight
+
+
+def test_medium_trust_is_the_weight_without_a_factor():
+    assert Trust.MEDIUM.factor == 1
+    assert confidence_weight(results(5, count=60), Trust.MEDIUM.factor) == confidence_weight(results(5, count=60))
+
+
+@pytest.mark.parametrize(("count", "weight"), [(15, 10), (19, 10), (30, 15)])
+def test_high_trust_is_clamped_to_ten_after_the_factor(count, weight):
+    assert confidence_weight(results(5, count=count), Trust.HIGH.factor) == weight
+
+
+@pytest.mark.parametrize(("count", "weight"), [(120, 200), (101, 200), (90, 180)])
+def test_low_trust_is_clamped_to_200_after_the_factor(count, weight):
+    assert confidence_weight(results(5, count=count), Trust.LOW.factor) == weight
+
+
+def test_high_trust_brings_a_median_above_200_below_the_clamp():
+    assert confidence_weight(results(5, count=300)) == 200
+    assert confidence_weight(results(5, count=300), Trust.HIGH.factor) == 150
+
+
+def test_low_trust_brings_a_median_below_ten_above_the_clamp():
+    assert confidence_weight(results(5, count=8)) == 10
+    assert confidence_weight(results(5, count=8), Trust.LOW.factor) == 16
+
+
+@pytest.mark.parametrize("trust", list(Trust))
+def test_trust_without_results_is_the_lower_clamp(trust):
+    assert confidence_weight([], trust.factor) == 10
+
+
+def test_lower_trust_scores_few_perfect_ratings_lower():
+    places = results(10, rating=4.0, count=50) + [place("few", 5.0, 5)]
+    scores = {t: bayesian_scores(places, t.factor)["few"] for t in Trust}
+    assert scores[Trust.HIGH] > scores[Trust.MEDIUM] > scores[Trust.LOW]
+    m = prior_mean(places)
+    assert scores[Trust.LOW] == pytest.approx((100 * m + 5 * 5.0) / 105)
 
 
 def test_scores_use_the_prior_and_weight_of_the_results():

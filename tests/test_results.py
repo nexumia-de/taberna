@@ -254,3 +254,16 @@ def test_sorted_by_distance_the_rows_follow_the_own_position(results):
     assert results.places() == [near, far]
     results.set_origin(Position(48.6, 9.0))
     assert results.places() == [far, near]
+
+
+def test_set_trust_resorts_the_score_order_without_a_new_answer(results):
+    from taberna.rating.bayes import Trust
+    from taberna.rating.filters import FilterSettings, SortOrder
+
+    places = [_place(f"p{i}", 4.1, 50) for i in range(8)] + [_place("few", 5.0, 20), _place("good", 4.5, 300)]
+    results.set_filters(FilterSettings(min_rating=None, min_count=None, sort=SortOrder.SCORE))
+    results.show(Provider(), places)
+    results.set_trust(Trust.HIGH)
+    assert [p.id for p in results.places()][:2] == ["few", "good"]
+    results.set_trust(Trust.LOW)
+    assert [p.id for p in results.places()][:2] == ["good", "few"]

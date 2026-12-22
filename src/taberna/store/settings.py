@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from phosh_toolkit.settings import JsonStore, app_dir
 
+from taberna.rating.bayes import Trust
 from taberna.rating.filters import SCORE_SHOWN, FilterSettings, SortOrder
 from taberna.store import usage
 
@@ -28,6 +29,9 @@ class Settings:
     min_count: int | None = FilterSettings.min_count
     min_score: float | None = FilterSettings.min_score
     sort: str = FilterSettings.sort.value
+    # Preferences, "Trust in Few Ratings" (rating/bayes.py, `Trust`);
+    # files written before the row lack it and get Medium.
+    trust: str = Trust.MEDIUM.value
 
 
 class Store(JsonStore):
@@ -86,6 +90,18 @@ class Store(JsonStore):
         settings.min_count = filters.min_count
         settings.min_score = filters.min_score
         settings.sort = filters.sort.value
+        self.save(settings)
+
+    def trust(self) -> Trust:
+        """The stored trust in few ratings; a value the app cannot use is Medium."""
+        try:
+            return Trust(self.load().trust)
+        except (ValueError, TypeError):
+            return Trust.MEDIUM
+
+    def set_trust(self, trust: Trust) -> None:
+        settings = self.load()
+        settings.trust = trust.value
         self.save(settings)
 
     def searches_this_month(self, provider_id: str, today=None) -> int:

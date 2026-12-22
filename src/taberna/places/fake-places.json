@@ -372,5 +372,16 @@
   "category": "restaurant",
   "address": "Marktplatz 29, 72070 Lindenau",
   "url": "https://example.org/sample-places/fake-004"
+ },
+ {
+  "id": "fake-035",
+  "name": "Hofküche Wegwarte",
+  "lat": 48.52412,
+  "lon": 9.05213,
+  "rating": 5.0,
+  "count": 12,
+  "category": "restaurant",
+  "address": "Mühlgasse 4, 72070 Lindenau",
+  "url": "https://example.org/sample-places/fake-035"
  }
 ]

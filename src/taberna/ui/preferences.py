@@ -1,21 +1,36 @@
-"""The Preferences dialog: rating providers with their keys, the place search server, and the style."""
+"""The Preferences dialog: rating providers with their keys, the place
+search server, the trust in few ratings, and the style."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from gi.repository import Adw, GObject, Gtk
 from phosh_toolkit.style import style_row
 
 from taberna.places import nominatim
 from taberna.places.provider import Provider
+from taberna.rating import filters
+from taberna.rating.bayes import Trust
 from taberna.store import usage
 from taberna.store.keys import ProviderKeys
 from taberna.store.settings import Store
 from taberna.ui.provider_key import ProviderKeyGroup
 
+TRUST_NAMES = {Trust.HIGH: "High", Trust.MEDIUM: "Medium", Trust.LOW: "Low"}
+TRUST_TEXTS = {
+    Trust.HIGH: "A place with few ratings can rank high",
+    Trust.MEDIUM: "A place needs as many ratings as is usual nearby to rank high",
+    Trust.LOW: "A place needs many ratings to rank high",
+}
+
 
 def present(
-    parent, store: Store, providers: Sequence[Provider], keys: ProviderKeys
+    parent,
+    store: Store,
+    providers: Sequence[Provider],
+    keys: ProviderKeys,
+    on_trust: Callable[[Trust], None] | None = None,
 ) -> Adw.PreferencesDialog:
+    """`on_trust(trust)` after the trust in few ratings changed and was stored."""
     dialog = Adw.PreferencesDialog()
     page = Adw.PreferencesPage()
     enabled = set(store.load().providers)
@@ -47,6 +62,10 @@ def present(
         for key_group in key_groups:
             page.add(key_group)
     page.add(place_search_group(store, dialog.add_toast))
+    # The trust only changes the score: no row while the score is hidden
+    # (docs/decisions/score-hidden.md).
+    if filters.SCORE_SHOWN:
+        page.add(score_group(store, on_trust))
     appearance = Adw.PreferencesGroup(title="Appearance")
     appearance.add(style_row(store.load().style, store.set_style))
     page.add(appearance)
@@ -86,6 +105,30 @@ def place_search_group(store: Store, add_toast) -> Adw.PreferencesGroup:
             entry.set_show_apply_button(True)
 
     row.connect("apply", apply)
+    group.add(row)
+    return group
+
+
+def score_group(store: Store, on_trust: Callable[[Trust], None] | None) -> Adw.PreferencesGroup:
+    """"Trust in Few Ratings": the factor on the confidence weight (docs/rating.md)."""
+    group = Adw.PreferencesGroup(title="Score")
+    steps = list(Trust)
+    row = Adw.ComboRow(
+        title="Trust in Few Ratings",
+        model=Gtk.StringList.new([TRUST_NAMES[t] for t in steps]),
+    )
+    trust = store.trust()
+    row.set_selected(steps.index(trust))
+    row.set_subtitle(TRUST_TEXTS[trust])
+
+    def changed(*_) -> None:
+        chosen = steps[row.get_selected()]
+        row.set_subtitle(TRUST_TEXTS[chosen])
+        store.set_trust(chosen)
+        if on_trust is not None:
+            on_trust(chosen)
+
+    row.connect("notify::selected", changed)
     group.add(row)
     return group
 

@@ -77,12 +77,15 @@ def rank(
     places: Iterable[Place],
     settings: FilterSettings = FilterSettings(),
     origin: Position | None = None,
+    factor: float = 1.0,
 ) -> list[RankedPlace]:
     """Filter and sort the results of one search.
 
     `places` are all results before any filter, because the prior and
     weight of the score come from them. `origin` is where distances are
-    measured from; sorting by distance needs it.
+    measured from; sorting by distance needs it. `factor` scales the
+    confidence weight (`Trust.factor`, the Preferences row "Trust in Few
+    Ratings").
 
     Provider order keeps the order of `places`, which is the provider's
     own sort (Foursquare: `sort=RATING`). Places without rating are
@@ -93,7 +96,7 @@ def rank(
     if settings.sort is SortOrder.DISTANCE and origin is None:
         raise ValueError("sorting by distance needs an origin")
     places = list(places)
-    prior, weight = prior_mean(places), confidence_weight(places)
+    prior, weight = prior_mean(places), confidence_weight(places, factor)
     ranked = [
         RankedPlace(
             p,
