@@ -90,9 +90,9 @@ A Preferences row with three steps (`Trust` in `rating/bayes.py`,
 The clamp comes after the factor: a median of 15 gives `C` = 10 at
 High, a median of 120 gives 200 at Low, a median of 300 gives 150 at
 High. `rank(places, settings, origin, factor)` and `combined_scores()`
-take the factor; the window gives it to the result list
+take the factor (above 0, else `ValueError`); the window gives it to the result list
 (`ResultList.set_trust`), which re-ranks the places it has without a
-provider request. Stored as `trust` (`high`, `medium`, `low`) in
+provider request; an open place page takes the new score. Stored as `trust` (`high`, `medium`, `low`) in
 `settings.json`; a file without it or with an unknown value opens with
 Medium (`Store.trust`, tested).
 

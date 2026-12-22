@@ -97,6 +97,12 @@ def test_trust_scales_the_median_count(trust, weight):
     assert confidence_weight(places, trust.factor) == weight
 
 
+@pytest.mark.parametrize("factor", [0, -1, float("nan")])
+def test_a_factor_not_above_zero_is_an_error(factor):
+    with pytest.raises(ValueError):
+        confidence_weight(results(5, count=60), factor)
+
+
 def test_medium_trust_is_the_weight_without_a_factor():
     assert Trust.MEDIUM.factor == 1
     assert confidence_weight(results(5, count=60), Trust.MEDIUM.factor) == confidence_weight(results(5, count=60))

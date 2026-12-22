@@ -576,26 +576,56 @@ def test_switching_trust_from_high_to_low_moves_few_perfect_ratings_down(app, co
     monkeypatch.setattr(rating_filters, "SCORE_SHOWN", True)
     win, boxes = counted
     page = win.main_page
-    win.filter_page.set_filters(FilterSettings(min_rating=None, min_count=None, sort=SortOrder.SCORE))
-    app.store.set_trust(Trust.HIGH)
-    app._apply_trust(Trust.HIGH)
+    try:
+        win.filter_page.set_filters(FilterSettings(min_rating=None, min_count=None, sort=SortOrder.SCORE))
+        app.store.set_trust(Trust.HIGH)
+        app._apply_trust(Trust.HIGH)
+        page.on_search(BoundingBox(48, 8, 49, 10))
+        _wait(lambda: not page.searching)
+        asked = len(boxes)
+        # The sample restaurant with 5.0 from 12 ratings (fake-places.json).
+        few = next(p for p in win.results.places() if p.id == "fake-035")
+        high = win.results.places().index(few)
+        win.open_place(few)
+        place_page = win.navigation.get_visible_page()
+        high_score = win.results.ranked(few).score
+        app.store.set_trust(Trust.LOW)
+        app._apply_trust(Trust.LOW)
+        low = win.results.places().index(few)
+        assert low > high
+        assert page.map_view.pins.places() == win.results.places()
+        assert len(boxes) == asked
+        # The open place page follows the list.
+        low_score = win.results.ranked(few).score
+        assert low_score < high_score
+        with mock.patch.object(place_page.score_badge, "set_label") as set_label:
+            app._apply_trust(Trust.LOW)
+        set_label.assert_called_once_with(f"{low_score:.1f}")
+        # Kept over a restart.
+        restarted = Window(app)
+        assert restarted.results._trust is Trust.LOW
+        restarted.destroy()
+    finally:
+        win.navigation.pop_to_page(page)
+        app.store.set_trust(Trust.MEDIUM)
+        app._apply_trust(Trust.MEDIUM)
+        win.filter_page.set_filters(FilterSettings())
+
+
+def test_a_trust_change_that_keeps_the_order_leaves_the_pins(app, counted):
+    from taberna.places import BoundingBox
+    from taberna.rating.bayes import Trust
+
+    win, _boxes = counted
+    page = win.main_page
     page.on_search(BoundingBox(48, 8, 49, 10))
     _wait(lambda: not page.searching)
-    asked = len(boxes)
-    # The sample restaurant with 5.0 from 12 ratings (fake-places.json).
-    few = next(p for p in win.results.places() if p.id == "fake-035")
-    high = win.results.places().index(few)
-    app.store.set_trust(Trust.LOW)
-    app._apply_trust(Trust.LOW)
-    low = win.results.places().index(few)
-    assert low > high
+    # The score is hidden: the provider's order does not depend on the trust.
+    with mock.patch.object(page.map_view.pins, "show") as show:
+        app._apply_trust(Trust.LOW)
+        app._apply_trust(Trust.MEDIUM)
+    show.assert_not_called()
     assert page.map_view.pins.places() == win.results.places()
-    assert len(boxes) == asked
-    # Kept over a restart.
-    assert Window(app).results._trust is Trust.LOW
-    app.store.set_trust(Trust.MEDIUM)
-    app._apply_trust(Trust.MEDIUM)
-    win.filter_page.set_filters(FilterSettings())
 
 
 def test_no_provider_ready_keeps_the_places_the_filters_hide(app, counted):

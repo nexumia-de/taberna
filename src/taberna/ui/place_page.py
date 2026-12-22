@@ -101,6 +101,12 @@ class PlacePage(Adw.NavigationPage):
         view.add_bottom_bar(bar_clamp)
         self.set_child(view)
 
+    def set_ranked(self, ranked: RankedPlace) -> None:
+        """A new score for this place, e.g. after Trust in Few Ratings changed.
+        No score (the list no longer holds the place) keeps the old one."""
+        if self.score_badge is not None and ranked.score is not None:
+            self.score_badge.set_label(score_text(ranked))
+
     def _launch(self, button: Gtk.Button, uri: str, failed_text: str) -> None:
         def finished(launcher: Gtk.UriLauncher, result: Gio.AsyncResult) -> None:
             try:

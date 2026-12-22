@@ -63,6 +63,8 @@ def prior_mean(places: Iterable[Rated]) -> float:
 def confidence_weight(places: Iterable[Rated], factor: float = 1.0) -> float:
     """`C`: the median count of the results times `factor` (`Trust.factor`),
     clamped to 10...200 after the factor."""
+    if not factor > 0:
+        raise ValueError(f"factor {factor} is not above 0")
     rated = _rated(places)
     if not rated:
         return float(MIN_CONFIDENCE_WEIGHT)

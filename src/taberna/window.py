@@ -93,8 +93,15 @@ class Window(Adw.ApplicationWindow):
 
     def apply_trust(self, trust: Trust) -> None:
         """Score the current results again; no provider is asked."""
+        ids = self.results.provider_ids()
+        before = [self.results.shown(i) for i in ids]
         self.results.set_trust(trust)
-        self._sync_pins()
+        # Pins show no score: redraw them only when the order changed.
+        if [self.results.shown(i) for i in ids] != before:
+            self._sync_pins()
+        page = self.navigation.find_page("place")
+        if page is not None:
+            page.set_ranked(self.results.ranked(page.place))
 
     def _on_origin(self) -> None:
         # Only the first fix or a distance sort changes what is shown; the
