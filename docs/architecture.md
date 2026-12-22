@@ -48,6 +48,7 @@ src/taberna/
     place.py             Place, Position, BoundingBox
     distance.py          distance between two positions (haversine)
     geo_uri.py           the geo: URI (RFC 5870) of a position, for Directions
+    google_maps_url.py   the Google Maps URL of a name and position, for the link out
     provider.py          Provider interface and its errors
     fake.py              fake providers, answer from fake-places.json and fake-places-2.json
     fake-places.json     invented sample data, a few dozen places
@@ -509,7 +510,7 @@ gives only the hints that need no comparison.
 
 The bottom bar (thumb reach) holds "Open at <provider>" (the provider's
 page of the place; left out without a URL) and **Directions**, the
-suggested action. Both go through `Gtk.UriLauncher`, so in the Flatpak
+suggested action. These and **Open in Google Maps** below go through `Gtk.UriLauncher`, so in the Flatpak
 the OpenURI portal lets the user pick the app. Directions opens
 `geo:<lat>,<lon>` (`places/geo_uri.py`, RFC 5870, six decimals) with
 no name label: `?q=…(name)` is an Android convention that some Linux
@@ -517,6 +518,19 @@ map apps read as a search instead of a position. When nothing handles
 the URI, a toast says "No app for directions is installed". The bar is
 not homogeneous, so "Open at <provider>" gets the room "Directions"
 leaves at 360 px and ellipsizes beyond it.
+
+Open in Google Maps (issue #71, variant C of the [provider
+terms](provider-terms.md#google)) opens
+`https://www.google.com/maps/search/?api=1&query=<name> <lat>,<lon>`,
+percent-encoded, built by `places/google_maps_url.py` from the place's
+name and position; without a name the query is the position. No API, no
+key, and nothing goes to Google before the tap. A third text does not
+fit in the bottom bar at 360 px (a menu button there cut the provider's
+link to "Open at …"), so it is in the header bar's menu (**More**,
+`LinkMenu` in `ui/provider_links.py`); without the provider's link in the
+bar (no URL, or several providers with a row each) it is a button in its
+place. A place from Google has only
+its own link, which carries the same text.
 
 ## Details from OpenStreetMap
 

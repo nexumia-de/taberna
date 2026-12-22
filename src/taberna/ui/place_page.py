@@ -2,7 +2,8 @@
 distance, the provider's attribution, its suspicion hints
 (`ui/hints.py`), and in the bottom bar the star
 (`ui/favourite_button.py`), "Open at <provider>" and "Directions" (a
-`geo:` URI for a navigation app).
+`geo:` URI for a navigation app). "Open in Google Maps" is in the header
+bar's menu, or in the bottom bar where "Open at <provider>" is not.
 
 A place several providers know shows the combined rating and below it
 one row per provider: its own rating and count, its attribution and the
@@ -20,6 +21,7 @@ from collections.abc import Iterable, Mapping
 from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
 from taberna.places.geo_uri import geo_uri
+from taberna.places.google_maps_url import google_maps_url
 from taberna.places.place import Place
 from taberna.rating import filters
 from taberna.rating.filters import RankedPlace
@@ -27,11 +29,21 @@ from taberna.rating.merged import rated_by
 from taberna.store.favourites import Favourites, Key
 from taberna.ui.favourite_button import FavouriteButton
 from taberna.ui.hints import HintGroup
-from taberna.ui.provider_links import Launch, LinkButton, link_title, open_failed_text, website_button
+from taberna.ui.provider_links import (
+    GOOGLE_MAPS,
+    GOOGLE_MAPS_TITLE,
+    Launch,
+    LinkButton,
+    LinkMenu,
+    link_title,
+    open_failed_text,
+    website_button,
+)
 from taberna.ui.result_row import category_name, distance_text, rating_text, score_text
 
 DIRECTIONS_FAILED_TEXT = "No app for directions is installed"
 WEBSITE = "Website"
+MORE_TITLE = "More"
 
 
 def fact_rows(ranked: RankedPlace) -> list[tuple[str, str]]:
@@ -145,7 +157,7 @@ class PlacePage(Adw.NavigationPage):
         if note is not None:
             page.add(Adw.PreferencesGroup(description=GLib.markup_escape_text(note)))
 
-        # Thumb reach: the star and both ways out of the app in the bottom bar.
+        # Thumb reach: the star and the ways out of the app in the bottom bar.
         # Not homogeneous: "Open at <provider>" takes the room "Directions" leaves at 360 px.
         bar = Gtk.Box(spacing=12, margin_top=6, margin_bottom=6, margin_start=12, margin_end=12)
         self.toasts = Adw.ToastOverlay(child=page)
@@ -155,14 +167,21 @@ class PlacePage(Adw.NavigationPage):
             bar.append(self.star)
         self.link_button: Gtk.Button | None = None
         if place.url and not place.entries:
-            self.link_button = Gtk.Button(
-                child=Gtk.Label(label=link_title(place.provider), ellipsize=Pango.EllipsizeMode.END),
-                height_request=44,
-                hexpand=True,
-                tooltip_text=link_title(place.provider),
+            self.link_button = self._bar_link(
+                link_title(place.provider), place.url, open_failed_text(place.provider)
             )
-            self.link_button.connect("clicked", self.launch, place.url, open_failed_text(place.provider))
             bar.append(self.link_button)
+        # Built from the name and position alone. Not a second time where the
+        # provider's own link already goes to Google Maps.
+        self.google_maps_button: Gtk.Button | None = None
+        self.more_button: LinkMenu | None = None
+        google_maps = (GOOGLE_MAPS_TITLE, google_maps_url(place.name, place.position), open_failed_text(GOOGLE_MAPS))
+        if self.link_button is None:
+            self.google_maps_button = self._bar_link(*google_maps)
+            bar.append(self.google_maps_button)
+        elif link_title(place.provider) != GOOGLE_MAPS_TITLE:
+            # Three texts do not fit in the bottom bar at 360 px.
+            self.more_button = LinkMenu("view-more-symbolic", MORE_TITLE, [google_maps], self.launch)
         self.directions_button = Gtk.Button(
             label="Directions", height_request=44, hexpand=True, css_classes=["suggested-action"]
         )
@@ -171,9 +190,22 @@ class PlacePage(Adw.NavigationPage):
         bar_clamp = Adw.Clamp(child=bar, maximum_size=480)
 
         view = Adw.ToolbarView(content=self.toasts)
-        view.add_top_bar(Adw.HeaderBar())
+        header = Adw.HeaderBar()
+        if self.more_button is not None:
+            header.pack_end(self.more_button)
+        view.add_top_bar(header)
         view.add_bottom_bar(bar_clamp)
         self.set_child(view)
+
+    def _bar_link(self, title: str, url: str, failed_text: str) -> Gtk.Button:
+        button = Gtk.Button(
+            child=Gtk.Label(label=title, ellipsize=Pango.EllipsizeMode.END),
+            height_request=44,
+            hexpand=True,
+            tooltip_text=title,
+        )
+        button.connect("clicked", self.launch, url, failed_text)
+        return button
 
     def set_ranked(self, ranked: RankedPlace) -> None:
         """A new score for this place, e.g. after Trust in Few Ratings changed.

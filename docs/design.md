@@ -125,12 +125,14 @@ category moved from the bar to the Filters page):
   shown), raw rating and count, **About These Ratings** with one row per
   suspicion hint (neutral words that describe the numbers, no red and no
   warning style; left out without hints), histogram if available, address, hours,
-  distance, buttons "Open at <provider>", "Directions" (`geo:`) and
-  "Open in Google Maps", favourite toggle. A place several providers know:
+  distance, buttons "Open at <provider>" and "Directions" (`geo:`),
+  favourite toggle; "Open in Google Maps" (text, no logo) in the header
+  bar's menu **More** (`view-more-symbolic`), because a third text does
+  not fit in the bottom bar at 360 px. A place several providers know:
   "Combined Rating" and "Ratings: 1,240 from 2 providers", then the group
   "Ratings by Provider" with one row each (its rating and count, its
-  attribution, the link to its page); the bottom bar then has only the
-  star and "Directions".
+  attribution, the link to its page); the bottom bar then has the
+  star, "Open in Google Maps" and "Directions".
   What the provider lacks of opening hours, website and wheelchair access
   comes as a second group "From OpenStreetMap" at the end: the group title
   marks every value in it, an icon button beside the title opens the

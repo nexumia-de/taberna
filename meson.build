@@ -68,6 +68,7 @@ python.install_sources(
   'src/taberna/places/fake-places.json',
   'src/taberna/places/fake-places-2.json',
   'src/taberna/places/google.py',
+  'src/taberna/places/google_maps_url.py',
   'src/taberna/places/matching.py',
   'src/taberna/places/nominatim.py',
   'src/taberna/places/opening_hours.py',
