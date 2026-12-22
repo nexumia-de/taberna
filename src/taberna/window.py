@@ -161,6 +161,7 @@ class Window(Adw.ApplicationWindow):
             if provider.requires_key and not self.app.keys.known(provider.id):
                 self.app.keys.load(provider.id)
         # A key or provider may now give the favourites' details.
+        self.favourite_places.forget_failures()
         if self.navigation.get_visible_page() is self.favourites_page:
             self.favourite_places.fetch_missing()
         self.show_favourites()

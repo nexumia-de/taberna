@@ -202,3 +202,13 @@ def test_a_favourites_pin_selects_and_then_opens(pins, published):
     # No longer a favourite: its pin goes, and the selection with it.
     pins.show_favourites(set(), [])
     assert _ids(pins) == ["x"] and published[-1] is None
+
+
+def test_an_unchanged_favourite_keeps_its_pin_while_others_arrive(pins):
+    first = _place("f", rating=4.0)
+    pins.show_favourites({("A", "f"), ("A", "g")}, [("A", first)])
+    pin = _pin(pins, "f")
+    pins.show_favourites({("A", "f"), ("A", "g")}, [("A", _place("f", rating=4.0)), ("A", _place("g"))])
+    assert _pin(pins, "f") is pin and sorted(_ids(pins)) == ["f", "g"]
+    pins.show_favourites({("A", "f")}, [("A", _place("f", rating=4.5))])
+    assert _ids(pins) == ["f"] and _pin(pins, "f").place.rating == 4.5

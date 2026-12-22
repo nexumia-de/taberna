@@ -144,10 +144,16 @@ class PlacePins(Shumate.MarkerLayer):
         """The favourites: (provider id, place id) of each, and (provider id,
         place) of those whose position is known."""
         self._favourite_keys = set(keys)
-        for pin in self._favourites.values():
+        old, self._favourites = self._favourites, {}
+        for provider_id, place in places:
+            key = (provider_id, place.id)
+            # An unchanged favourite keeps its pin, and a tap on it that is
+            # under way while the details of others arrive.
+            same = key in old and old[key].place == place
+            self._favourites[key] = old.pop(key) if same else Pin(place, self._on_tap, favourite=True)
+        for pin in old.values():
             if pin.get_parent() is not None:
                 self.remove_marker(pin)
-        self._favourites = {(pid, place.id): Pin(place, self._on_tap, favourite=True) for pid, place in places}
         self._update()
 
     def select(self, place: Place | None) -> None:

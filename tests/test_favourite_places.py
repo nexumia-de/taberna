@@ -1,5 +1,6 @@
 """What the favourites show, fetching their details, and the Favourites page."""
 
+import dataclasses
 import time
 
 import pytest
@@ -14,7 +15,7 @@ except ValueError:
 from gi.repository import Adw, GLib  # noqa: E402
 
 from taberna.places import BoundingBox, FakeProvider, Place, Position  # noqa: E402
-from taberna.places.provider import NetworkError  # noqa: E402
+from taberna.places.provider import KeyRejected, NetworkError, ProviderError, QuotaExceeded  # noqa: E402
 from taberna.store.favourites import Favourites  # noqa: E402
 from taberna.store.settings import Store  # noqa: E402
 from taberna.ui import favourite_places as module  # noqa: E402
@@ -169,6 +170,119 @@ def test_the_free_allowance_is_kept(world):
     assert places.shown()[0].note == "Free Keyed details of this month used up"
 
 
+@pytest.fixture
+def three(world):
+    """Three favourites of the provider with a key and a free allowance."""
+    places, favourites, _sample, keyed, _store, keys, by_id, _ = world
+    keyed.free_details_per_month = 10
+    keys.set(keyed.id, "sample-key")
+    starred = list(by_id.values())[:3]
+    for place in starred:
+        _star(favourites, keyed, place)
+    return starred
+
+
+def _notes(places):
+    return [s.note for s in places.shown()]
+
+
+@pytest.mark.parametrize(
+    ("error", "note", "asked_again"),
+    [
+        (NetworkError("offline"), module.OFFLINE_TEXT, True),
+        (KeyRejected("no"), "Keyed did not accept the key", False),
+        (QuotaExceeded("limit"), module.FAILED_TEXT, False),
+    ],
+)
+def test_a_provider_that_cannot_answer_is_asked_once_not_per_favourite(world, three, error, note, asked_again):
+    places, _favourites, _sample, keyed, store, *_ = world
+    keyed._error = error
+    assert places.fetch_missing() == 3
+    _wait(lambda: _notes(places) == [note] * 3)
+    assert len(keyed.calls) == 1
+    assert store.searches_this_month(module.usage_id(keyed.id)) == 1
+    # The next search asks again only for lack of a connection.
+    assert places.fetch_missing() == (3 if asked_again else 0)
+    if asked_again:
+        _wait(lambda: _notes(places) == [note] * 3)
+    # A new key, or a tap of the user, asks for all of them.
+    keyed._error = None
+    places.forget_failures()
+    assert places.fetch_missing() == 3
+    _wait(lambda: all(s.complete for s in places.shown()))
+
+
+def test_one_broken_place_does_not_keep_the_others_from_loading(world, three):
+    places, _favourites, _sample, keyed, *_ = world
+    answer = keyed.details
+
+    def details(place_id, cancellable=None):
+        if place_id == three[0].id:
+            raise ProviderError("not a valid id")
+        return answer(place_id, cancellable)
+
+    keyed.details = details
+    places.fetch_missing()
+    _wait(lambda: sum(s.complete for s in places.shown()) == 2)
+    assert sorted(_notes(places), key=str) == [module.FAILED_TEXT, None, None]
+    assert places.fetch_missing() == 0
+
+
+def test_the_allowance_ends_within_a_list_and_the_change_is_reported(world, three):
+    places, _favourites, _sample, keyed, _store, _keys, _by_id, changes = world
+    keyed.free_details_per_month = 2
+    places.fetch_missing()
+    _wait(lambda: sum(s.complete for s in places.shown()) == 2)
+    assert len(keyed.calls) == 2
+    assert "Free Keyed details of this month used up" in _notes(places)
+    changes.clear()
+    assert places.fetch_missing() == 0 and changes
+
+
+def test_a_provider_switched_off_while_the_first_answer_is_on_its_way_is_not_asked_further(world, three):
+    places, _favourites, _sample, keyed, store, *_ = world
+    places.fetch_missing()
+    store.set_provider_enabled(keyed.id, False)
+    _wait(lambda: any(s.complete for s in places.shown()))
+    assert len(keyed.calls) == 1
+    assert _notes(places).count("Keyed is switched off") == 2
+
+
+def test_a_renewed_place_id_stays_the_favourites_id(world):
+    places, favourites, _sample, keyed, _store, keys, by_id, _ = world
+    keys.set(keyed.id, "sample-key")
+    place = next(iter(by_id.values()))
+    keyed.details = lambda place_id, cancellable=None: dataclasses.replace(place, id="renewed")
+    _star(favourites, keyed, place)
+    places.fetch_missing()
+    _wait(lambda: places.shown()[0].complete)
+    # Else its place page would show an empty star.
+    assert places.shown()[0].place.id == place.id
+
+
+def test_a_newer_search_wins_over_what_an_earlier_one_gave(world):
+    places, favourites, sample, _keyed, _store, _keys, by_id, _ = world
+    place = next(iter(by_id.values()))
+    newer = dataclasses.replace(place, rating=1.0)
+    _star(favourites, sample, place)
+    places.remember(sample.id, [place])
+    favourites.remove(sample.id, place.id)
+    places.remember(sample.id, [newer])
+    _star(favourites, sample, place)
+    assert places.shown()[0].place == newer
+
+
+def test_a_switched_off_provider_without_a_key_is_only_switched_off(world, page):
+    page, _ = page
+    _places, favourites, _sample, keyed, store, keys, by_id, _ = world
+    keys.clear(keyed.id)
+    store.set_provider_enabled(keyed.id, False)
+    _star(favourites, keyed, next(iter(by_id.values())))
+    assert page.rows[0].get_subtitle() == "Keyed is switched off"
+    # The Preferences have no key entry for it.
+    assert not page.banner.get_revealed()
+
+
 def test_an_unknown_provider_keeps_its_favourite(world, tmp_path):
     places, favourites, *_ = world
     place = Place("x1", "Old Place", Position(48, 9), None, 0, "cafe", "", "Old", "")
@@ -216,11 +330,41 @@ def test_the_page_lists_the_favourites_by_name_and_a_row_opens_the_place(page, w
     _wait(lambda: all(s.complete for s in places.shown()))
     assert page.rows[0].get_subtitle().startswith("★")
     # The provider's attribution where its data is shown.
-    assert page.group.get_description() == sample.attribution
+    assert page.rows[0].get_subtitle().endswith(GLib.markup_escape_text("\n" + sample.attribution))
     page.rows[0].emit("activated")
     assert opened == [(named[0], sample.id)]
     favourites.remove(sample.id, named[0].id)
     assert len(page.rows) == 1
+
+
+def test_rows_stay_while_details_arrive_and_link_to_the_providers_page(page, world):
+    page, _ = page
+    places, favourites, sample, *_ = world
+    place = next(iter(world[6].values()))
+    _star(favourites, sample, place)
+    (row,) = page.rows
+    assert row.link is None
+    linked = dataclasses.replace(place, url="https://example.org/p")
+    places.remember(sample.id, [linked])
+    page.refresh()
+    assert page.rows == [row]
+    assert row.link.get_tooltip_text() == f"Open at {sample.name}"
+    assert row.link.url == linked.url
+    link = row.link
+    page.refresh()
+    assert row.link is link
+
+
+def test_a_tap_on_a_row_without_a_position_asks_again(page, world, three):
+    page, opened = page
+    places, _favourites, _sample, keyed, *_ = world
+    keyed._error = KeyRejected("no")
+    places.fetch_missing()
+    _wait(lambda: _notes(places) == ["Keyed did not accept the key"] * 3)
+    keyed._error = None
+    page.rows[0].emit("activated")
+    _wait(lambda: all(s.complete for s in places.shown()))
+    assert opened == []
 
 
 def test_a_missing_key_shows_in_the_banner_and_the_row(page, world):

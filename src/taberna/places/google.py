@@ -11,6 +11,7 @@ The key check asks for place ids only (IDs Only SKU, no charge).
 
 import json
 from collections.abc import Callable
+from urllib.parse import quote
 
 from taberna.places.place import BoundingBox, Place, Position
 from taberna.places.provider import (
@@ -29,16 +30,16 @@ URL = "https://places.googleapis.com/v1/places:searchText"
 # Place Details (New): one place by its id, for the favourites.
 DETAILS_URL = "https://places.googleapis.com/v1/places/"
 PLACE_FIELDS = (
-        "id",
-        "displayName",
-        "location",
-        "rating",
-        "userRatingCount",
-        "formattedAddress",
-        "googleMapsUri",
-        "primaryType",
-        "currentOpeningHours",
-        "priceLevel",
+    "id",
+    "displayName",
+    "location",
+    "rating",
+    "userRatingCount",
+    "formattedAddress",
+    "googleMapsUri",
+    "primaryType",
+    "currentOpeningHours",
+    "priceLevel",
 )
 SEARCH_FIELDS = ",".join("places." + field for field in PLACE_FIELDS)
 # The same fields: Place Details Enterprise SKU, 1,000 free calls a month.
@@ -141,7 +142,7 @@ class GoogleProvider:
         google_id = place_id.removeprefix("google:")
         if not google_id or "/" in google_id:
             raise PlaceGone(f"{place_id} is not a Google place id.")
-        data = self._request(DETAILS_URL + google_id, key, DETAILS_FIELDS, None, cancellable)
+        data = self._request(DETAILS_URL + quote(google_id, safe=""), key, DETAILS_FIELDS, None, cancellable)
         place = _place(data, None)
         if place is None:
             raise PlaceGone(f"Google gave no position for {place_id}.")

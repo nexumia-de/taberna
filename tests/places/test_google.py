@@ -216,6 +216,14 @@ def test_details_of_a_place_google_no_longer_knows():
     assert transport.calls == []
 
 
+def test_a_details_id_from_a_changed_file_stays_one_path_segment():
+    from taberna.places.google import DETAILS_URL
+
+    transport = GetTransport()
+    provider(transport).details("google:a?b#c")
+    assert transport.calls[0][0] == DETAILS_URL + "a%3Fb%23c"
+
+
 def test_details_without_a_key_send_nothing():
     transport = GetTransport()
     with pytest.raises(NoKey):
