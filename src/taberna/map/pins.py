@@ -1,14 +1,22 @@
-"""One pin per place: a small pill with the place's rating, per provider."""
+"""One pin per place: a small pill with the place's rating, per provider.
+
+A tap selects a pin, a tap on the selected pin opens its place.
+"""
 
 from collections.abc import Callable
 
 import gi
 
 gi.require_version("Gtk", "4.0")
+gi.require_version("Pango", "1.0")
 gi.require_version("Shumate", "1.0")
-from gi.repository import Gtk, Shumate  # noqa: E402
+from gi.repository import GObject, Gtk, Pango, Shumate  # noqa: E402
 
 from taberna.places.place import Place  # noqa: E402
+
+# A longer name is cut, so that the selected pin fits a phone's map.
+NAME_CHARS = 18
+TOUCH_SIZE = 44  # px, more than the pill shows
 
 
 def pin_label(place: Place) -> str:
@@ -16,40 +24,147 @@ def pin_label(place: Place) -> str:
     return f"{place.rating:.1f}" if place.rating is not None else "–"
 
 
+class Pin(Shumate.Marker):
+    """One place's marker: a button of touch size around a smaller pill."""
+
+    __gtype_name__ = "TabernaPin"
+
+    def __init__(self, place: Place, on_tap: Callable[["Pin"], None]) -> None:
+        self.place = place
+        # Expands, so that a lone dash sits in the middle of the pill.
+        self._rating = Gtk.Label(label=pin_label(place), css_classes=["heading"], hexpand=True)
+        self._name = Gtk.Label(
+            label=place.name,
+            css_classes=["heading"],
+            ellipsize=Pango.EllipsizeMode.END,
+            max_width_chars=NAME_CHARS,
+            visible=False,
+        )
+        pill = Gtk.Box(
+            css_classes=["taberna-pin-pill"],
+            spacing=6,
+            halign=Gtk.Align.CENTER,
+            valign=Gtk.Align.CENTER,
+        )
+        pill.append(self._rating)
+        pill.append(self._name)
+        self.button = Gtk.Button(
+            child=pill,
+            css_classes=["taberna-pin"],
+            width_request=TOUCH_SIZE,
+            height_request=TOUCH_SIZE,
+            tooltip_text=place.name,
+        )
+        self.button.connect("clicked", lambda _: on_tap(self))
+        super().__init__(child=self.button)
+        self.set_location(place.position.latitude, place.position.longitude)
+        self.show_selected(False)
+
+    def show_selected(self, selected: bool) -> None:
+        """Selected: larger, in the accent colour (style.css) and with the name."""
+        if selected:
+            self.button.add_css_class("selected")
+        else:
+            self.button.remove_css_class("selected")
+        self._rating.set_css_classes(["title-4" if selected else "heading"])
+        self._name.set_visible(selected)
+        label = f"{self.place.name}, {pin_label(self.place)}" + (", selected" if selected else "")
+        self.button.update_property([Gtk.AccessibleProperty.LABEL], [label])
+
+
 class PlacePins(Shumate.MarkerLayer):
-    """Pins of every provider; `on_activate(place)` when one is tapped."""
+    """Pins of every provider, at most one of them selected.
+
+    `on_activate(place)` is called when the selected pin is tapped.
+    """
 
     __gtype_name__ = "TabernaPlacePins"
+
+    @GObject.Signal(arg_types=(object,))
+    def selection_changed(self, place: Place | None) -> None:
+        """Another place is selected, or none (None), e.g. while a search runs."""
 
     def __init__(self, viewport: Shumate.Viewport) -> None:
         super().__init__(viewport=viewport, selection_mode=Gtk.SelectionMode.NONE)
         self.on_activate: Callable[[Place], None] | None = None
-        self._markers: dict[str, list[Shumate.Marker]] = {}
+        self._pins: dict[str, list[Pin]] = {}
+        # Provider and place id, not the pin: a search removes the pins, and
+        # the place is selected again when the provider's answer has it.
+        self._selected: tuple[str, str] | None = None
+        self._published: Place | None = None
+
+    @property
+    def selected(self) -> Place | None:
+        """The selected place, None without one on the map."""
+        pin = self._selected_pin()
+        return pin.place if pin is not None else None
 
     def show(self, provider_id: str, places: list[Place]) -> None:
         """Replace the provider's pins with these places."""
-        self.clear(provider_id)
-        markers = []
-        for place in places:
-            button = Gtk.Button(label=pin_label(place), css_classes=["taberna-pin", "pill"])
-            button.set_tooltip_text(place.name)
-            button.update_property([Gtk.AccessibleProperty.LABEL], [f"{place.name}, {pin_label(place)}"])
-            button.connect("clicked", lambda _b, p=place: self._activated(p))
-            marker = Shumate.Marker(child=button)
-            marker.set_location(place.position.latitude, place.position.longitude)
-            self.add_marker(marker)
-            markers.append(marker)
-        self._markers[provider_id] = markers
+        self._remove(provider_id)
+        self._pins[provider_id] = [Pin(p, self._on_tap) for p in {p.id: p for p in places}.values()]
+        for pin in self._pins[provider_id]:
+            self.add_marker(pin)
+        if self._selected is not None and self._selected[0] == provider_id and self._selected_pin() is None:
+            self._selected = None
+        self._update()
 
-    def _activated(self, place: Place) -> None:
-        if self.on_activate is not None:
-            self.on_activate(place)
+    def select(self, place: Place | None) -> None:
+        """Select the place's pin, or none; a place without a pin selects none."""
+        self._selected = next(
+            (
+                (provider_id, pin.place.id)
+                for provider_id, pins in self._pins.items()
+                for pin in pins
+                if place is not None and (pin.place.provider, pin.place.id) == (place.provider, place.id)
+            ),
+            None,
+        )
+        self._update()
 
     def clear(self, provider_id: str | None = None) -> None:
-        ids = [provider_id] if provider_id is not None else list(self._markers)
-        for pid in ids:
-            for marker in self._markers.pop(pid, []):
-                self.remove_marker(marker)
+        """Remove the pins; the selection returns if the next `show` has its place."""
+        for pid in [provider_id] if provider_id is not None else list(self._pins):
+            self._remove(pid)
+        self._update()
 
     def count(self) -> int:
-        return sum(len(markers) for markers in self._markers.values())
+        return sum(len(pins) for pins in self._pins.values())
+
+    def _remove(self, provider_id: str) -> None:
+        for pin in self._pins.pop(provider_id, []):
+            self.remove_marker(pin)
+
+    def _selected_pin(self) -> Pin | None:
+        if self._selected is None:
+            return None
+        provider_id, place_id = self._selected
+        return next((p for p in self._pins.get(provider_id, []) if p.place.id == place_id), None)
+
+    def _on_tap(self, pin: Pin) -> None:
+        if pin is not self._selected_pin():
+            self.select(pin.place)
+        elif self.on_activate is not None:
+            self.on_activate(pin.place)
+
+    def _update(self) -> None:
+        """Bring look, stacking and the published selection in line."""
+        selected = self._selected_pin()
+        for pins in self._pins.values():
+            # The last child is on top: of overlapping pins the better rating,
+            # at a tie the one the provider lists first. Only within a
+            # provider, whose ratings are not ranked against another's
+            # (docs/decisions/google-test-provider.md).
+            for pin in sorted(reversed(pins), key=_rating_or_lowest):
+                pin.show_selected(pin is selected)
+                pin.insert_before(self, None)
+        if selected is not None:
+            selected.insert_before(self, None)
+        place = selected.place if selected is not None else None
+        if place != self._published:
+            self._published = place
+            self.emit("selection-changed", place)
+
+
+def _rating_or_lowest(pin: Pin) -> float:
+    return pin.place.rating if pin.place.rating is not None else -1.0
