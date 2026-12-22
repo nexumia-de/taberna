@@ -53,6 +53,7 @@ python.install_sources(
 python.install_sources(
   'src/taberna/places/__init__.py',
   'src/taberna/places/distance.py',
+  'src/taberna/places/geo_uri.py',
   'src/taberna/places/fake.py',
   'src/taberna/places/fake-places.json',
   'src/taberna/places/google.py',

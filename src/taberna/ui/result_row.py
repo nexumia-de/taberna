@@ -98,6 +98,7 @@ class ResultRow(Adw.ActionRow):
 
     def update(self, ranked: RankedPlace) -> None:
         """New facts for the same place, e.g. a distance after a new own position."""
+        self.ranked = ranked
         self.facts = facts(ranked)
         self.set_subtitle(GLib.markup_escape_text(f"{self.facts}\n{self.attribution}"))
 

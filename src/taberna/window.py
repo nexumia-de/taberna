@@ -195,4 +195,4 @@ class Window(Adw.ApplicationWindow):
 
         provider = next((p for p in self.app.providers if p.name == place.provider), None)
         attribution = provider.attribution if provider is not None else place.provider
-        self.navigation.push(PlacePage(place, attribution))
+        self.navigation.push(PlacePage(self.results.ranked(place), attribution))

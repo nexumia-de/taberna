@@ -47,6 +47,7 @@ src/taberna/
     __init__.py          public names
     place.py             Place, Position, BoundingBox
     distance.py          distance between two positions (haversine)
+    geo_uri.py           the geo: URI (RFC 5870) of a position, for Directions
     provider.py          Provider interface and its errors
     fake.py              fake provider, answers from fake-places.json
     fake-places.json     invented sample data, a few dozen places
@@ -72,7 +73,7 @@ src/taberna/
     place_search.py      PlaceSearchPage: a place by name; choosing one moves the map
     key_request.py       what a search still needs: a provider switched on, a key
     filters.py           FilterPage: category, minimum rating and count, sort, Reset with Undo
-    place_page.py        PlacePage: rating, count, category, address, link to the provider
+    place_page.py        PlacePage: facts without the missing ones, attribution; "Open at …" and "Directions" in the bottom bar
     preferences.py       Preferences dialog: provider switches with free searches left, a key group per switched-on provider, place search server, style row
     provider_key.py      the provider key group: enter, check, keep, remove with Undo
     about.py             About dialog: version and build label, links, release notes
@@ -397,6 +398,33 @@ next **Search Here**, because it needs a new request.
   defaults ("Filters (2)", accent colour); **Reset Filters** at the end
   of the page sets them back, with Undo in a toast. The category is not
   a filter of the shown places, so neither counts nor resets it.
+
+# Place page
+
+`PlacePage` (`ui/place_page.py`) is pushed onto the window's navigation
+view by a tap on the selected row or the selected pin. It takes the
+row's `RankedPlace` (`ResultList.ranked`), so score and distance are the
+ones the list shows and the UI computes nothing; a place without a row
+gets neither. One boxed group: the name as its title, the provider's
+attribution as its description (the provider's terms), and property
+rows Rating ("★ 4.6 of 5"), Ratings, Category, Address and Distance
+(from the own position). A fact the provider did not give is left out,
+not shown as "Unknown"; a place without rating has no Rating and
+Ratings rows. Only once `SCORE_SHOWN`: the score badge beside the title
+and one sentence below the group, "Score corrected for the number of
+ratings", with "; <provider> gives no star distribution" when the place
+has no histogram ([decision](decisions/score-hidden.md)).
+
+The bottom bar (thumb reach) holds "Open at <provider>" (the provider's
+page of the place; left out without a URL) and **Directions**, the
+suggested action. Both go through `Gtk.UriLauncher`, so in the Flatpak
+the OpenURI portal lets the user pick the app. Directions opens
+`geo:<lat>,<lon>` (`places/geo_uri.py`, RFC 5870, six decimals) with
+no name label: `?q=…(name)` is an Android convention that some Linux
+map apps read as a search instead of a position. When nothing handles
+the URI, a toast says "No app for directions is installed". The bar is
+not homogeneous, so "Open at <provider>" gets the room "Directions"
+leaves at 360 px and ellipsizes beyond it.
 
 # Data flow
 

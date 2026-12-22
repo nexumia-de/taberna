@@ -263,7 +263,10 @@ def test_search_here_puts_each_providers_places_on_the_map_and_in_the_list(app, 
         assert app.store.load().category == "cafe"
         place = next(p for p in provider.search(BoundingBox(-90, -180, 90, 180), "cafe"))
         win.open_place(place)
-        assert win.navigation.get_visible_page().place == place
+        page = win.navigation.get_visible_page()
+        assert page.place == place
+        assert page.directions_uri.startswith("geo:")
+        assert page.link_button.get_child().get_label() == f"Open at {provider.name}"
     app.store.set_provider_enabled(provider.id, False)
 
 

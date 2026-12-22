@@ -17,7 +17,7 @@ from gi.repository import Adw, GLib, GObject, Gtk
 
 from taberna.places.place import Place, Position, unique
 from taberna.places.provider import Provider
-from taberna.rating.filters import FilterSettings, rank
+from taberna.rating.filters import FilterSettings, RankedPlace, rank
 from taberna.ui.result_row import ResultRow, rating_text
 
 # Every place, in the provider's order: until the window sets the stored filters.
@@ -149,6 +149,13 @@ class ResultList(Adw.Bin):
     def found(self) -> int:
         """Every place found, also those the filters hide."""
         return sum(len(section.places) for section in self._sections.values())
+
+    def ranked(self, place: Place) -> RankedPlace:
+        """The place with the score and distance its row shows, for the
+        place page; without score and distance when no row holds it."""
+        key = (place.provider, place.id)
+        row = next((r for r in self.rows() if (r.place.provider, r.place.id) == key), None)
+        return row.ranked if row is not None else RankedPlace(place, None, None)
 
     def summary(self) -> tuple[str, str]:
         """Title and subtitle of the collapsed bottom sheet: the number of
