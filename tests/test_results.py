@@ -202,3 +202,55 @@ def test_distances_follow_the_own_position_without_reordering(results):
 
 def test_the_list_never_scrolls_sideways(results):
     assert results.scroller.get_policy()[0] == Gtk.PolicyType.NEVER
+
+
+def test_filters_hide_and_sort_rows_without_a_new_answer(results):
+    from taberna.rating.filters import FilterSettings, SortOrder
+
+    few, many, unrated = _place("few", count=5), _place("many", rating=4.2, count=900), _place("none", rating=None, count=0)
+    results.show(Provider(), [few, many, unrated])
+    results.set_filters(FilterSettings(min_rating=None, min_count=None, sort=SortOrder.COUNT))
+    assert results.places() == [many, few, unrated]
+    results.set_filters(FilterSettings(min_rating=None, min_count=20))
+    assert results.places() == [many] == results.shown("a")
+    assert results.found() == 3
+    assert results.summary()[0] == "1 Place"
+
+
+def test_a_provider_whose_places_are_all_hidden_shows_no_group(results):
+    from taberna.rating.filters import FilterSettings
+
+    results.show(Provider(), [_place("x", count=5)])
+    results.show(Provider("b", "B"), [_place("y", count=50, provider="B")])
+    results.set_filters(FilterSettings(min_rating=None, min_count=20))
+    assert results.places() == [_place("y", count=50, provider="B")]
+    assert not results._sections["a"].group.get_visible()
+
+
+def test_when_the_filters_hide_everything_the_list_says_so(results):
+    from taberna.rating.filters import FilterSettings
+
+    results.set_filters(FilterSettings(min_rating=None, min_count=100))
+    results.begin()
+    results.show(Provider(), [_place("x", count=5), _place("y", count=50)])
+    # Other providers may still answer.
+    assert results.state == "searching"
+    results.finish()
+    assert results.state == "filtered"
+    assert results.summary() == ("No Matching Places", "Loosen the filters to see the 2 places found")
+    assert results.filtered.get_child().get_action_name() == "win.filters"
+    assert results.filtered.get_description() == "Loosen the filters to see the 2 places found"
+    results.set_filters(FilterSettings(min_rating=None, min_count=None))
+    assert results.state == "list" and len(results.rows()) == 2
+
+
+def test_sorted_by_distance_the_rows_follow_the_own_position(results):
+    from taberna.rating.filters import FilterSettings, SortOrder
+
+    near, far = _place("near", latitude=48.5), _place("far", latitude=48.6)
+    results.show(Provider(), [far, near])
+    results.set_origin(Position(48.5, 9.0))
+    results.set_filters(FilterSettings(min_rating=None, min_count=None, sort=SortOrder.DISTANCE))
+    assert results.places() == [near, far]
+    results.set_origin(Position(48.6, 9.0))
+    assert results.places() == [far, near]

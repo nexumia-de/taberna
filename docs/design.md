@@ -3,7 +3,7 @@ type: Concept
 title: Design
 description: Taberna's screens at 360×720, accent colour and attribution placement.
 tags: [design, ui]
-generated: { by: claude-code/2.1.330, at: 2026-12-01T15:00:00Z }
+generated: { by: claude-code/2.1.355, at: 2026-12-22T16:00:00Z }
 sources:
   - id: gtk-accents
     resource: https://github.com/nexumia-de
@@ -82,7 +82,8 @@ Re-check these numbers when the accent or the libadwaita version changes.
   count, category, distance, the provider's attribution as text, a link
   button to the provider's page of the place; the selected row is tinted and shows an
   arrow. A tap on a row selects its pin and lowers the sheet, a second
-  tap opens the place. Filter button and "My Location" in the bottom bar:
+  tap opens the place. **Filters**, **Search Here** and "My Location" in the bottom bar (the
+category moved from the bar to the Filters page):
   "My Location" is an icon button (`find-location-symbolic`) at the end
   of the bar; the own position is a dot in the accent colour inside a
   circle of the fix's accuracy; a refusal shows a toast.
@@ -97,10 +98,16 @@ Re-check these numbers when the accent or the libadwaita version changes.
   one boxed list (name, rest of the address) with
   "© OpenStreetMap contributors" below; a tap goes back to the map and
   moves it there.
-- **Filters**: pushed page with category, minimum rating (stepped
-  slider 3.0–4.8), minimum count (0, 10, 20, 50, 100, 500), open now,
-  sort (provider order, rating, count, distance; score only once it is
-  shown, [decision](decisions/score-hidden.md)).
+- **Filters**: pushed page from the text button **Filters** at the
+  start of the bottom bar ("Filters (2)" in the accent colour when two
+  settings differ from the defaults). Category ("Applies with the next
+  search"), minimum rating (stepped slider Any, 3.0–4.8), number of
+  ratings (Any, 10, 20, 50, 100, 500 or more), sort (provider order,
+  rating, number of ratings, distance once the own position is known;
+  score only once it is shown, [decision](decisions/score-hidden.md)),
+  **Reset Filters** with Undo. Changes apply to list and pins at once;
+  open now and price follow in M2. When the filters hide every place
+  found, the list says "No Matching Places" with **Show Filters**.
 - **Place**: pushed page with name, score badge (once the score is
   shown), raw rating and count, histogram if available, address, hours,
   distance, buttons "Open at <provider>", "Directions" (`geo:`) and

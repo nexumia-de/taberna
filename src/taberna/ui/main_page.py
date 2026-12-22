@@ -2,8 +2,8 @@
 under the header bar and above the bottom bar.
 
 The header bar opens **Search Places** (a place by name). The bottom bar
-holds the search: a category, **Search Here** for the visible area and
-**My Location**. A banner asks for a provider or a key the search still
+holds **Filters** (`ui/filters.py`, with the category), **Search Here**
+for the visible area and **My Location**. A banner asks for a provider or a key the search still
 needs; another says when tiles do not load.
 """
 
@@ -19,8 +19,9 @@ from taberna.places.place import BoundingBox
 from taberna.places.provider import Provider
 from taberna.store.keys import ProviderKeys
 from taberna.ui.key_request import request_text
+from taberna.rating.filters import FilterSettings
+from taberna.ui import filters
 from taberna.ui.result_panel import ResultPanel
-from taberna.ui.result_row import CATEGORY_NAMES
 from taberna.ui.results import ResultList
 
 MENU = (
@@ -28,7 +29,6 @@ MENU = (
     ("_Report a Problem…", "app.report-problem"),
     (f"_About {NAME}", "app.about"),
 )
-CATEGORIES = tuple(CATEGORY_NAMES)
 SEARCH_LABEL = "Search Here"
 STOP_LABEL = "Stop Searching"
 SEARCH_TOOLTIP = "Search the visible area"
@@ -52,8 +52,8 @@ class MainPage(Adw.NavigationPage):
         # Over the sheet's bar, so that a toast is not hidden behind it.
         self.toasts = Adw.ToastOverlay(child=self.panel)
         self._error_toast = None
-        # Set by the window: on_search(box, category) and on_cancel_search().
-        self.on_search: Callable[[BoundingBox, str], None] | None = None
+        # Set by the window: on_search(box) and on_cancel_search().
+        self.on_search: Callable[[BoundingBox], None] | None = None
         self.on_cancel_search: Callable[[], None] | None = None
         self.map_view.connect("own-location-moved", lambda view: self.results.set_origin(view.own_position))
         self.locator = locate.Locator(self.map_view, self.get_root, self._show_error, location_source)
@@ -80,10 +80,13 @@ class MainPage(Adw.NavigationPage):
         header.pack_start(find)
 
         self.bottom_bar = Gtk.ActionBar()
-        self.category = Gtk.DropDown.new_from_strings([CATEGORY_NAMES[c] for c in CATEGORIES])
-        self.category.set_tooltip_text("Category")
-        self.category.update_property([Gtk.AccessibleProperty.LABEL], ["Category"])
-        self.bottom_bar.pack_start(self.category)
+        self.filter_button = Gtk.Button(
+            label=filters.button_label(FilterSettings()),
+            action_name="win.filters",
+            tooltip_text="Category, rating and sort order",
+            height_request=44,
+        )
+        self.bottom_bar.pack_start(self.filter_button)
         # A spinner replaces the label while a search runs; the stack keeps the width.
         self._search_stack = Gtk.Stack(hhomogeneous=True, vhomogeneous=True)
         self._search_stack.add_named(Gtk.Label(label=SEARCH_LABEL), "label")
@@ -115,12 +118,18 @@ class MainPage(Adw.NavigationPage):
         view.add_bottom_bar(self.bottom_bar)
         self.set_child(view)
 
-    def selected_category(self) -> str:
-        return CATEGORIES[self.category.get_selected()]
-
-    def select_category(self, category: str | None) -> None:
-        if category in CATEGORIES:
-            self.category.set_selected(CATEGORIES.index(category))
+    def show_filters(self, settings: FilterSettings) -> None:
+        """The filter button says how many filters differ from the defaults."""
+        label = filters.button_label(settings)
+        self.filter_button.set_label(label)
+        count = filters.changed_count(settings)
+        if count:
+            self.filter_button.add_css_class("accent")
+        else:
+            self.filter_button.remove_css_class("accent")
+        self.filter_button.update_property(
+            [Gtk.AccessibleProperty.LABEL], [f"Filters, {count} changed" if count else "Filters"]
+        )
 
     def show_key_request(self, enabled: Sequence[Provider], keys: ProviderKeys) -> None:
         text = request_text(enabled, keys)
@@ -154,7 +163,7 @@ class MainPage(Adw.NavigationPage):
             if self.on_cancel_search is not None:
                 self.on_cancel_search()
         elif self.on_search is not None:
-            self.on_search(self.map_view.visible_box(), self.selected_category())
+            self.on_search(self.map_view.visible_box())
 
     def _show_error(self, message: str) -> None:
         if self._error_toast is not None:

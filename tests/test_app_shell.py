@@ -41,7 +41,7 @@ def app(tmp_path_factory):
         yield application
 
 
-@pytest.mark.parametrize("name", ["preferences", "report-problem", "about"])
+@pytest.mark.parametrize("name", ["preferences", "report-problem", "about", "filters"])
 def test_action_exists(app, name):
     assert app.lookup_action(name) is not None
 
@@ -474,6 +474,107 @@ def test_moving_the_map_asks_nothing_and_a_tap_asks_once(app, counted):
     assert app.store.searches_this_month("counted") == used + 1
 
 
+def test_raising_the_minimum_count_removes_pins_and_rows_without_a_request(app, counted):
+    from taberna.places import BoundingBox
+    from taberna.rating.filters import FilterSettings
+    from taberna.ui import filters
+    from taberna.window import Window
+
+    win, boxes = counted
+    page = win.main_page
+    win.filter_page.set_filters(FilterSettings(min_rating=None, min_count=None))
+    assert page.filter_button.get_label() == "Filters (2)"
+    win.filter_page.category.set_selected(filters.CATEGORIES.index("cafe"))
+    # What Search Here calls, with an area that holds all sample places.
+    page.on_search(BoundingBox(48, 8, 49, 10))
+    _wait(lambda: not page.searching)
+    assert app.store.load().category == "cafe"
+    before = len(win.results.rows())
+    assert before == page.map_view.pins.count() > 1
+    asked = len(boxes)
+    win.activate_action("win.filters", None)
+    assert win.navigation.get_visible_page() is win.filter_page
+    win.filter_page.count.set_selected(filters.COUNT_STEPS.index(100))
+    rows = win.results.places()
+    assert 0 < len(rows) < before
+    assert all(p.count >= 100 for p in rows)
+    assert page.map_view.pins.places() == rows
+    assert len(boxes) == asked
+    # Kept over a restart, the category too.
+    again = Window(app)
+    assert again.filter_page.filters == FilterSettings(min_rating=None, min_count=100)
+    assert again.filter_page.selected_category() == "cafe"
+    assert again.main_page.filter_button.get_label() == "Filters (2)"
+    win.filter_page.set_filters(FilterSettings())
+    app.store.set_category(None)
+
+
+def test_no_provider_ready_keeps_the_places_the_filters_hide(app, counted):
+    from taberna.places import BoundingBox
+    from taberna.rating.filters import FilterSettings
+
+    win, _boxes = counted
+    page = win.main_page
+    win.apply_filters(FilterSettings(min_rating=None, min_count=None), store=False)
+    page.on_search(BoundingBox(48, 8, 49, 10))
+    _wait(lambda: not page.searching)
+    found = win.results.found()
+    win.apply_filters(FilterSettings(min_rating=5.0), store=False)
+    assert win.results.state == "filtered" and win.results.places() == []
+    app.store.set_provider_enabled("counted", False)
+    page.on_search(BoundingBox(48, 8, 49, 10))
+    assert win.results.state == "filtered" and win.results.found() == found
+    win.apply_filters(FilterSettings(min_rating=None, min_count=None), store=False)
+    assert len(win.results.places()) == found
+
+
+def test_only_the_first_fix_or_a_distance_sort_redraws_the_pins(app, counted):
+    from taberna.rating.filters import FilterSettings, SortOrder
+
+    win, _boxes = counted
+    synced = []
+    win._sync_pins = lambda: synced.append(True)
+    view = win.main_page.map_view
+    view.show_own_location(48.52, 9.05, 20)
+    assert win.filter_page.origin_known and len(synced) == 1
+    view.show_own_location(48.53, 9.05, 20)
+    assert len(synced) == 1
+    win.apply_filters(FilterSettings(sort=SortOrder.DISTANCE), store=False)
+    win.filter_page.set_filters(FilterSettings(sort=SortOrder.DISTANCE))
+    synced.clear()
+    view.show_own_location(48.54, 9.05, 20)
+    assert len(synced) == 1
+    win.filter_page.set_filters(FilterSettings())
+
+
+def test_a_distance_sort_waiting_for_the_position_is_not_counted(app):
+    from taberna.rating.filters import FilterSettings, SortOrder
+    from taberna.window import Window
+
+    app.store.set_filters(FilterSettings(sort=SortOrder.DISTANCE))
+    try:
+        win = Window(app)
+        assert win.filter_page.filters.sort is SortOrder.DISTANCE
+        assert win.main_page.filter_button.get_label() == "Filters"
+        assert not win.filter_page.reset_button.get_sensitive()
+        win.main_page.map_view.show_own_location(48.52, 9.05, 20)
+        assert win.main_page.filter_button.get_label() == "Filters (1)"
+        assert win.filter_page.reset_button.get_sensitive()
+    finally:
+        app.store.set_filters(FilterSettings())
+
+
+def test_the_app_action_opens_the_filters_of_the_active_window(app):
+    from taberna.window import Window
+
+    win = Window(app)
+    win.present()
+    _wait(lambda: app.props.active_window is win)
+    app.activate_action("filters", None)
+    assert win.navigation.get_visible_page() is win.filter_page
+    win.destroy()
+
+
 def test_a_map_zoomed_out_too_far_asks_to_zoom_in_and_keeps_the_places(app, counted):
     from taberna.map.view import SEARCH_ZOOM
     from taberna.places import BoundingBox
@@ -572,12 +673,13 @@ def test_zoomed_out_without_a_provider_a_tap_asks_for_the_provider_first(app, ke
     assert win.results.preferences_button.get_visible()
 
 
-@pytest.mark.parametrize("category", ["restaurant", "cafe", "bar", "bakery", "shop"])
-def test_the_main_page_fits_a_phone_with_every_category(category):
+def test_the_main_page_fits_a_phone_with_changed_filters():
+    from taberna.rating.filters import FilterSettings, SortOrder
     from taberna.ui.main_page import MainPage
 
     page = MainPage()
-    page.select_category(category)
+    page.show_filters(FilterSettings(min_rating=None, min_count=None, sort=SortOrder.COUNT))
+    assert page.filter_button.get_label() == "Filters (3)"
     minimum, _natural, _b, _b2 = page.measure(Gtk.Orientation.HORIZONTAL, -1)
     # 360 px is the phone; the margin covers wider fonts (CI's screenshots
     # of v0.2.0 overflowed with a bar that measured 288 px here).

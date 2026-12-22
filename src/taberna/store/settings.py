@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from phosh_toolkit.settings import JsonStore, app_dir
 
+from taberna.rating.filters import SCORE_SHOWN, FilterSettings, SortOrder
 from taberna.store import usage
 
 VERSION = 1
@@ -21,6 +22,12 @@ class Settings:
     searches: dict[str, dict] = field(default_factory=dict)
     # The Nominatim server for Search Places; "" is OpenStreetMap's own.
     place_search_server: str = ""
+    # The filter page (rating/filters.py); None switches a filter off.
+    # Files written before the page lack these keys and get the defaults.
+    min_rating: float | None = FilterSettings.min_rating
+    min_count: int | None = FilterSettings.min_count
+    min_score: float | None = FilterSettings.min_score
+    sort: str = FilterSettings.sort.value
 
 
 class Store(JsonStore):
@@ -48,6 +55,37 @@ class Store(JsonStore):
     def set_place_search_server(self, url: str) -> None:
         settings = self.load()
         settings.place_search_server = url.strip()
+        self.save(settings)
+
+    def filters(self) -> FilterSettings:
+        """The stored filters; a value the app cannot use falls back to its default."""
+        settings = self.load()
+        values = {}
+        for name in ("min_rating", "min_count", "min_score"):
+            value = getattr(settings, name)
+            if value is None or (isinstance(value, (int, float)) and not isinstance(value, bool)):
+                try:
+                    FilterSettings(**{name: value})
+                    values[name] = value
+                except ValueError:
+                    pass
+        try:
+            values["sort"] = SortOrder(settings.sort)
+        except ValueError:
+            pass
+        if not SCORE_SHOWN:
+            # docs/decisions/score-hidden.md: no score filter or sort while it is hidden.
+            values["min_score"] = None
+            if values.get("sort") is SortOrder.SCORE:
+                del values["sort"]
+        return FilterSettings(**values)
+
+    def set_filters(self, filters: FilterSettings) -> None:
+        settings = self.load()
+        settings.min_rating = filters.min_rating
+        settings.min_count = filters.min_count
+        settings.min_score = filters.min_score
+        settings.sort = filters.sort.value
         self.save(settings)
 
     def searches_this_month(self, provider_id: str, today=None) -> int:

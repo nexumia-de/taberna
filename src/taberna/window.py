@@ -2,7 +2,9 @@
 (`ui/main_page.py`) at its root; it runs the searches and opens places.
 
 The result list is a bottom sheet over the map, or a sidebar beside it
-in a wide window (`ui/result_panel.py`).
+in a wide window (`ui/result_panel.py`). The Filters page
+(`ui/filters.py`) is pushed from the bottom bar; its settings are stored
+and hide or sort the list and the pins at once.
 """
 
 from gi.repository import Adw, Gio
@@ -10,7 +12,9 @@ from gi.repository import Adw, Gio
 from taberna import NAME
 from taberna.places.place import BoundingBox
 from taberna.places.provider import NetworkError, Provider
+from taberna.rating.filters import FilterSettings, SortOrder
 from taberna.ui import result_panel, search_errors
+from taberna.ui.filters import FilterPage, effective
 from taberna.ui.key_request import ready, request_text
 from taberna.ui.main_page import MainPage
 
@@ -56,14 +60,46 @@ class Window(Adw.ApplicationWindow):
         action = Gio.SimpleAction.new("search-places", None)
         action.connect("activate", lambda *_: self.show_page(self.place_search))
         self.add_action(action)
-        self.main_page.on_search = self.run_search
+        stored = app.store.load()
+        self.filter_page = FilterPage(app.store.filters(), stored.category)
+        self.filter_page.on_change = self.apply_filters
+        self.filter_page.on_category = app.store.set_category
+        action = Gio.SimpleAction.new("filters", None)
+        action.connect("activate", lambda *_: self.show_page(self.filter_page))
+        self.add_action(action)
+        self.main_page.on_search = lambda box: self.run_search(box, self.filter_page.selected_category())
         self.main_page.on_cancel_search = self.cancel_search
         pins = self.main_page.map_view.pins
         pins.on_activate = self.open_place
         pins.connect("selection-changed", lambda _pins, place: self.results.select(place))
-        self.main_page.select_category(app.store.load().category)
+        # After the main page's handler, which gives the list the new origin.
+        self.main_page.map_view.connect("own-location-moved", lambda _view: self._on_origin())
+        self.apply_filters(self.filter_page.filters, store=False)
         app.keys.connect(self.refresh)
         self.refresh()
+
+    def apply_filters(self, filters: FilterSettings, store: bool = True) -> None:
+        """Hide and sort the list and the pins at once; no provider is asked."""
+        if store:
+            self.app.store.set_filters(filters)
+        # What the page shows: a distance sort waits for the own position.
+        applied = effective(filters, self.main_page.map_view.own_position is not None)
+        self.main_page.show_filters(applied)
+        self.results.set_filters(applied)
+        self._sync_pins()
+
+    def _on_origin(self) -> None:
+        # Only the first fix or a distance sort changes what is shown; the
+        # main page already gave the list the new distances.
+        if not self.filter_page.origin_known or self.filter_page.filters.sort is SortOrder.DISTANCE:
+            self.filter_page.set_origin_known(True)
+            self.apply_filters(self.filter_page.filters, store=False)
+
+    def _sync_pins(self) -> None:
+        """The pins show what the list shows, provider by provider in its order."""
+        pins = self.main_page.map_view.pins
+        for provider_id in self.results.provider_ids():
+            pins.show(provider_id, self.results.shown(provider_id))
 
     def enabled(self) -> list[Provider]:
         ids = self.app.store.load().providers
@@ -83,8 +119,9 @@ class Window(Adw.ApplicationWindow):
         if not providers:
             text = request_text(self.enabled(), self.app.keys) or "No provider is ready"
             self.main_page.show_toast(text)
-            if not self.results.places():
-                # The list says it too; places of an earlier search stay, like their pins.
+            if not self.results.found():
+                # The list says it too; places of an earlier search stay, like
+                # their pins, also those the filters hide now.
                 self.results.begin()
                 self.results.fail(text, preferences=True)
                 self.results.finish()
@@ -131,7 +168,7 @@ class Window(Adw.ApplicationWindow):
             # The list first: the pins then publish a selection kept over the
             # search, and the list marks its row.
             self.results.show(provider, places)
-            self.main_page.map_view.pins.show(provider.id, places)
+            self.main_page.map_view.pins.show(provider.id, self.results.shown(provider.id))
             if not places:
                 self._found_nothing.append(provider)
         # Answers that came without a call (allowance, category) arrive
