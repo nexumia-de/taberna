@@ -118,6 +118,47 @@ def test_directions_hand_the_geo_uri_to_the_system():
         launcher.assert_called_with(uri="https://example.org/place/f1")
 
 
+GOOGLE_MAPS_URL = "https://www.google.com/maps/search/?api=1&query=Caf%C3%A9%20Rosa%2048.137154%2C11.576124"
+
+
+def test_google_maps_is_in_the_header_menu_where_the_provider_link_is_in_the_bar(monkeypatch):
+    page = PlacePage(RankedPlace(FULL, None, None), "A")
+    assert page.google_maps_button is None
+    (button,) = page.more_button.buttons
+    assert button.get_child().get_label() == "Open in Google Maps"
+    with mock.patch.object(place_page.Gtk, "UriLauncher") as launcher:
+        button.emit("clicked")
+        launcher.assert_called_once_with(uri=GOOGLE_MAPS_URL)
+    shown = _toasts(page, monkeypatch)
+    not_supported = GLib.Error.new_literal(Gio.io_error_quark(), "no handler", Gio.IOErrorEnum.NOT_SUPPORTED)
+    _finish_launch(page, button, not_supported)
+    assert shown == ["Could not open Google Maps"]
+
+
+def test_google_maps_is_in_the_bar_where_no_provider_link_takes_the_room():
+    for place in (replace(FULL, url=""), _merged()):
+        page = PlacePage(RankedPlace(place, None, None), "A")
+        assert page.link_button is None and page.more_button is None
+        assert page.google_maps_button.get_child().get_label() == "Open in Google Maps"
+        with mock.patch.object(place_page.Gtk, "UriLauncher") as launcher:
+            page.google_maps_button.emit("clicked")
+            launcher.assert_called_once_with(uri=GOOGLE_MAPS_URL)
+
+
+def test_a_place_from_google_has_only_googles_own_link():
+    place = replace(FULL, provider="Google", url="https://maps.google.com/?cid=1")
+    page = PlacePage(RankedPlace(place, None, None), "A")
+    assert page.link_button.get_child().get_label() == "Open in Google Maps"
+    assert page.google_maps_button is None and page.more_button is None
+
+
+def test_the_page_fits_a_phone():
+    google = replace(FULL, provider="Google", url="https://maps.google.com/?cid=1")
+    for place in (FULL, _merged(), google, BARE):
+        page = PlacePage(RankedPlace(place, None, None), "A")
+        assert page.get_child().measure(Gtk.Orientation.HORIZONTAL, -1).minimum <= 360
+
+
 def _finish_launch(page, button, error):
     """Click the button and let its launcher finish with this error (None: success)."""
     with mock.patch.object(place_page.Gtk, "UriLauncher") as launcher:
