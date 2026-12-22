@@ -35,6 +35,7 @@ src/taberna/
     __init__.py
     view.py              MapView: Shumate.SimpleMap, attribution, position kept over a restart
     tiles.py             the OSM raster source
+    tile_loading.py      TileLoading: has libshumate look at a resting map's tiles again
     downloader.py        tile download with the app's user agent and a disk cache; reports ok or failed
     state.py             ViewState and ViewStore: position and zoom as JSON
     locate.py            Locator: "My Location" tap, location source, centring (no widgets)
@@ -217,6 +218,17 @@ page shows an `AdwBanner` with Retry from a failed tile until the server
 answers again; Retry hides it until the next failure. The environment variable `TABERNA_TILE_URL`
 replaces the tile URL for tests and screenshots (`tests/tile_server.py`
 serves blank tiles).
+
+libshumate puts off loading tiles while the map moves fast and checks
+again one frame later; the first look at a new map layer counts as a fast
+move. When that check sees the frame time of the first look, it never
+checks again and the map stays empty until it is moved (`should_defer` in
+`shumate/shumate-map-layer.c`, the same in 1.2 beta and 1.7.0). So
+`TileLoading` (`map/tile_loading.py`) sends two viewport notifications
+once the map is shown and after each move or new source. The gap of 50 ms
+counts from the end of libshumate's idle callback: slow frames hold that
+callback up, and looks counted in frames were used up before it ran
+(issue #93). It can go when libshumate no longer loses the check.
 
 # Own location
 

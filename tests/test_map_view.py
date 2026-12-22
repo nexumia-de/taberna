@@ -131,6 +131,38 @@ def test_unreachable_tiles_are_reported(adw, tmp_path):
     window.destroy()
 
 
+def test_a_move_seen_twice_in_one_frame_still_loads_tiles(adw, tmp_path):
+    """Issue #93: libshumate looks at the map's speed twice at one frame time
+    and then never asks for the tiles; here the first look is put into the
+    frame of the second one."""
+    view = _make(tmp_path, "file:///nonexistent/{z}/{x}/{y}.png")
+    results = []
+    view.connect("tile-result", lambda _, ok: results.append(ok))
+    window = _show(view)
+    assert _wait(lambda: False in results)
+    _wait(lambda: False, seconds=0.3)  # all tiles of the first place are in
+
+    moved = []
+
+    def before_paint(clock):
+        if moved:
+            return
+        moved.append(clock.get_frame_time())
+        results.clear()
+        view.simple_map.get_viewport().set_location(-33.87, 151.21)
+        # The map layer looks at the move in an idle callback: run it now.
+        context = GLib.MainContext.default()
+        while context.iteration(False):
+            pass
+
+    clock = window.get_frame_clock()
+    clock.connect("before-paint", before_paint)
+    view.simple_map.queue_draw()
+    assert _wait(lambda: moved)
+    assert _wait(lambda: False in results, seconds=3)
+    window.destroy()
+
+
 def test_main_page_shows_a_banner_only_while_tiles_fail(adw, tmp_path):
     from taberna.window import MainPage
 

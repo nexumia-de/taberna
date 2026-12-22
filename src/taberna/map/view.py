@@ -10,6 +10,7 @@ from taberna.map import tiles  # noqa: E402
 from taberna.map.own_marker import AccuracyCircle, OwnMarker  # noqa: E402
 from taberna.map.pins import PlacePins  # noqa: E402
 from taberna.map.state import MAX_ZOOM, MIN_ZOOM, ViewState, ViewStore  # noqa: E402
+from taberna.map.tile_loading import TileLoading  # noqa: E402
 from taberna.places.place import BoundingBox  # noqa: E402
 
 SAVE_DELAY_MS = 1000
@@ -67,6 +68,7 @@ class MapView(Gtk.Box):
             hexpand=True,
             vexpand=True,
         )
+        self._tile_loading = TileLoading(self.simple_map)
         self.simple_map.get_scale().set_unit(Shumate.Unit.METRIC)
         # libshumate's attribution is plain text; this one links to the
         # copyright page and looks the same (libshumate styles "map-license").
@@ -111,6 +113,7 @@ class MapView(Gtk.Box):
         viewport = self.simple_map.get_viewport()
         viewport.set_min_zoom_level(int(MIN_ZOOM))
         viewport.set_max_zoom_level(int(MAX_ZOOM))
+        self._tile_loading.ensure()
 
     def can_search(self) -> bool:
         """Whether the map is zoomed in far enough for a search."""
@@ -151,6 +154,7 @@ class MapView(Gtk.Box):
         self._store.save(self.state())
 
     def _on_moved(self, *_) -> None:
+        self._tile_loading.ensure()
         if self._save_id:
             GLib.source_remove(self._save_id)
         self._save_id = GLib.timeout_add(SAVE_DELAY_MS, self._save_later)
