@@ -29,3 +29,44 @@ def test_unknown_keys_are_dropped_and_a_broken_file_starts_over(tmp_path):
 def test_default_path_is_in_the_config_directory(tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     assert Store().path == tmp_path / "taberna" / "settings.json"
+
+
+def test_a_file_from_before_the_filter_page_opens_with_the_default_filters(tmp_path):
+    from taberna.rating.filters import FilterSettings
+
+    path = tmp_path / "settings.json"
+    # What v0.2.2 wrote: version 1 without the filter keys.
+    path.write_text(
+        '{"version": 1, "account": {"style": "dark", "providers": ["fake"], "category": "cafe",'
+        ' "searches": {}, "place_search_server": ""}}'
+    )
+    store = Store(path)
+    assert store.filters() == FilterSettings()
+    settings = store.load()
+    assert (settings.style, settings.providers, settings.category) == ("dark", ["fake"], "cafe")
+
+
+def test_filters_survive_a_restart(tmp_path):
+    from taberna.rating.filters import FilterSettings, SortOrder
+
+    path = tmp_path / "settings.json"
+    chosen = FilterSettings(min_rating=None, min_count=100, sort=SortOrder.COUNT)
+    Store(path).set_filters(chosen)
+    assert Store(path).filters() == chosen
+    assert Store(path).load().style == "system"
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [("min_rating", 7), ("min_rating", "4"), ("min_count", -1), ("min_count", True), ("sort", "nearest"),
+     ("sort", "score"), ("min_score", 4.2)],
+)
+def test_a_stored_filter_the_app_cannot_use_falls_back_to_its_default(tmp_path, key, value):
+    import json
+
+    from taberna.rating.filters import FilterSettings
+
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"version": 1, "account": {"min_count": 50, key: value}}))
+    expected = FilterSettings(min_count=FilterSettings.min_count if key == "min_count" else 50)
+    assert Store(path).filters() == expected

@@ -474,6 +474,41 @@ def test_moving_the_map_asks_nothing_and_a_tap_asks_once(app, counted):
     assert app.store.searches_this_month("counted") == used + 1
 
 
+def test_raising_the_minimum_count_removes_pins_and_rows_without_a_request(app, counted):
+    from taberna.places import BoundingBox
+    from taberna.rating.filters import FilterSettings
+    from taberna.ui import filters
+    from taberna.window import Window
+
+    win, boxes = counted
+    page = win.main_page
+    win.filter_page.set_filters(FilterSettings(min_rating=None, min_count=None))
+    assert page.filter_button.get_label() == "Filters (2)"
+    win.filter_page.category.set_selected(filters.CATEGORIES.index("cafe"))
+    # What Search Here calls, with an area that holds all sample places.
+    page.on_search(BoundingBox(48, 8, 49, 10))
+    _wait(lambda: not page.searching)
+    assert app.store.load().category == "cafe"
+    before = len(win.results.rows())
+    assert before == page.map_view.pins.count() > 1
+    asked = len(boxes)
+    win.activate_action("win.filters", None)
+    assert win.navigation.get_visible_page() is win.filter_page
+    win.filter_page.count.set_selected(filters.COUNT_STEPS.index(100))
+    rows = win.results.places()
+    assert 0 < len(rows) < before
+    assert all(p.count >= 100 for p in rows)
+    assert page.map_view.pins.places() == rows
+    assert len(boxes) == asked
+    # Kept over a restart, the category too.
+    again = Window(app)
+    assert again.filter_page.filters == FilterSettings(min_rating=None, min_count=100)
+    assert again.filter_page.selected_category() == "cafe"
+    assert again.main_page.filter_button.get_label() == "Filters (2)"
+    win.filter_page.set_filters(FilterSettings())
+    app.store.set_category(None)
+
+
 def test_a_map_zoomed_out_too_far_asks_to_zoom_in_and_keeps_the_places(app, counted):
     from taberna.map.view import SEARCH_ZOOM
     from taberna.places import BoundingBox
@@ -572,12 +607,13 @@ def test_zoomed_out_without_a_provider_a_tap_asks_for_the_provider_first(app, ke
     assert win.results.preferences_button.get_visible()
 
 
-@pytest.mark.parametrize("category", ["restaurant", "cafe", "bar", "bakery", "shop"])
-def test_the_main_page_fits_a_phone_with_every_category(category):
+def test_the_main_page_fits_a_phone_with_changed_filters():
+    from taberna.rating.filters import FilterSettings, SortOrder
     from taberna.ui.main_page import MainPage
 
     page = MainPage()
-    page.select_category(category)
+    page.show_filters(FilterSettings(min_rating=None, min_count=None, sort=SortOrder.COUNT))
+    assert page.filter_button.get_label() == "Filters (3)"
     minimum, _natural, _b, _b2 = page.measure(Gtk.Orientation.HORIZONTAL, -1)
     # 360 px is the phone; the margin covers wider fonts (CI's screenshots
     # of v0.2.0 overflowed with a bar that measured 288 px here).

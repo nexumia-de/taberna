@@ -71,7 +71,7 @@ src/taberna/
     result_panel.py      the list as a bottom sheet over the map (phone) or a sidebar beside it (wide window)
     place_search.py      PlaceSearchPage: a place by name; choosing one moves the map
     key_request.py       what a search still needs: a provider switched on, a key
-    filters.py           filter page
+    filters.py           FilterPage: category, minimum rating and count, sort, Reset with Undo
     place_page.py        PlacePage: rating, count, category, address, link to the provider
     preferences.py       Preferences dialog: provider switches with free searches left, a key group per switched-on provider, place search server, style row
     provider_key.py      the provider key group: enter, check, keep, remove with Undo
@@ -288,8 +288,8 @@ Rules of the server: [data sources](data-sources.md#place-search-nominatim).
 
 # Own location
 
-The bottom bar of the main page (`Gtk.ActionBar`, where the filter
-button of #17 joins) has the icon button "My Location" (tooltip, accessible
+The bottom bar of the main page (`Gtk.ActionBar`: **Filters**, **Search
+Here**, then this button) has the icon button "My Location" (tooltip, accessible
 label, 44×44 px). `Locator` (`map/locate.py`, no widgets) creates the
 source on the first tap, not at start: `phosh_toolkit.location.Location`
 with a distance threshold of 25 m, which asks the XDG location portal
@@ -325,8 +325,9 @@ distance from the own position once **My Location** has a fix (it
 follows the fix without reordering), the provider's attribution as
 plain text, and a 44 px link button to the provider's page of the place
 ("Open at …", as on the place page), which the provider's terms ask for
-on every row ([data sources](data-sources.md#rules-for-any-provider)). Each row runs `rating.filters.rank()` with every filter off
-and the provider's order, so the UI computes no score; the score badge
+on every row ([data sources](data-sources.md#rules-for-any-provider)). The rows of a
+provider are `rating.filters.rank()` of all its places with the stored
+filters ([filters](#filters)), so the UI computes no score; the score badge
 appears only once `SCORE_SHOWN` ([decision](decisions/score-hidden.md)).
 
 - **Layout** (`ui/result_panel.py`): one `AdwMultiLayoutView`. Below
@@ -347,7 +348,9 @@ appears only once `SCORE_SHOWN` ([decision](decisions/score-hidden.md)).
   both.
 - **States** as compact `AdwStatusPage`s: "No Results Yet" before a
   search, "Searching", "Nothing Found" (move the map or choose another
-  category; "loosen the filters" once #17 adds them), "Search Failed"
+  category), "No Matching Places" when the filters hide every place
+  found (with **Show Filters**; a provider whose places are all hidden
+  shows no group), "Search Failed"
   with the error sentence (offline icon for a network error), and
   "Cannot Search" with **Open Preferences** when a provider or key is
   missing (also when no provider is ready and no places are listed). A
@@ -359,6 +362,33 @@ appears only once `SCORE_SHOWN` ([decision](decisions/score-hidden.md)).
   toast for all such providers ("A and B found no places here"), and
   none if a provider's error toast was shown in the same search, so the
   error is not replaced at once.
+
+# Filters
+
+**Filters** in the bottom bar pushes `FilterPage` (`ui/filters.py`), a
+scrolling `AdwPreferencesPage` without text fields: the category (a combo
+row, "Applies with the next search"), the minimum rating as a stepped
+slider (Any, 3.0 to 4.8 in steps of 0.2), the minimum number of ratings
+(Any, 10, 20, 50, 100, 500) and the sort order of
+`offered_sort_orders()`: distance only once **My Location** has a fix,
+score never while it is hidden, and so no minimum score either. The
+page only edits values; the window stores them
+(`Store.set_filters`, `settings.json`) and gives them to the list, which
+re-ranks the places it has and hands them to the pins. Rating, count
+and sort apply at once and ask no provider; the category is used by the
+next **Search Here**, because it needs a new request.
+
+- Stored as `min_rating`, `min_count`, `min_score` and `sort` beside the
+  other settings; a file without them (before #17) opens with the
+  defaults of [rating maths](rating.md#filters), and a value the app
+  cannot use (outside 0–5, unknown sort, a score filter while the score
+  is hidden) falls back to its default (`Store.filters`, tested).
+- A stored distance sort waits for the own position: until then the
+  page shows and `rank()` gets the provider's order (`filters.effective`).
+- The button says how many of rating, count and sort differ from the
+  defaults ("Filters (2)", accent colour); **Reset Filters** at the end
+  of the page sets them back, with Undo in a toast. The category is not
+  a filter of the shown places, so neither counts nor resets it.
 
 # Data flow
 
@@ -372,7 +402,9 @@ appears only once `SCORE_SHOWN` ([decision](decisions/score-hidden.md)).
    take the answer through `places.place.unique`, and a provider's new
    answer moves its places last on both. A pin and its row select each
    other ([result list](#result-list)).
-4. Not wired yet: `rating` applies the filters (issue #17).
+4. `rating.filters.rank()` hides and sorts each provider's places by the
+   stored filters; the pins show the list's places
+   (`ResultList.shown`), so both still match ([filters](#filters)).
 
 # Providers
 

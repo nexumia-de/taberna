@@ -4,7 +4,9 @@ and the search's state when there is nothing to list.
 The same widget is the bottom sheet's content on the phone and the
 sidebar on the desktop (`ui/result_panel.py`). It shows each answer
 through `places.unique`, like the pins, so both hold the same places in
-the same order. Selecting is two-way: a row asks `on_select(place)`,
+the same order. The filters (`set_filters`, from the Filters page) hide
+rows and sort them without a new search; `shown(provider_id)` gives the
+pins the same places in the same order. Selecting is two-way: a row asks `on_select(place)`,
 and `select(place)` (from the pins) marks and scrolls to its row.
 """
 
@@ -18,16 +20,23 @@ from taberna.places.provider import Provider
 from taberna.rating.filters import FilterSettings, rank
 from taberna.ui.result_row import ResultRow, rating_text
 
-# Every place the pins show, in the provider's order: the filters are issue #17.
+# Every place, in the provider's order: until the window sets the stored filters.
 SHOW_ALL = FilterSettings(min_rating=None, min_count=None, min_score=None)
 
 NOTHING_FOUND_TEXT = "Move the map or choose another category"
+FILTERED_TITLE = "No Matching Places"
 EMPTY_TEXT = "Move the map to an area and tap Search Here"
+
+
+def filtered_text(count: int) -> str:
+    """The places found but hidden, in sentence case for a description."""
+    return f"Loosen the filters to see the {places_text(count).lower()} found"
 
 
 @dataclass
 class _Section:
     group: Adw.PreferencesGroup
+    # Every place of the answer; the rows are those the filters keep.
     places: list[Place]
     attribution: str
     rows: list[ResultRow] = field(default_factory=list)
@@ -46,8 +55,9 @@ def places_text(count: int) -> str:
 
 class ResultList(Adw.Bin):
     """States (`state`): "empty" before a search, "searching" until the first
-    places, "list", "none" when nothing was found and "failed" when nothing
-    was found because of a problem."""
+    places, "list", "none" when nothing was found, "filtered" when the
+    filters hide every place found and "failed" when nothing was found
+    because of a problem."""
 
     __gtype_name__ = "TabernaResultList"
 
@@ -62,6 +72,8 @@ class ResultList(Adw.Bin):
         self._sections: dict[str, _Section] = {}
         self._selected: tuple[str, str] | None = None
         self._origin: Position | None = None
+        self._filters = SHOW_ALL
+        self._running = False
         self._problem: Problem | None = None
         # A provider answered this search, even if with no places.
         self._answered = False
@@ -88,12 +100,23 @@ class ResultList(Adw.Bin):
             css_classes=["suggested-action"],
         )
         self.failed = Adw.StatusPage(child=self.preferences_button)
+        self.filtered = Adw.StatusPage(
+            icon_name="edit-find-symbolic",
+            title=FILTERED_TITLE,
+            child=Gtk.Button(
+                label="Show Filters",
+                action_name="win.filters",
+                halign=Gtk.Align.CENTER,
+                css_classes=["pill"],
+            ),
+        )
         self.stack = Gtk.Stack(vhomogeneous=False)
         for name, child in (
             ("empty", self.empty),
             ("searching", self.searching),
             ("none", self.nothing),
             ("failed", self.failed),
+            ("filtered", self.filtered),
             ("list", self.scroller),
         ):
             if isinstance(child, Adw.StatusPage):
@@ -115,6 +138,18 @@ class ResultList(Adw.Bin):
         """Every row's place, provider by provider in the order they arrived."""
         return [row.place for row in self.rows()]
 
+    def shown(self, provider_id: str) -> list[Place]:
+        """The provider's places the filters keep, in the list's order."""
+        section = self._sections.get(provider_id)
+        return [row.place for row in section.rows] if section is not None else []
+
+    def provider_ids(self) -> list[str]:
+        return list(self._sections)
+
+    def found(self) -> int:
+        """Every place found, also those the filters hide."""
+        return sum(len(section.places) for section in self._sections.values())
+
     def summary(self) -> tuple[str, str]:
         """Title and subtitle of the collapsed bottom sheet: the number of
         places and the first, or the state."""
@@ -128,6 +163,8 @@ class ResultList(Adw.Bin):
             return "Nothing Found", NOTHING_FOUND_TEXT
         if self.state == "failed":
             return self.failed.get_title(), self.failed.get_description()
+        if self.state == "filtered":
+            return FILTERED_TITLE, filtered_text(self.found())
         return "No Results Yet", EMPTY_TEXT
 
     def attributions(self) -> str:
@@ -139,6 +176,7 @@ class ResultList(Adw.Bin):
         """A search starts: the last places go."""
         self._problem = None
         self._answered = False
+        self._running = True
         self.clear()
         self._set_state("searching")
 
@@ -150,17 +188,13 @@ class ResultList(Adw.Bin):
         if places:
             group = Adw.PreferencesGroup(title=GLib.markup_escape_text(provider.name))
             section = _Section(group, places, provider.attribution)
-            for ranked in rank(places, SHOW_ALL, self._origin):
-                row = ResultRow(ranked, provider.attribution)
-                row.connect("activated", self._on_row)
-                row.set_selected((ranked.place.provider, ranked.place.id) == self._selected)
-                group.add(row)
-                section.rows.append(row)
+            self._fill(section, rank(places, self._filters, self._origin))
             self.box.append(group)
             self._sections[provider.id] = section
-            self._set_state("list")
-        else:
-            self.emit("changed")
+            if section.rows or not self._running:
+                self._set_state(self._list_state())
+                return
+        self.emit("changed")
 
     def fail(self, text: str, *, preferences: bool = False, offline: bool = False) -> None:
         """A provider could not search; shown by `finish` if nothing was found."""
@@ -169,8 +203,9 @@ class ResultList(Adw.Bin):
 
     def finish(self, cancelled: bool = False) -> None:
         """Every provider answered (or the search was stopped): say why the list is empty."""
+        self._running = False
         if self._sections:
-            self._set_state("list")
+            self._set_state(self._list_state())
         elif self._problem is not None:
             problem = self._problem
             self.failed.set_title("Cannot Search" if problem.preferences else "Search Failed")
@@ -201,11 +236,45 @@ class ResultList(Adw.Bin):
                 self._scroll_to(row)
 
     def set_origin(self, origin: Position | None) -> None:
-        """Measure distances from here; the rows keep their places and order."""
+        """Measure distances from here; the rows keep their places and
+        order unless the list is sorted by distance."""
         self._origin = origin
+        self._rerank()
+
+    def set_filters(self, filters: FilterSettings) -> None:
+        """Hide and sort the rows by these settings, without a new search.
+        Sorting by distance needs an origin (`filters.effective`)."""
+        self._filters = filters
+        self._rerank()
+
+    def _rerank(self) -> None:
         for section in self._sections.values():
-            for row, ranked in zip(section.rows, rank(section.places, SHOW_ALL, origin)):
-                row.update(ranked)
+            ranked = rank(section.places, self._filters, self._origin)
+            if [r.place for r in ranked] == [row.place for row in section.rows]:
+                for row, item in zip(section.rows, ranked):
+                    row.update(item)
+            else:
+                for row in section.rows:
+                    section.group.remove(row)
+                section.rows.clear()
+                self._fill(section, ranked)
+        if self.state in ("list", "filtered") or (self.state == "searching" and self._list_state() == "list"):
+            self._set_state(self._list_state())
+        else:
+            self.emit("changed")
+
+    def _fill(self, section: _Section, ranked) -> None:
+        for item in ranked:
+            row = ResultRow(item, section.attribution)
+            row.connect("activated", self._on_row)
+            row.set_selected((item.place.provider, item.place.id) == self._selected)
+            section.group.add(row)
+            section.rows.append(row)
+        # A provider whose places are all hidden shows no empty group.
+        section.group.set_visible(bool(section.rows))
+
+    def _list_state(self) -> str:
+        return "list" if any(section.rows for section in self._sections.values()) else "filtered"
 
     def _remove(self, provider_id: str) -> None:
         section = self._sections.pop(provider_id, None)
@@ -213,6 +282,8 @@ class ResultList(Adw.Bin):
             self.box.remove(section.group)
 
     def _set_state(self, name: str) -> None:
+        if name == "filtered":
+            self.filtered.set_description(filtered_text(self.found()))
         self.stack.set_visible_child_name(name)
         self.emit("changed")
 
