@@ -20,7 +20,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from taberna.places import opening_hours
-from taberna.places.matching import MATCH_DISTANCE_METRES, match
+from taberna.places.matching import MATCH_DISTANCE_METRES, match, normalised_name
 from taberna.places.pacing import Cancelled, Pace
 from taberna.places.place import Place, Position
 
@@ -37,9 +37,18 @@ CACHE_SIZE = 50
 AMENITIES = frozenset(
     "bar biergarten cafe fast_food food_court ice_cream nightclub pharmacy pub restaurant".split()
 )
+# The app's categories of places to eat or drink, and the shops and crafts
+# that may be one: a bakery with tables is a café for one source and a
+# shop for the other.
+FOOD_CATEGORIES = frozenset("restaurant cafe bar bakery".split())
+FOOD_SHOPS = frozenset(
+    "alcohol bakery beverages butcher cheese chocolate coffee confectionery deli farm ice_cream "
+    "pasta pastry seafood tea wine".split()
+)
+FOOD_CRAFTS = frozenset("bakery brewery caterer coffee_roaster confectionery distillery winery".split())
 WHEELCHAIR = {"yes": "Accessible", "limited": "Partly accessible", "no": "Not accessible"}
 
-_BARE_DOMAIN = re.compile(r"[a-z0-9-]+(\.[a-z0-9-]+)+(/\S*)?", re.IGNORECASE)
+_BARE_DOMAIN = re.compile(r"[\w-]+(\.[\w-]+)+(/\S*)?")
 
 # (status, body) of a POST (url, headers, body, cancellable); raises
 # Cancelled, or anything else when there is no answer.
@@ -107,12 +116,30 @@ def _is_business(tags: dict[str, str]) -> bool:
     return tags.get("amenity") in AMENITIES or tags.get("shop", "vacant") != "vacant" or "craft" in tags
 
 
+def _is_kind(category: str, tags: dict[str, str]) -> bool:
+    """Whether the object can be of the place's category. The names' rule
+    alone takes "Adler Apotheke" for "Restaurant Adler" next door."""
+    shops = {value.strip() for value in tags.get("shop", "").split(";")} - {"", "vacant"}
+    amenity, craft = tags.get("amenity"), tags.get("craft")
+    if category in FOOD_CATEGORIES:
+        eats = amenity in AMENITIES and amenity != "pharmacy"
+        return eats or bool(shops & FOOD_SHOPS) or craft in FOOD_CRAFTS
+    if category == "shop":
+        return bool(shops) or craft is not None or amenity == "pharmacy"
+    return True
+
+
 def choose(place: Place, found: list[tuple[Place, dict[str, str]]]) -> OsmDetails | None:
-    """The details of the object that is the same place, None without one."""
-    tags_of = {candidate.id: tags for candidate, tags in found}
-    for merged in match([place, *(candidate for candidate, _ in found)]):
-        if merged.entries[0] is place:
-            for entry in merged.entries[1:]:
+    """The details of the object that is the same place, None without one.
+    The same name wins over a nearer one that is only similar."""
+    tags_of = {candidate.id: tags for candidate, tags in found if _is_kind(place.category, tags)}
+    candidates = [candidate for candidate, _ in found if candidate.id in tags_of]
+    name = normalised_name(place.name)
+    same_name = [candidate for candidate in candidates if normalised_name(candidate.name) == name]
+    for group in (same_name, candidates):
+        for merged in match([place, *group]):
+            if merged.entries[0] is place and len(merged.entries) > 1:
+                entry = merged.entries[1]
                 return _details(entry.url, tags_of[entry.id])
     return None
 
@@ -137,7 +164,8 @@ def web_address(value: str) -> str | None:
         parts = urllib.parse.urlsplit(first)
     except ValueError:
         return None
-    return first if parts.scheme in ("http", "https") and parts.netloc and " " not in first else None
+    usable = parts.scheme in ("http", "https") and parts.netloc and not re.search(r"\s", first)
+    return first if usable else None
 
 
 class Overpass:

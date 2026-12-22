@@ -134,6 +134,31 @@ def test_a_page_closed_before_the_answer_stays_as_it_was(requests):
     assert requests == []
 
 
+def test_a_page_covered_during_the_lookup_looks_it_up_when_it_is_back(requests):
+    """The place search (Ctrl+F) is pushed over the place page."""
+
+    def transport(*request):
+        requests.append(request)
+        return recorded_osm_answer(*request)
+
+    page = _page(SCHNITZEL)
+    with mock.patch("taberna.ui.osm_details.tasks.run") as run:
+        OsmLookup(lambda: True, Overpass(transport)).start(page)
+        page.emit("shown")
+        assert run.call_count == 1
+        page.emit("hidden")
+        page.emit("shown")
+        assert run.call_count == 2
+        first, second = run.call_args_list
+        for work, done, *args in (first.args, second.args):
+            done(work(*args), None)
+        assert len(page.groups) == 1 and len(requests) == 1
+        # The answer is there: coming back once more asks nothing.
+        page.emit("hidden")
+        page.emit("shown")
+        assert run.call_count == 2
+
+
 def test_markup_in_a_value_is_shown_as_text(requests):
     body = (
         '{"elements": [{"type": "node", "id": 1, "lat": 48.50893, "lon": 9.05283, "tags": '

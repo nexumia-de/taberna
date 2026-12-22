@@ -123,6 +123,46 @@ def test_the_nearest_matching_object_wins_and_far_ones_never_match():
     assert overpass.choose(SCHNITZEL, []) is None
 
 
+def test_another_kind_of_business_with_a_similar_name_is_no_match():
+    adler = replace(SCHNITZEL, name="Restaurant Adler", category="restaurant")
+    pharmacy = node(1, "Adler Apotheke", at(adler, 5), amenity="pharmacy", opening_hours="24/7")
+    books = node(2, "Adler Bücher", at(adler, 5), amenity=None, shop="books")
+    restaurant = node(3, "Adler", at(adler, 25))
+    assert overpass.choose(adler, objects(pharmacy, books)) is None
+    assert overpass.choose(adler, objects(pharmacy, books, restaurant)).url.endswith("/3")
+    shop = replace(adler, name="Adler Apotheke", category="shop")
+    assert overpass.choose(shop, objects(restaurant, pharmacy)).url.endswith("/1")
+    assert overpass.choose(shop, objects(restaurant)) is None
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        {"amenity": "cafe"},
+        {"amenity": None, "shop": "bakery"},
+        {"amenity": None, "shop": "books; coffee"},
+        {"amenity": None, "craft": "bakery"},
+    ],
+)
+def test_places_to_eat_and_food_shops_go_by_each_others_category(tags):
+    """A bakery with tables is a café for one source and a shop for the other."""
+    for category in ("cafe", "bakery", "restaurant", "bar"):
+        place = replace(SCHNITZEL, category=category)
+        assert overpass.choose(place, objects(node(1, place.name, place.position, **tags))) is not None
+
+
+def test_a_place_without_a_known_category_matches_every_kind():
+    place = replace(SCHNITZEL, category="")
+    assert overpass.choose(place, objects(node(1, place.name, place.position, amenity="pharmacy"))) is not None
+
+
+def test_the_same_name_wins_over_a_nearer_name_that_only_contains_it():
+    adler = replace(SCHNITZEL, name="Adler", category="restaurant")
+    garden = node(1, "Adler Biergarten am Fluss", at(adler, 5), amenity="biergarten")
+    same = node(2, "Gasthaus Adler", at(adler, 30))
+    assert overpass.choose(adler, objects(garden, same)).url.endswith("/2")
+
+
 def test_a_place_several_providers_know_is_matched_too():
     merged = replace(SCHNITZEL, entries=(SCHNITZEL, replace(SCHNITZEL, id="s", provider="Second sample")))
     assert overpass.choose(merged, overpass.parse(RAW)).url.endswith("/900000001")
@@ -156,12 +196,14 @@ def test_objects_the_app_cannot_use_are_left_out():
         ("https://example.org/a", "https://example.org/a"),
         ("http://example.org", "http://example.org"),
         ("www.example.org", "https://www.example.org"),
+        ("www.müller.example", "https://www.müller.example"),
         ("https://a.example;https://b.example", "https://a.example"),
         ("javascript:alert(1)", None),
         ("file:///etc/passwd", None),
         ("https://", None),
         ("http://[broken", None),
         ("see our page", None),
+        ("https://example.org/a\nb", None),
         ("", None),
     ],
 )

@@ -380,8 +380,11 @@ at `https://overpass-api.de/api/interpreter` for named objects within
 - **Choice of the object**: the rules of [matching](#matching-the-same-place),
   with OpenStreetMap as one more source. Only shops, crafts and places to
   eat or drink count (`AMENITIES`, not `shop=vacant`): a car park, bus
-  stop or square often carries the restaurant's name too. No match,
-  nothing shown.
+  stop or square often carries the restaurant's name too. The object's
+  kind must fit the place's category (`_is_kind()`: places to eat or drink
+  and food shops, or shops), or "Adler Apotheke" would give its hours to
+  "Restaurant Adler" next door; the same normalised name wins over a
+  nearer one that is only similar. No match, nothing shown.
 - **Values**: `opening_hours` in words (`places/opening_hours.py`), as
   written in OpenStreetMap when it is not one of the simple forms;
   `website`, else `contact:website`, only as `http` or `https`;

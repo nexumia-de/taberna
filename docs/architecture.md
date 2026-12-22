@@ -493,7 +493,8 @@ they are rows of the first group. If one of them is missing,
 OpenStreetMap** at the end of the page once the answer is there, so
 nothing on the page moves. It holds only the values the provider lacks,
 one row each, the link to the object beside the title and the
-attribution below the rows. Closing the page cancels the request. No
+attribution below the rows. Closing the page cancels the request; a page
+that another one covered meanwhile asks again when it is back. No
 match, a failure or an answer without anything new: the page stays as it
 is, without a spinner or message, because the provider's facts are
 complete without it. Search results and favourites are never looked up.

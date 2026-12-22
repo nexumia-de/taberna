@@ -40,7 +40,9 @@ def in_words(value: str) -> str:
             return raw
         days, times = parsed
         table.update(dict.fromkeys(days, times))
-    if not any(day in table for day in DAYS):
+    named = [day for day in DAYS if day in table]
+    # "Sa,Su off" alone does not say that the other days are closed too.
+    if len(named) < len(DAYS) and all(table[day] == CLOSED for day in named):
         return raw
     return "\n".join(_lines(table))
 
@@ -81,11 +83,18 @@ def _times(text: str) -> str | None:
         end = None if open_end else _clock(closes, 48)
         if start is None or (end is None and not open_end):
             return None
+        if not open_end and _minutes(closes) - _minutes(opens) > 24 * 60:
+            return None
         if open_end:
             spans.append(f"from {start}")
         else:
             spans.append(ALL_DAY if (start, end) == ("00:00", "24:00") else f"{start}–{end}")
     return ", ".join(spans)
+
+
+def _minutes(text: str) -> int:
+    hour, minute = (int(part) for part in text.split(":"))
+    return hour * 60 + minute
 
 
 def _clock(text: str, last_hour: int) -> str | None:

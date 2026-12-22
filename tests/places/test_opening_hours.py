@@ -23,6 +23,7 @@ from taberna.places.opening_hours import in_words
         ("Mo-Su 18:00+", "Every day: from 18:00"),
         ("Mo-Su 00:00-24:00", "Every day: open 24 hours"),
         ("Mo-Su,PH 10:00-20:00", "Every day: 10:00–20:00\nPublic holidays: 10:00–20:00"),
+        ("Mo-Su off", "Every day: closed"),
         ("Mo-Su 10:00-20:00; PH off", "Every day: 10:00–20:00\nPublic holidays: closed"),
     ],
 )
@@ -41,10 +42,14 @@ def test_simple_forms_are_put_into_words(value, words):
         "sunrise-sunset",
         "SH off",
         "PH off",
+        # Only the closed days are known, not that the others are closed too.
+        "Sa,Su off",
+        "Mo off; PH off",
         "PH-Mo 10:00-12:00",
         "Mo-Fr 08:00-18:70",
         "Mo-Fr 25:00-26:00",
         "Mo-Fr 08:00-49:00",
+        "Mo-Fr 10:00-36:00",
         "Mo-Fr",
         "ask inside",
         ";",

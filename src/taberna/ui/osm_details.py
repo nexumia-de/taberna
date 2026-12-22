@@ -2,7 +2,8 @@
 the group "From OpenStreetMap" at the end of the place page.
 
 The lookup starts when the page opens and only if opening hours, website
-or wheelchair access is missing; it ends with the page. Without a match,
+or wheelchair access is missing; it ends when the page closes. A page that
+another one covered meanwhile looks it up when it is back. Without a match,
 or when anything fails, the page stays as it is.
 """
 
@@ -71,19 +72,42 @@ class OsmLookup:
     def start(self, page, recorded: Transport | None = None) -> None:
         """Look up what `page` (a PlacePage) lacks and add it once it arrives.
         `recorded` answers instead of the server, for a sample provider."""
-        if not self._enabled() or not missing(page.place):
+        if not missing(page.place):
             return
-        cancellable = Gio.Cancellable()
-        page.connect("hidden", lambda _page: cancellable.cancel())
+        # The lookup under way; None before it, after its end and once cancelled.
+        running: Gio.Cancellable | None = None
+        ended = False
 
-        def done(details: OsmDetails | None, _error) -> None:
-            if details is None or cancellable.is_cancelled():
+        def begin(_page=None) -> None:
+            nonlocal running
+            if ended or running is not None or not self._enabled():
                 return
-            left = wanted(page.place, details)
+            cancellable = running = Gio.Cancellable()
+            tasks.run(
+                _look_up,
+                lambda details, _error: done(details, cancellable),
+                self.client, page.place, cancellable, recorded,
+            )
+
+        def done(details: OsmDetails | None, cancellable: Gio.Cancellable) -> None:
+            nonlocal running, ended
+            if cancellable.is_cancelled():
+                return
+            running, ended = None, True
+            left = wanted(page.place, details) if details is not None else None
             if left is not None:
                 page.add_group(OsmGroup(left, page.launch))
 
-        tasks.run(_look_up, done, self.client, page.place, cancellable, recorded)
+        def cancel(_page) -> None:
+            nonlocal running
+            if running is not None:
+                running.cancel()
+                running = None
+
+        # "hidden" also comes when another page is pushed over this one.
+        page.connect("hidden", cancel)
+        page.connect("shown", begin)
+        begin()
 
 
 def _look_up(client: Overpass, place: Place, cancellable, recorded) -> OsmDetails | None:
