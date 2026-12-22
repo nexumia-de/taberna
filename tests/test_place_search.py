@@ -16,7 +16,7 @@ try:
 except ValueError:
     pytest.skip("GTK, libadwaita or libshumate typelibs missing", allow_module_level=True)
 
-from gi.repository import Adw, GLib  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 import taberna  # noqa: E402
 from taberna.places import nominatim  # noqa: E402
@@ -182,6 +182,36 @@ def test_the_preferences_switch_the_server_and_empty_means_osm(tmp_path, keys):
         row.emit("apply")
         assert store.load().place_search_server == ""
         assert row.get_text() == nominatim.DEFAULT_SERVER
+
+
+def _apply_button_shows(widget):
+    if isinstance(widget, Gtk.Button) and widget.get_icon_name() == "adw-entry-apply-symbolic":
+        return widget.get_mapped()
+    child = widget.get_first_child()
+    while child is not None:
+        if _apply_button_shows(child):
+            return True
+        child = child.get_next_sibling()
+    return False
+
+
+def test_an_applied_server_does_not_offer_apply_again(tmp_path):
+    from taberna.ui.preferences import place_search_group
+
+    store = Store(tmp_path / "settings.json")
+    group = place_search_group(store, lambda _toast: None)
+    window = Adw.Window(content=group)
+    window.present()
+    row = _entry_row(group)
+    _wait(row.get_mapped)
+    row.grab_focus_without_selecting()
+    # The slash is taken off, so the row's text changes while it is applied.
+    row.set_text("https://geo.example/")
+    _wait(lambda: _apply_button_shows(row))
+    row.get_delegate().emit("activate")
+    assert store.load().place_search_server == "https://geo.example"
+    _wait(lambda: not _apply_button_shows(row))
+    window.destroy()
 
 
 def test_the_request_names_the_app_in_its_user_agent():

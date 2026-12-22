@@ -9,6 +9,7 @@ session, and the server comes from the settings.
 """
 
 import json
+import math
 import os
 import threading
 import time
@@ -25,6 +26,9 @@ ENV_VAR = "TABERNA_GEOCODER_URL"
 LIMIT = 10
 MIN_INTERVAL = 1.0  # seconds; the policy's absolute maximum is one request a second
 CACHE_SIZE = 50
+# `addresstype` of the places in which people look for restaurants: the
+# map opens them close enough for a rating search (map/fit.py).
+SETTLEMENTS = frozenset({"city", "town", "municipality"})
 ATTRIBUTION = "© OpenStreetMap contributors"
 ATTRIBUTION_URI = "https://www.openstreetmap.org/copyright"
 
@@ -49,6 +53,7 @@ class FoundPlace:
     longitude: float
     # The place's extent, None when Nominatim gave none.
     area: BoundingBox | None
+    settlement: bool = False
 
 
 def server_url(setting: str, environ=os.environ) -> str:
@@ -71,13 +76,20 @@ def search_url(server: str, query: str, near: BoundingBox | None, accept_languag
     """The request for `query`, preferring places in `near` (not limited to it)."""
     params = {"q": query.strip(), "format": "jsonv2", "limit": str(LIMIT)}
     if near is not None:
-        # Rounded to about 1 km, so that a slightly moved map hits the cache.
-        params["viewbox"] = ",".join(
-            f"{value:.2f}" for value in (near.west, near.north, near.east, near.south)
-        )
+        params["viewbox"] = _viewbox(near)
     if accept_language:
         params["accept-language"] = accept_language
     return f"{server}/search?{urllib.parse.urlencode(params)}"
+
+
+def _viewbox(near: BoundingBox) -> str:
+    """left,top,right,bottom in steps of about 1 km, so that a slightly
+    moved map hits the cache. Rounded outwards: at street level all sides
+    could round to one value, and Nominatim refuses an area without a
+    size (HTTP 400)."""
+    west, south = (math.floor(value * 100) / 100 for value in (near.west, near.south))
+    east, north = (math.ceil(value * 100) / 100 for value in (near.east, near.north))
+    return ",".join(f"{value:.2f}" for value in (west, north, east, south))
 
 
 def parse(raw: bytes) -> list[FoundPlace]:
@@ -107,7 +119,14 @@ def _place(row: dict) -> FoundPlace | None:
         return None
     if parts and parts[0] == name:
         parts = parts[1:]
-    return FoundPlace(name, ", ".join(parts), latitude, longitude, _area(row.get("boundingbox")))
+    return FoundPlace(
+        name,
+        ", ".join(parts),
+        latitude,
+        longitude,
+        _area(row.get("boundingbox")),
+        str(row.get("addresstype")) in SETTLEMENTS,
+    )
 
 
 def _area(box) -> BoundingBox | None:

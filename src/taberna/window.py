@@ -275,7 +275,7 @@ class Window(Adw.ApplicationWindow):
 
     def go_to_place(self, place) -> None:
         self.navigation.pop_to_page(self.main_page)
-        self.main_page.map_view.show_area(place.latitude, place.longitude, place.area)
+        self.main_page.map_view.show_area(place.latitude, place.longitude, place.area, place.settlement)
 
     def show_results(self) -> None:
         self.show_page(self.results)

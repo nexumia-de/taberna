@@ -78,7 +78,12 @@ def place_search_group(store: Store, add_toast) -> Adw.PreferencesGroup:
             add_toast(Adw.Toast(title="Enter a web address that starts with https://"))
             return
         store.set_place_search_server("" if url == nominatim.DEFAULT_SERVER else url)
-        entry.set_text(url or nominatim.DEFAULT_SERVER)
+        shown = url or nominatim.DEFAULT_SERVER
+        if shown != entry.get_text():
+            # Setting the text counts as an edit: without this the row would offer Apply again.
+            entry.set_show_apply_button(False)
+            entry.set_text(shown)
+            entry.set_show_apply_button(True)
 
     row.connect("apply", apply)
     group.add(row)

@@ -271,7 +271,11 @@ the places as one boxed list with the OpenStreetMap attribution below,
 or a status page (hint, no places, failure). A new search or leaving the
 page cancels the running one. A tap on a place pops back to the map and
 `MapView.show_area` glides there, zoomed so that the place's bounding
-box fills the map (`map/fit.py`, street level without one); a map that
+box fills the map (`map/fit.py`, street level without one). The place's
+own position stays in the middle, not the middle of its box: Hamburg's
+box reaches to an island in the North Sea. A city or town
+(`FoundPlace.settlement`) opens at `SEARCH_ZOOM` or closer, so that
+**Search Here** works at once also in Berlin. A map that
 was never laid out waits for its first frame. It does not start a
 rating search: that stays on **Search Here**, which costs allowance.
 Rules of the server: [data sources](data-sources.md#place-search-nominatim).

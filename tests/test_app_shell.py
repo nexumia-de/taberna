@@ -551,3 +551,35 @@ def test_choosing_a_place_goes_back_to_the_map_and_moves_it_there(app):
         10,
     )
     win.destroy()
+
+
+def test_a_large_city_opens_close_enough_for_search_here(app):
+    from taberna.places.nominatim import FoundPlace
+    from taberna.places.place import BoundingBox
+    from taberna.window import Window
+
+    # Berlin's own area fills a phone at zoom 9.3, where Search Here only says "Zoom in to search".
+    area = BoundingBox(south=52.338, west=13.088, north=52.676, east=13.761)
+    berlin = FoundPlace("Berlin", "Deutschland", 52.5174, 13.3951, area, settlement=True)
+    win = Window(app)
+    win.set_default_size(360, 720)
+    win.present()
+    map_view = win.main_page.map_view
+    viewport = map_view.simple_map.get_viewport()
+    viewport.set_zoom_level(4)
+    win.activate_action("win.search-places", None)
+    win.go_to_place(berlin)
+    _wait(lambda: abs(viewport.get_latitude() - 52.5174) < 0.0005 and map_view.can_search(), 10)
+    assert viewport.get_zoom_level() < 11
+    win.destroy()
+
+
+def test_escape_in_the_search_entry_goes_back_to_the_map(app):
+    from taberna.window import Window
+
+    win = Window(app)
+    win.present()
+    win.activate_action("win.search-places", None)
+    win.place_search.entry.emit("stop-search")
+    assert win.navigation.get_visible_page() is win.main_page
+    win.destroy()

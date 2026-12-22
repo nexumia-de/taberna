@@ -4,6 +4,7 @@ Nominatim's usage policy forbids searching while typing, so the search
 runs on Enter only. The answer carries the OpenStreetMap attribution.
 """
 
+import logging
 from collections.abc import Callable
 
 from gi.repository import Adw, Gio, GLib, Gtk
@@ -14,6 +15,7 @@ from taberna.places.nominatim import FoundPlace
 from taberna.places.place import BoundingBox
 
 TITLE = "Search Places"
+log = logging.getLogger("taberna.place_search")
 
 
 class PlaceSearchPage(Adw.NavigationPage):
@@ -38,6 +40,8 @@ class PlaceSearchPage(Adw.NavigationPage):
         self.entry = Gtk.SearchEntry(placeholder_text="Town, street or place", hexpand=True)
         self.entry.update_property([Gtk.AccessibleProperty.LABEL], [TITLE])
         self.entry.connect("activate", lambda _entry: self.search(self.entry.get_text()))
+        # The entry has the focus and takes Escape for itself: go back, as on every other page.
+        self.entry.connect("stop-search", lambda _entry: self.activate_action("navigation.pop", None))
         header = Adw.HeaderBar(title_widget=Adw.Clamp(child=self.entry, maximum_size=480))
 
         self.stack = Gtk.Stack()
@@ -68,7 +72,7 @@ class PlaceSearchPage(Adw.NavigationPage):
             f"{GLib.markup_escape_text(nominatim.ATTRIBUTION)}</a>",
             use_markup=True,
             halign=Gtk.Align.END,
-            css_classes=["caption", "dim-label"],
+            css_classes=["caption"],
         )
         box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
@@ -109,8 +113,9 @@ class PlaceSearchPage(Adw.NavigationPage):
         )
         self.stack.set_visible_child_name("searching")
         tasks.run(
-            self.geocoder.search,
-            lambda places, error: self._done(cancellable, places, error),
+            _search,
+            lambda outcome, _error: self._done(cancellable, *outcome),
+            self.geocoder,
             url,
             cancellable,
         )
@@ -129,8 +134,6 @@ class PlaceSearchPage(Adw.NavigationPage):
         if isinstance(error, nominatim.Cancelled):
             return
         if error is not None:
-            if not isinstance(error, nominatim.PlaceSearchError):
-                error = nominatim.PlaceSearchError("The place search gave an answer the app cannot read")
             self.error_page.set_description(str(error))
             self.stack.set_visible_child_name("error")
             return
@@ -148,3 +151,15 @@ class PlaceSearchPage(Adw.NavigationPage):
             row.add_suffix(Gtk.Image(icon_name="go-next-symbolic"))
             self.list.append(row)
         self.stack.set_visible_child_name("results" if self.places else "empty")
+
+
+def _search(geocoder: nominatim.Geocoder, url: str, cancellable):
+    """(places, None) or (None, error): returned, not raised, so the worker
+    does not log a traceback for an expected failure."""
+    try:
+        return geocoder.search(url, cancellable), None
+    except (nominatim.PlaceSearchError, nominatim.Cancelled) as error:
+        return None, error
+    except Exception:
+        log.exception("place search broke")
+        return None, nominatim.PlaceSearchError("The place search gave an answer the app cannot read")

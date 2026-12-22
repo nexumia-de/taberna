@@ -148,18 +148,25 @@ class MapView(Gtk.Box):
         zoom = max(self.simple_map.get_viewport().get_zoom_level(), LOCATE_ZOOM)
         self.simple_map.get_map().go_to_full(latitude, longitude, zoom)
 
-    def show_area(self, latitude: float, longitude: float, area: BoundingBox | None) -> None:
-        """Glide to a found place, zoomed so that its whole area shows."""
+    def show_area(
+        self, latitude: float, longitude: float, area: BoundingBox | None, searchable: bool = False
+    ) -> None:
+        """Glide to a found place, zoomed so that an area of its size fills the
+        map; `searchable` zooms in to at least `SEARCH_ZOOM`, so that Search
+        Here works at once in a large city (its edges may then be cut off)."""
         widget = self.simple_map.get_map()
         if widget.get_width() > 0 and widget.get_height() > 0:
-            widget.go_to_full(latitude, longitude, fit_zoom(area, widget.get_width(), widget.get_height()))
+            zoom = fit_zoom(area, widget.get_width(), widget.get_height())
+            if searchable:
+                zoom = max(zoom, SEARCH_ZOOM)
+            widget.go_to_full(latitude, longitude, zoom)
             return
 
         def when_laid_out(*_):
             # Not laid out yet (the page was never shown): wait for its first frame.
             if widget.get_width() <= 0 or widget.get_height() <= 0:
                 return GLib.SOURCE_CONTINUE
-            self.show_area(latitude, longitude, area)
+            self.show_area(latitude, longitude, area, searchable)
             return GLib.SOURCE_REMOVE
 
         widget.add_tick_callback(when_laid_out)

@@ -329,7 +329,10 @@ under the [tile usage policy](https://operations.osmfoundation.org/policies/tile
 with Nominatim, OpenStreetMap's geocoder, at
 `https://nominatim.openstreetmap.org/search` (`format=jsonv2`, at most
 10 results, the visible map area as `viewbox` so that nearby places come
-first, the locale as `accept-language`). It needs no key and no account.
+first, the locale as `accept-language`). The `viewbox` is rounded
+outwards to 0.01°: Nominatim answers HTTP 400 when two of its sides are
+equal, which plain rounding gave at street level (checked live on
+2026-12-22). It needs no key and no account.
 Chosen because the map is OpenStreetMap already, so the results match
 the map and the attribution is the same; the commercial geocoders need a
 key and an account. Its usage policy, read on its own page on

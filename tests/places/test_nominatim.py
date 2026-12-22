@@ -55,6 +55,22 @@ def test_the_request_prefers_the_visible_area_without_limiting_to_it():
     assert "viewbox" not in query(nominatim.search_url("https://geo.example", "x", None, None))
 
 
+def test_a_map_at_street_level_still_gives_an_area_with_a_size():
+    # Nominatim answers HTTP 400 when two sides are equal (seen live on 2026-12-22).
+    street = BoundingBox(south=48.1361, west=11.5751, north=48.1382, east=11.5789)
+    west, north, east, south = map(
+        float, query(nominatim.search_url("https://geo.example", "x", street, None))["viewbox"].split(",")
+    )
+    assert west <= street.west < street.east <= east and west < east
+    assert south <= street.south < street.north <= north and south < north
+
+
+def test_a_city_is_a_settlement_and_a_state_or_a_square_is_not():
+    rows = [{**ROWS[0], "addresstype": kind} for kind in ("city", "town", "state", "pedestrian")]
+    places = nominatim.parse(json.dumps([*rows, ROWS[0]]).encode())
+    assert [place.settlement for place in places] == [True, True, False, False, False]
+
+
 def test_the_answer_gives_name_rest_of_the_address_position_and_area():
     places = nominatim.parse(json.dumps(ROWS).encode())
     assert places == [

@@ -16,7 +16,9 @@ own order).
 - Ratings: from a rating provider's official API with your own key
   ([data sources](docs/data-sources.md)).
 - No account, no tracking; your location stays on the phone except for
-  the area searched, which goes to the rating provider.
+  the area searched, which goes to the rating provider, and for **Search
+  Places**, which sends the typed text and the visible map area to
+  OpenStreetMap's Nominatim server (or the one set in the Preferences).
 
 ## Tests
 
