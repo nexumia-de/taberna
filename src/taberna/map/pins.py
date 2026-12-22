@@ -12,7 +12,7 @@ gi.require_version("Pango", "1.0")
 gi.require_version("Shumate", "1.0")
 from gi.repository import GObject, Gtk, Pango, Shumate  # noqa: E402
 
-from taberna.places.place import Place  # noqa: E402
+from taberna.places.place import Place, unique  # noqa: E402
 
 # A longer name is cut, so that the selected pin fits a phone's map.
 NAME_CHARS = 18
@@ -102,7 +102,7 @@ class PlacePins(Shumate.MarkerLayer):
     def show(self, provider_id: str, places: list[Place]) -> None:
         """Replace the provider's pins with these places."""
         self._remove(provider_id)
-        self._pins[provider_id] = [Pin(p, self._on_tap) for p in {p.id: p for p in places}.values()]
+        self._pins[provider_id] = [Pin(p, self._on_tap) for p in unique(places)]
         for pin in self._pins[provider_id]:
             self.add_marker(pin)
         if self._selected is not None and self._selected[0] == provider_id and self._selected_pin() is None:
@@ -130,6 +130,10 @@ class PlacePins(Shumate.MarkerLayer):
 
     def count(self) -> int:
         return sum(len(pins) for pins in self._pins.values())
+
+    def places(self) -> list[Place]:
+        """Every pin's place, provider by provider in the order they arrived."""
+        return [pin.place for pins in self._pins.values() for pin in pins]
 
     def _remove(self, provider_id: str) -> None:
         for pin in self._pins.pop(provider_id, []):

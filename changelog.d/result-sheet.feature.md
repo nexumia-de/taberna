@@ -1,0 +1,1 @@
+The places found are in a list you pull up from the bottom of the map, or beside the map in a wide window; choosing a place in the list selects its pin, and a selected pin shows its place in the list.

@@ -44,7 +44,7 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
         self._status.add_prefix(self._icon)
         self.add(self._status)
 
-        # Not Adw.ButtonRow: it needs libadwaita 1.6, CI has 1.5.
+        # Not Adw.ButtonRow (libadwaita 1.6): written when CI had 1.5.
         self._remove = Adw.ActionRow(title="Remove Key", activatable=True)
         self._remove.add_css_class("error")
         self._remove.connect("activated", self._on_remove)

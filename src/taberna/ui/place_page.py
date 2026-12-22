@@ -3,7 +3,7 @@
 from gi.repository import Adw, GLib, Gtk
 
 from taberna.places.place import Place
-from taberna.ui.results import CATEGORY_NAMES
+from taberna.ui.result_row import category_name, link_title
 
 
 class PlacePage(Adw.NavigationPage):
@@ -16,7 +16,7 @@ class PlacePage(Adw.NavigationPage):
         for title, value in (
             ("Rating", rating),
             ("Ratings", f"{place.count:,}"),
-            ("Category", CATEGORY_NAMES.get(place.category, place.category.title())),
+            ("Category", category_name(place.category)),
             ("Address", place.address or "Unknown"),
         ):
             row = Adw.ActionRow(title=title, subtitle=GLib.markup_escape_text(value), subtitle_selectable=True)
@@ -37,6 +37,3 @@ class PlacePage(Adw.NavigationPage):
     def _on_link(self, row: Adw.ActionRow) -> None:
         Gtk.UriLauncher(uri=self.place.url).launch(row.get_root(), None, None, None)
 
-
-def link_title(provider_name: str) -> str:
-    return "Open in Google Maps" if provider_name == "Google" else f"Open at {provider_name}"

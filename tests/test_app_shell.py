@@ -61,9 +61,9 @@ def test_issue_forms_have_the_fields_the_report_fills_in(form, fields):
 
 
 def test_main_menu_entries():
-    from taberna import window
+    from taberna.ui import main_page
 
-    menu = window.main_menu()
+    menu = main_page.main_menu()
     entries = [
         (
             menu.get_item_attribute_value(i, "label").get_string(),
@@ -79,9 +79,9 @@ def test_main_menu_entries():
 
 
 def test_menu_actions_are_the_app_actions(app):
-    from taberna import window
+    from taberna.ui import main_page
 
-    for _, action in window.MENU:
+    for _, action in main_page.MENU:
         assert app.lookup_action(action.removeprefix("app.")) is not None
 
 
@@ -258,10 +258,9 @@ def test_search_here_puts_each_providers_places_on_the_map_and_in_the_list(app, 
         assert not win.main_page.key_banner.get_revealed()
         win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
         _wait(lambda: win.main_page.map_view.pins.count() > 0)
-        assert win.main_page.results_button.get_sensitive()
+        assert win.results.state == "list"
+        assert win.results.places() == win.main_page.map_view.pins.places()
         assert app.store.load().category == "cafe"
-        win.show_results()
-        assert win.navigation.get_visible_page() is win.results
         place = next(p for p in provider.search(BoundingBox(-90, -180, 90, 180), "cafe"))
         win.open_place(place)
         assert win.navigation.get_visible_page().place == place
@@ -292,6 +291,49 @@ def test_a_pin_selects_first_then_opens_and_stays_selected_over_a_search(app, co
     win.run_search(world, "bar")
     _wait(lambda: not page.searching)
     assert pins.count() > 0 and pins.selected is None
+
+
+def test_a_row_and_its_pin_select_each_other(counted):
+    from taberna.places import BoundingBox
+    from taberna.ui import result_panel
+
+    win, _boxes = counted
+    page = win.main_page
+    pins, results, panel = page.map_view.pins, win.results, page.panel
+    assert not panel.sheet.get_reveal_bottom_bar()
+    win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
+    _wait(lambda: not page.searching)
+    assert results.places() == pins.places()
+    assert panel.sheet.get_reveal_bottom_bar() and panel.sheet.get_can_open()
+    assert panel.title.get_label() == f"{pins.count()} Places"
+
+    # Phone: a row selects its pin, centres it and lowers the sheet.
+    panel.sheet.set_open(True)
+    row = results.rows()[2]
+    with mock.patch.object(page.map_view, "glide_to") as glide:
+        row.emit("activated")
+    glide.assert_called_once_with(row.place.position.latitude, row.place.position.longitude)
+    assert pins.selected == row.place and row.selected
+    assert not panel.sheet.get_open()
+    assert win.navigation.get_visible_page() is page
+    row.emit("activated")
+    assert win.navigation.get_visible_page().place == row.place
+    win.navigation.pop()
+
+    # A pin marks its row; a tap on the map unmarks it.
+    pin = next(p for p in pins.get_first_child().get_parent() if p.place == results.rows()[0].place)
+    pin.button.emit("clicked")
+    assert [r.selected for r in results.rows()][:3] == [True, False, False]
+    pins.select(None)
+    assert not any(r.selected for r in results.rows())
+
+    # Desktop: the same list is the sidebar, and a row leaves it in place.
+    panel.view.set_layout_name(result_panel.SIDEBAR)
+    assert results.get_ancestor(Adw.OverlaySplitView) is panel.split
+    results.rows()[1].emit("activated")
+    assert pins.selected == results.rows()[1].place
+    panel.view.set_layout_name(result_panel.SHEET)
+    assert results.get_ancestor(Adw.BottomSheet) is panel.sheet
 
 
 def test_a_refused_key_shows_in_the_key_banner_without_googles_message(app, keys):
@@ -337,7 +379,8 @@ def test_a_failed_search_shows_a_plain_toast(app, keys):
 
 def test_search_here_shows_a_spinner_until_the_providers_answered(app, keys):
     from taberna.places import BoundingBox, FakeProvider
-    from taberna.window import SEARCH_TOOLTIP, STOP_LABEL, Window
+    from taberna.ui.main_page import SEARCH_TOOLTIP, STOP_LABEL
+    from taberna.window import Window
 
     provider = FakeProvider()
     app.store.set_provider_enabled(provider.id, True)
@@ -376,6 +419,7 @@ def test_a_tap_while_searching_stops_the_search(app, keys):
             time.sleep(0.01)
         assert page.map_view.pins.count() == 0
         assert not page.searching
+        assert win.results.state == "empty"
     app.store.set_provider_enabled(provider.id, False)
 
 
@@ -467,8 +511,38 @@ def test_a_search_without_places_says_so(counted):
     page.toasts.add_toast = toasts.append
     win.run_search(BoundingBox(0, 0, 1, 1), "cafe")
     _wait(lambda: not page.searching)
-    assert [toast.get_title() for toast in toasts] == ["Sample data found no places here"]
-    assert not page.results_button.get_sensitive()
+    # The list says it, a toast would repeat it.
+    assert toasts == []
+    assert win.results.state == "none"
+    assert page.panel.title.get_label() == "Nothing Found"
+
+
+def test_a_provider_without_places_is_named_beside_anothers_places(app, keys):
+    from taberna.places import BoundingBox, FakeProvider
+    from taberna.window import Window
+
+    class Empty(FakeProvider):
+        name = "Empty"
+
+        def search(self, box, category, cancellable=None):
+            return []
+
+    found, empty = FakeProvider(), Empty()
+    empty.id = "empty"
+    for provider in (found, empty):
+        app.store.set_provider_enabled(provider.id, True)
+    with mock.patch.object(app, "providers", [found, empty]), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        _zoom_in(win)
+        toasts = []
+        win.main_page.toasts.add_toast = toasts.append
+        win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
+        _wait(lambda: not win.main_page.searching)
+    assert [toast.get_title() for toast in toasts] == ["Empty found no places here"]
+    assert win.results.state == "list"
+    assert win.results.places() == win.main_page.map_view.pins.places()
+    for provider in (found, empty):
+        app.store.set_provider_enabled(provider.id, False)
 
 
 def test_without_a_provider_switched_on_the_banner_asks_for_one(app, keys):
@@ -493,11 +567,14 @@ def test_zoomed_out_without_a_provider_a_tap_asks_for_the_provider_first(app, ke
         page.search_button.emit("clicked")
     # Zooming in would not help yet, so the toast names what would.
     assert [toast.get_title() for toast in toasts] == ["Switch on a rating provider to search"]
+    # The sheet says it too, with the way to the fix.
+    assert win.results.state == "failed"
+    assert win.results.preferences_button.get_visible()
 
 
 @pytest.mark.parametrize("category", ["restaurant", "cafe", "bar", "bakery", "shop"])
 def test_the_main_page_fits_a_phone_with_every_category(category):
-    from taberna.window import MainPage
+    from taberna.ui.main_page import MainPage
 
     page = MainPage()
     page.select_category(category)
@@ -583,3 +660,39 @@ def test_escape_in_the_search_entry_goes_back_to_the_map(app):
     win.place_search.entry.emit("stop-search")
     assert win.navigation.get_visible_page() is win.main_page
     win.destroy()
+
+
+def test_found_nothing_is_one_toast_for_every_such_provider():
+    from taberna.window import found_nothing_text
+
+    assert found_nothing_text(["A"]) == "A found no places here"
+    assert found_nothing_text(["A", "B"]) == "A and B found no places here"
+    assert found_nothing_text(["A", "B", "C"]) == "A, B and C found no places here"
+
+
+def test_a_providers_error_toast_is_not_replaced_by_found_nothing(app, keys):
+    from taberna.places import BoundingBox, FakeProvider, NetworkError
+    from taberna.window import Window
+
+    class Empty(FakeProvider):
+        name = "Empty"
+
+        def search(self, box, category, cancellable=None):
+            return []
+
+    found, empty, failing = FakeProvider(), Empty(), FakeProvider(error=NetworkError("no route"))
+    empty.id, failing.id, failing.name = "empty", "failing", "Failing"
+    for provider in (found, empty, failing):
+        app.store.set_provider_enabled(provider.id, True)
+    with mock.patch.object(app, "providers", [found, empty, failing]), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        _zoom_in(win)
+        toasts = []
+        win.main_page.toasts.add_toast = toasts.append
+        win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
+        _wait(lambda: not win.main_page.searching)
+    for provider in (found, empty, failing):
+        app.store.set_provider_enabled(provider.id, False)
+    assert [toast.get_title() for toast in toasts] == ["Could not reach Failing"]
+    assert win.results.state == "list"
+

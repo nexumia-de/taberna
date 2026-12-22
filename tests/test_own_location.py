@@ -67,7 +67,7 @@ def adw():
 @pytest.fixture
 def page(tmp_path):
     from taberna.map.view import MapView
-    from taberna.window import MainPage
+    from taberna.ui.main_page import MainPage
 
     source = FakeLocation()
     page = MainPage(MapView(ViewStore(tmp_path), NO_TILES, str(tmp_path / "cache")), lambda: source)
@@ -171,7 +171,7 @@ def test_a_tap_after_a_refusal_asks_again(page):
 
 def test_a_missing_portal_library_is_a_toast_too(tmp_path):
     from taberna.map.view import MapView
-    from taberna.window import MainPage
+    from taberna.ui.main_page import MainPage
 
     def missing():
         raise ValueError("Namespace Xdp not available")
@@ -241,7 +241,7 @@ def test_the_dot_stays_when_the_circle_is_larger_than_the_map(tmp_path):
 
 def test_taps_in_a_row_replace_the_toast(tmp_path):
     from taberna.map.view import MapView
-    from taberna.window import MainPage
+    from taberna.ui.main_page import MainPage
 
     def missing():
         raise ValueError("Namespace Xdp not available")
