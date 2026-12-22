@@ -370,6 +370,21 @@ address.
 - One provider = one module implementing the same small interface
   ([architecture](architecture.md)).
 
+# Opening hours and price level
+
+Issue #34; what each provider gives for **Open Now** and **Price**, and
+what it costs per search:
+
+| Provider | Open now | Price | Extra cost per call |
+|---|---|---|---|
+| Google Places (New) | `currentOpeningHours.openNow` (left out when Google has no hours) | `priceLevel`, `FREE` and `INEXPENSIVE` as 1 up to `VERY_EXPENSIVE` as 4 | none: both trigger the Text Search Enterprise SKU, which `rating` and `userRatingCount` already trigger (Google's Text Search page, read 2026-12-22) |
+| Sample data | recorded `open_now`, some places without | recorded `price`, some places without | none, no network |
+
+Open now is the provider's answer at search time; like every result it
+lives in memory only. Google's opening hours are Google Maps Content
+under the same terms as its ratings (test provider only,
+[decision](decisions/google-test-provider.md)).
+
 # Several providers
 
 Providers are queried in parallel (#37) and their entries matched to

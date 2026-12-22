@@ -27,6 +27,17 @@ def test_histogram_is_optional():
     assert make(histogram=(1, 2, 3, 4, 5)).histogram == (1, 2, 3, 4, 5)
 
 
+def test_open_now_and_price_are_unknown_unless_given():
+    assert (make().open_now, make().price) == (None, None)
+    assert (make(open_now=False, price=4).open_now, make(open_now=False, price=4).price) == (False, 4)
+
+
+@pytest.mark.parametrize("price", [0, 5, -1])
+def test_price_outside_1_to_4_is_rejected(price):
+    with pytest.raises(ValueError):
+        make(price=price)
+
+
 def test_unrated_place_has_no_rating():
     assert make(rating=None, count=0).rating is None
 

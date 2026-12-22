@@ -8,7 +8,9 @@
   "count": 55,
   "category": "bar",
   "address": "Gerberstraße 39, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-029"
+  "url": "https://example.org/sample-places/fake-029",
+  "open_now": false,
+  "price": 2
  },
  {
   "id": "fake-021",
@@ -19,7 +21,9 @@
   "count": 26,
   "category": "cafe",
   "address": "Gerberstraße 37, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-021"
+  "url": "https://example.org/sample-places/fake-021",
+  "open_now": true,
+  "price": 1
  },
  {
   "id": "fake-015",
@@ -30,7 +34,8 @@
   "count": 60,
   "category": "shop",
   "address": "Bahnhofstraße 47, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-015"
+  "url": "https://example.org/sample-places/fake-015",
+  "open_now": true
  },
  {
   "id": "fake-011",
@@ -41,7 +46,9 @@
   "count": 410,
   "category": "cafe",
   "address": "Bahnhofstraße 10, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-011"
+  "url": "https://example.org/sample-places/fake-011",
+  "open_now": false,
+  "price": 1
  },
  {
   "id": "fake-034",
@@ -52,7 +59,8 @@
   "count": 42,
   "category": "cafe",
   "address": "Lindengasse 36, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-034"
+  "url": "https://example.org/sample-places/fake-034",
+  "price": 2
  },
  {
   "id": "fake-033",
@@ -74,7 +82,9 @@
   "count": 2400,
   "category": "bar",
   "address": "Am Kanal 9, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-007"
+  "url": "https://example.org/sample-places/fake-007",
+  "open_now": true,
+  "price": 2
  },
  {
   "id": "fake-006",
@@ -85,7 +95,9 @@
   "count": 1850,
   "category": "restaurant",
   "address": "Gerberstraße 24, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-006"
+  "url": "https://example.org/sample-places/fake-006",
+  "open_now": true,
+  "price": 3
  },
  {
   "id": "fake-014",
@@ -96,7 +108,9 @@
   "count": 95,
   "category": "restaurant",
   "address": "Schlossberg 34, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-014"
+  "url": "https://example.org/sample-places/fake-014",
+  "open_now": false,
+  "price": 2
  },
  {
   "id": "fake-023",
@@ -118,7 +132,8 @@
   "count": 330,
   "category": "restaurant",
   "address": "Schlossberg 42, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-020"
+  "url": "https://example.org/sample-places/fake-020",
+  "price": 1
  },
  {
   "id": "fake-017",
@@ -129,7 +144,8 @@
   "count": 33,
   "category": "cafe",
   "address": "Schlossberg 12, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-017"
+  "url": "https://example.org/sample-places/fake-017",
+  "open_now": true
  },
  {
   "id": "fake-016",
@@ -140,7 +156,9 @@
   "count": 41,
   "category": "bakery",
   "address": "Lindengasse 38, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-016"
+  "url": "https://example.org/sample-places/fake-016",
+  "open_now": false,
+  "price": 1
  },
  {
   "id": "fake-022",
@@ -151,7 +169,9 @@
   "count": 368,
   "category": "restaurant",
   "address": "Lindengasse 1, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-022"
+  "url": "https://example.org/sample-places/fake-022",
+  "open_now": true,
+  "price": 3
  },
  {
   "id": "fake-019",
@@ -162,7 +182,8 @@
   "count": 0,
   "category": "restaurant",
   "address": "Am Kanal 42, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-019"
+  "url": "https://example.org/sample-places/fake-019",
+  "open_now": true
  },
  {
   "id": "fake-001",
@@ -173,7 +194,9 @@
   "count": 2,
   "category": "shop",
   "address": "Brunnenstraße 37, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-001"
+  "url": "https://example.org/sample-places/fake-001",
+  "open_now": true,
+  "price": 3
  },
  {
   "id": "fake-002",
@@ -184,7 +207,9 @@
   "count": 4,
   "category": "cafe",
   "address": "Am Kanal 41, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-002"
+  "url": "https://example.org/sample-places/fake-002",
+  "open_now": false,
+  "price": 2
  },
  {
   "id": "fake-027",
@@ -195,7 +220,8 @@
   "count": 101,
   "category": "shop",
   "address": "Gerberstraße 13, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-027"
+  "url": "https://example.org/sample-places/fake-027",
+  "open_now": false
  },
  {
   "id": "fake-003",
@@ -206,7 +232,8 @@
   "count": 7,
   "category": "shop",
   "address": "Gerberstraße 45, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-003"
+  "url": "https://example.org/sample-places/fake-003",
+  "open_now": false
  },
  {
   "id": "fake-032",
@@ -217,7 +244,9 @@
   "count": 56,
   "category": "restaurant",
   "address": "Mühlweg 31, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-032"
+  "url": "https://example.org/sample-places/fake-032",
+  "open_now": true,
+  "price": 1
  },
  {
   "id": "fake-024",
@@ -228,7 +257,9 @@
   "count": 393,
   "category": "restaurant",
   "address": "Marktplatz 48, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-024"
+  "url": "https://example.org/sample-places/fake-024",
+  "open_now": false,
+  "price": 2
  },
  {
   "id": "fake-028",
@@ -239,7 +270,8 @@
   "count": 154,
   "category": "restaurant",
   "address": "Am Kanal 9, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-028"
+  "url": "https://example.org/sample-places/fake-028",
+  "open_now": true
  },
  {
   "id": "fake-005",
@@ -250,7 +282,9 @@
   "count": 15,
   "category": "bakery",
   "address": "Marktplatz 19, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-005"
+  "url": "https://example.org/sample-places/fake-005",
+  "open_now": true,
+  "price": 1
  },
  {
   "id": "fake-010",
@@ -261,7 +295,8 @@
   "count": 640,
   "category": "shop",
   "address": "Lindengasse 47, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-010"
+  "url": "https://example.org/sample-places/fake-010",
+  "open_now": true
  },
  {
   "id": "fake-013",
@@ -272,7 +307,8 @@
   "count": 180,
   "category": "shop",
   "address": "Gerberstraße 23, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-013"
+  "url": "https://example.org/sample-places/fake-013",
+  "open_now": false
  },
  {
   "id": "fake-030",
@@ -283,7 +319,9 @@
   "count": 129,
   "category": "restaurant",
   "address": "Am Kanal 3, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-030"
+  "url": "https://example.org/sample-places/fake-030",
+  "open_now": true,
+  "price": 1
  },
  {
   "id": "fake-012",
@@ -294,7 +332,9 @@
   "count": 230,
   "category": "bakery",
   "address": "Weidenweg 41, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-012"
+  "url": "https://example.org/sample-places/fake-012",
+  "open_now": true,
+  "price": 2
  },
  {
   "id": "fake-026",
@@ -305,7 +345,8 @@
   "count": 45,
   "category": "shop",
   "address": "Schlossberg 26, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-026"
+  "url": "https://example.org/sample-places/fake-026",
+  "open_now": true
  },
  {
   "id": "fake-025",
@@ -316,7 +357,8 @@
   "count": 33,
   "category": "bakery",
   "address": "Bahnhofstraße 23, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-025"
+  "url": "https://example.org/sample-places/fake-025",
+  "price": 1
  },
  {
   "id": "fake-018",
@@ -338,7 +380,9 @@
   "count": 86,
   "category": "bar",
   "address": "Brunnenstraße 48, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-031"
+  "url": "https://example.org/sample-places/fake-031",
+  "open_now": true,
+  "price": 3
  },
  {
   "id": "fake-009",
@@ -349,7 +393,9 @@
   "count": 3100,
   "category": "restaurant",
   "address": "Am Kanal 42, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-009"
+  "url": "https://example.org/sample-places/fake-009",
+  "open_now": false,
+  "price": 2
  },
  {
   "id": "fake-008",
@@ -360,7 +406,9 @@
   "count": 960,
   "category": "cafe",
   "address": "Bahnhofstraße 13, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-008"
+  "url": "https://example.org/sample-places/fake-008",
+  "open_now": true,
+  "price": 2
  },
  {
   "id": "fake-004",
@@ -371,7 +419,9 @@
   "count": 9,
   "category": "restaurant",
   "address": "Marktplatz 29, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-004"
+  "url": "https://example.org/sample-places/fake-004",
+  "open_now": true,
+  "price": 2
  },
  {
   "id": "fake-035",
@@ -382,6 +432,8 @@
   "count": 12,
   "category": "restaurant",
   "address": "Mühlgasse 4, 72070 Lindenau",
-  "url": "https://example.org/sample-places/fake-035"
+  "url": "https://example.org/sample-places/fake-035",
+  "open_now": false,
+  "price": 4
  }
 ]

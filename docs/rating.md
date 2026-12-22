@@ -3,7 +3,7 @@ type: Concept
 title: Rating maths
 description: Filters, Bayesian score and trimmed score used to rank places, with formulas, defaults and worked examples.
 tags: [rating, score, algorithm]
-generated: { by: claude-code/2.1.330, at: 2026-12-22T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-22T17:00:00Z }
 sources:
   - id: imdb
     resource: https://en.wikipedia.org/wiki/Bayesian_average
@@ -21,6 +21,8 @@ tests; the UI only displays results.
 - `histogram`: count per star 1–5, **only if the provider gives it**.
   None of the official APIs checked so far does
   ([data sources](data-sources.md)).
+- `open_now`: open, closed or unknown, the provider's answer at search
+  time; `price`: level 1 (cheap) to 4 (very expensive) or unknown.
 
 # Filters
 
@@ -31,9 +33,22 @@ Applied before sorting; each can be switched off.
 | minimum rating | 4.0 | on the raw rating |
 | minimum count | 20 | hides places with too few ratings to judge |
 | minimum score | off | on the Bayesian score; not offered while the score is hidden |
+| open now | off | keeps the places that are open |
+| price | all four levels | keeps the selected levels 1–4 |
 
 A place without rating is hidden by a minimum rating, and a place
 without score by a minimum score.
+
+## Open now and price
+
+Places with unknown hours or unknown price are **kept** and the row says
+"Hours unknown" or "Price unknown"; they are never removed silently.
+"Open now" is what the provider answered at search time; once that
+answer is older than 15 minutes, the row adds the time it was fetched
+("Open as of 14:05"), because the place may have closed since. The Filters
+page offers the switch only when a switched-on provider gives opening
+hours and the price buttons only when one gives price levels; a hidden
+filter does not apply. Google's `PRICE_LEVEL_FREE` counts as level 1.
 
 # Sort orders
 

@@ -1,7 +1,10 @@
 """One row of the result list: name, raw rating and count, category,
-distance, the provider's attribution and a link to the provider's page
-of the place; a score badge once the score may be shown
+distance, whether it is open and its price where the provider gives
+them, the provider's attribution and a link to the provider's page of
+the place; a score badge once the score may be shown
 (docs/decisions/score-hidden.md)."""
+
+from datetime import datetime, timedelta
 
 from gi.repository import Adw, GLib, Gtk
 
@@ -16,6 +19,10 @@ CATEGORY_NAMES = {
     "bakery": "Bakery",
     "shop": "Shop",
 }
+PRICE_SIGNS = {1: "€", 2: "€€", 3: "€€€", 4: "€€€€"}
+# "Open now" is the provider's answer at search time; after this long
+# the row says when that was (docs/rating.md, "Open now and price").
+STALE_AFTER = timedelta(minutes=15)
 
 
 def category_name(category: str) -> str:
@@ -50,6 +57,30 @@ def facts(ranked: RankedPlace) -> str:
     return " · ".join(parts)
 
 
+def hours_text(open_now: bool | None, as_of: datetime | None = None) -> str:
+    """"Open now", "Closed now", "Hours unknown"; "Open as of 14:05" for
+    an answer older than `STALE_AFTER`, fetched at `as_of`."""
+    if open_now is None:
+        return "Hours unknown"
+    state = "Open" if open_now else "Closed"
+    return f"{state} as of {as_of:%H:%M}" if as_of is not None else f"{state} now"
+
+
+def price_text(price: int | None) -> str:
+    return PRICE_SIGNS[price] if price is not None else "Price unknown"
+
+
+def status_text(place: Place, hours: bool, price: bool, as_of: datetime | None = None) -> str | None:
+    """"Open now · €€" for a row's second line: only what the provider
+    gives (`hours`, `price`), with unknown values said, not left out."""
+    parts = []
+    if hours:
+        parts.append(hours_text(place.open_now, as_of))
+    if price:
+        parts.append(price_text(place.price))
+    return " · ".join(parts) or None
+
+
 def score_text(ranked: RankedPlace) -> str | None:
     """The badge's text, None while the score is hidden."""
     if not filters.SCORE_SHOWN:
@@ -62,10 +93,20 @@ class ResultRow(Adw.ActionRow):
     The selected row is tinted and shows an arrow, so the colour is not the
     only sign."""
 
-    def __init__(self, ranked: RankedPlace, attribution: str) -> None:
+    def __init__(
+        self,
+        ranked: RankedPlace,
+        attribution: str,
+        hours: bool = False,
+        price: bool = False,
+        as_of: datetime | None = None,
+    ) -> None:
         super().__init__(title=GLib.markup_escape_text(ranked.place.name), activatable=True)
         self.place = ranked.place
         self.attribution = attribution
+        # Whether the provider gives opening hours and price levels.
+        self.hours = hours
+        self.price = price
         self.selected = False
         self.score_badge: Gtk.Label | None = None
         score = score_text(ranked)
@@ -94,13 +135,16 @@ class ResultRow(Adw.ActionRow):
             self.add_suffix(self.link)
         self._open = Gtk.Image(icon_name="go-next-symbolic", visible=False)
         self.add_suffix(self._open)
-        self.update(ranked)
+        self.update(ranked, as_of)
 
-    def update(self, ranked: RankedPlace) -> None:
-        """New facts for the same place, e.g. a distance after a new own position."""
+    def update(self, ranked: RankedPlace, as_of: datetime | None = None) -> None:
+        """New facts for the same place, e.g. a distance after a new own
+        position, or `as_of` once the answer is older than `STALE_AFTER`."""
         self.ranked = ranked
         self.facts = facts(ranked)
-        self.set_subtitle(GLib.markup_escape_text(f"{self.facts}\n{self.attribution}"))
+        self.status = status_text(ranked.place, self.hours, self.price, as_of)
+        lines = [self.facts, self.status, self.attribution]
+        self.set_subtitle(GLib.markup_escape_text("\n".join(line for line in lines if line)))
 
     def set_selected(self, selected: bool) -> None:
         self.selected = selected

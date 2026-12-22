@@ -120,6 +120,7 @@ def test_reset_goes_back_to_the_defaults_and_can_be_undone(page):
         (FilterSettings(), "Filters"),
         (FilterSettings(min_count=0), "Filters (1)"),
         (FilterSettings(min_rating=4.6, sort=SortOrder.RATING), "Filters (2)"),
+        (FilterSettings(open_now=True, prices=frozenset({1, 2})), "Filters (2)"),
     ],
 )
 def test_the_button_says_how_many_filters_differ(settings, label):
@@ -147,3 +148,79 @@ def test_the_page_scrolls_and_focuses_no_text_field(page):
     minimum = page.measure(Gtk.Orientation.HORIZONTAL, -1)[0]
     assert minimum <= 360
     window.destroy()
+
+
+def test_open_now_and_price_are_hidden_until_a_provider_gives_them(page):
+    assert not page.hours.get_visible() and not page.price.get_visible()
+    page.set_offered(hours=True, price=False)
+    assert page.hours.get_visible() and not page.price.get_visible()
+    page.set_offered(hours=True, price=True)
+    assert page.price.get_visible()
+    assert page.open_now.get_subtitle() == filters.OPEN_NOW_HINT
+    assert page.price.get_description() == filters.PRICE_HINT
+
+
+def test_the_switch_and_the_price_buttons_apply_at_once(page):
+    page.set_offered(hours=True, price=True)
+    assert not page.open_now.get_active()
+    assert all(button.get_active() for button in page.prices.buttons.values())
+    page.open_now.set_active(True)
+    assert page.changes[-1] == FilterSettings(open_now=True)
+    assert page.reset_button.get_sensitive()
+    page.prices.buttons[4].set_active(False)
+    page.prices.buttons[3].set_active(False)
+    assert page.changes[-1] == FilterSettings(open_now=True, prices=frozenset({1, 2}))
+    assert len(page.changes) == 3
+
+
+def test_price_buttons_have_text_labels_and_the_last_one_stays_on(page):
+    from taberna.ui.price_buttons import PRICE_WORDS
+
+    page.set_offered(hours=True, price=True)
+    labels = []
+    for button in page.prices.buttons.values():
+        top, word = _children(button.get_child())
+        check, sign = _children(top)
+        # A check mark while on, so the state is not the shading alone.
+        assert check.get_visible() == button.get_active()
+        labels.append((sign.get_label(), word.get_label()))
+    assert labels == [("€", "Cheap"), ("€€", "Moderate"), ("€€€", "Pricey"), ("€€€€", "Luxury")]
+    assert list(PRICE_WORDS) == [1, 2, 3, 4]
+    for level in (1, 2, 3):
+        page.prices.buttons[level].set_active(False)
+    assert page.changes[-1].prices == {4}
+    assert not page.prices._checks[1].get_visible()
+    page.prices.buttons[4].set_active(False)
+    assert page.prices.buttons[4].get_active() and page.prices._checks[4].get_visible()
+    assert page.changes[-1].prices == {4} and len(page.changes) == 3
+
+
+def test_a_hidden_filter_does_not_apply_and_is_not_counted(page):
+    page.set_filters(FilterSettings(open_now=True, prices=frozenset({1})))
+    assert page.filters.open_now and page.filters.prices == {1}
+    assert page.applied() == FilterSettings()
+    assert not page.reset_button.get_sensitive()
+    page.set_offered(hours=True, price=False)
+    assert page.applied() == FilterSettings(open_now=True)
+    assert page.reset_button.get_sensitive()
+    # The stored value stays for a provider that gives it.
+    assert page.filters.prices == {1}
+    assert filters.effective(page.filters, False, hours_offered=False, price_offered=True) == FilterSettings(
+        prices=frozenset({1})
+    )
+
+
+def test_reset_switches_open_now_off_and_every_price_on(page):
+    page.set_offered(hours=True, price=True)
+    page.set_filters(FilterSettings(open_now=True, prices=frozenset({2})))
+    assert page.open_now.get_active() and page.prices.levels == {2}
+    page.reset()
+    assert page.changes[-1] == FilterSettings()
+    assert not page.open_now.get_active() and page.prices.levels == {1, 2, 3, 4}
+
+
+def _children(widget):
+    child = widget.get_first_child()
+    while child is not None:
+        yield child
+        child = child.get_next_sibling()

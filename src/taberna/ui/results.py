@@ -9,10 +9,14 @@ rows and sort them without a new search, as does `set_trust` (from
 Preferences); `shown(provider_id)` gives the
 pins the same places in the same order. Selecting is two-way: a row asks `on_select(place)`,
 and `select(place)` (from the pins) marks and scrolls to its row.
+Once an answer is older than `STALE_AFTER`, its rows say when it came
+("Open as of 14:05"); a minute timer checks the wall clock, so this also
+holds after a suspend.
 """
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 
 from gi.repository import Adw, GLib, GObject, Gtk
 
@@ -20,7 +24,7 @@ from taberna.places.place import Place, Position, unique
 from taberna.places.provider import Provider
 from taberna.rating.bayes import Trust
 from taberna.rating.filters import FilterSettings, RankedPlace, rank
-from taberna.ui.result_row import ResultRow, rating_text
+from taberna.ui.result_row import STALE_AFTER, ResultRow, rating_text, status_text
 
 # Every place, in the provider's order: until the window sets the stored filters.
 SHOW_ALL = FilterSettings(min_rating=None, min_count=None, min_score=None)
@@ -41,6 +45,10 @@ class _Section:
     # Every place of the answer; the rows are those the filters keep.
     places: list[Place]
     attribution: str
+    # When the answer came, and whether its places carry hours and price.
+    fetched: datetime
+    hours: bool = False
+    price: bool = False
     rows: list[ResultRow] = field(default_factory=list)
 
 
@@ -76,6 +84,9 @@ class ResultList(Adw.Bin):
         self._origin: Position | None = None
         self._filters = SHOW_ALL
         self._trust = Trust.MEDIUM
+        # The wall clock; tests replace it.
+        self.clock: Callable[[], datetime] = datetime.now
+        self._stale_timer = 0
         self._running = False
         self._problem: Problem | None = None
         # A provider answered this search, even if with no places.
@@ -197,10 +208,19 @@ class ResultList(Adw.Bin):
         places = unique(places)
         if places:
             group = Adw.PreferencesGroup(title=GLib.markup_escape_text(provider.name))
-            section = _Section(group, places, provider.attribution)
+            section = _Section(
+                group,
+                places,
+                provider.attribution,
+                self.clock(),
+                provider.offers_open_now,
+                provider.offers_price,
+            )
             self._fill(section, rank(places, self._filters, self._origin, self._trust.factor))
             self.box.append(group)
             self._sections[provider.id] = section
+            if section.hours and not self._stale_timer:
+                self._stale_timer = GLib.timeout_add_seconds(60, self._on_stale_tick)
             if section.rows or not self._running:
                 self._set_state(self._list_state())
                 return
@@ -262,12 +282,33 @@ class ResultList(Adw.Bin):
         self._trust = trust
         self._rerank()
 
+    def refresh_hours(self) -> bool:
+        """Add the fetch time to the rows of answers older than
+        `STALE_AFTER`; True while an answer with hours may still turn stale."""
+        waiting = False
+        for section in self._sections.values():
+            as_of = self._as_of(section)
+            waiting = waiting or (section.hours and as_of is None)
+            for row in section.rows:
+                if row.status != status_text(row.place, row.hours, row.price, as_of):
+                    row.update(row.ranked, as_of)
+        return waiting
+
+    def _as_of(self, section: _Section) -> datetime | None:
+        return section.fetched if self.clock() - section.fetched >= STALE_AFTER else None
+
+    def _on_stale_tick(self) -> bool:
+        if self.refresh_hours():
+            return GLib.SOURCE_CONTINUE
+        self._stale_timer = 0
+        return GLib.SOURCE_REMOVE
+
     def _rerank(self) -> None:
         for section in self._sections.values():
             ranked = rank(section.places, self._filters, self._origin, self._trust.factor)
             if [r.place for r in ranked] == [row.place for row in section.rows]:
                 for row, item in zip(section.rows, ranked):
-                    row.update(item)
+                    row.update(item, self._as_of(section))
             else:
                 for row in section.rows:
                     section.group.remove(row)
@@ -279,8 +320,9 @@ class ResultList(Adw.Bin):
             self.emit("changed")
 
     def _fill(self, section: _Section, ranked) -> None:
+        as_of = self._as_of(section)
         for item in ranked:
-            row = ResultRow(item, section.attribution)
+            row = ResultRow(item, section.attribution, section.hours, section.price, as_of)
             row.connect("activated", self._on_row)
             row.set_selected((item.place.provider, item.place.id) == self._selected)
             section.group.add(row)

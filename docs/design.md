@@ -79,7 +79,10 @@ Re-check these numbers when the accent or the libadwaita version changes.
   main menu; a bottom sheet with the result list that can be pulled up
   (thumb reach); collapsed it shows the number of places and the first
   one with the providers' attribution. A row: name, raw rating and
-  count, category, distance, the provider's attribution as text, a link
+  count, category, distance, a line "Open now · €€" where the provider
+  gives hours or price ("Hours unknown", "Price unknown" when it does not
+  know them; "Open as of 14:05" once the answer is 15 minutes old), the
+  provider's attribution as text, a link
   button to the provider's page of the place; the selected row is tinted and shows an
   arrow. A tap on a row selects its pin and lowers the sheet, a second
   tap opens the place. **Filters**, **Search Here** and "My Location" in the bottom bar (the
@@ -105,8 +108,11 @@ category moved from the bar to the Filters page):
   ratings (Any, 10, 20, 50, 100, 500 or more), sort (provider order,
   rating, number of ratings, distance once the own position is known;
   score only once it is shown, [decision](decisions/score-hidden.md)),
-  **Reset Filters** with Undo. Changes apply to list and pins at once;
-  open now and price follow in M2. When the filters hide every place
+  **Open Now** (a switch, after the category) and **Price** (four toggle
+  buttons under the rating, each a € sign over a word: Cheap, Moderate,
+  Pricey, Luxury, with a check mark while on; the last one stays on), both only while a
+  switched-on provider gives them, **Reset Filters** with Undo. Changes
+  apply to list and pins at once. When the filters hide every place
   found, the list says "No Matching Places" with **Show Filters**.
 - **Place**: pushed page with name, score badge (once the score is
   shown), raw rating and count, histogram if available, address, hours,

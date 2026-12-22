@@ -43,6 +43,7 @@ python.install_sources(
   'src/taberna/ui/place_page.py',
   'src/taberna/ui/place_search.py',
   'src/taberna/ui/preferences.py',
+  'src/taberna/ui/price_buttons.py',
   'src/taberna/ui/provider_key.py',
   'src/taberna/ui/result_panel.py',
   'src/taberna/ui/result_row.py',

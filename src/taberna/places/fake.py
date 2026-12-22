@@ -37,6 +37,8 @@ def _load() -> list[Place]:
                 provider=FakeProvider.name,
                 url=row["url"],
                 histogram=tuple(histogram) if histogram else None,
+                open_now=row.get("open_now"),
+                price=row.get("price"),
             )
         )
     return places
@@ -49,7 +51,10 @@ class FakeProvider:
     UI without a real provider. `requires_key` makes it behave like a
     provider with a key: the only key it accepts is `SAMPLE_KEY`.
     Like Foursquare's `sort=RATING`, it returns the best-rated places
-    first and places without rating last.
+    first and places without rating last. Its opening state is recorded,
+    not computed from a clock, so tests and screenshots do not depend on
+    the time of day; some places have no hours or no price, like real
+    answers.
     """
 
     name = "Sample data"
@@ -59,6 +64,8 @@ class FakeProvider:
         link_label="Sample Data Page",
         url="https://example.org/sample-data",
     )
+    offers_open_now = True
+    offers_price = True
 
     def __init__(self, error: ProviderError | None = None, requires_key: bool = False):
         self.id = "fake-key" if requires_key else "fake"

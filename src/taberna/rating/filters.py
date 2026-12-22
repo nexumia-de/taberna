@@ -11,7 +11,7 @@ from enum import Enum
 from typing import NamedTuple
 
 from taberna.places.distance import distance_metres
-from taberna.places.place import Place, Position
+from taberna.places.place import PRICE_LEVELS, Place, Position
 from taberna.rating.bayes import bayesian_score, confidence_weight, prior_mean
 
 
@@ -31,14 +31,24 @@ class SortOrder(Enum):
 
 @dataclass(frozen=True)
 class FilterSettings:
-    """What the user filters and sorts by; None switches a filter off."""
+    """What the user filters and sorts by; None switches a filter off.
+
+    `open_now` keeps only the places that are open (and those with
+    unknown hours); `prices` are the price levels kept, all by default
+    (places with unknown price are always kept).
+    """
 
     min_rating: float | None = 4.0
     min_count: int | None = 20
     min_score: float | None = None
     sort: SortOrder = SortOrder.PROVIDER
+    open_now: bool = False
+    prices: frozenset[int] = frozenset(PRICE_LEVELS)
 
     def __post_init__(self):
+        object.__setattr__(self, "prices", frozenset(self.prices))
+        if not self.prices <= set(PRICE_LEVELS):
+            raise ValueError(f"prices {sorted(self.prices)} are not all within 1-4")
         for name in ("min_rating", "min_score"):
             value = getattr(self, name)
             if value is not None and not 0 <= value <= 5:
@@ -87,6 +97,8 @@ def rank(
     confidence weight (`Trust.factor`, the Preferences row "Trust in Few
     Ratings").
 
+    Places with unknown hours pass "open now" and places with unknown
+    price pass every price selection; the row marks them instead.
     Provider order keeps the order of `places`, which is the provider's
     own sort (Foursquare: `sort=RATING`). Places without rating are
     hidden by a minimum rating and come last in every other sort order;
@@ -120,6 +132,11 @@ def _passes(ranked: RankedPlace, settings: FilterSettings) -> bool:
     if settings.min_score is not None and (
         ranked.score is None or ranked.score < settings.min_score
     ):
+        return False
+    # Unknown hours and an unknown price are kept: the row says so.
+    if settings.open_now and place.open_now is False:
+        return False
+    if place.price is not None and place.price not in settings.prices:
         return False
     return True
 
