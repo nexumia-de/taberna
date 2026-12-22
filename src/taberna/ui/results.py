@@ -29,7 +29,7 @@ from taberna.rating.filters import FilterSettings, RankedPlace, rank
 from taberna.rating.hints import place_hints
 from taberna.rating.shares import median_share
 from taberna.ui.result_groups import Answer, ResultGroup, combinable
-from taberna.ui.result_row import STALE_AFTER, ResultRow, rating_text, status_text
+from taberna.ui.result_row import ResultRow, rating_text, stale_since, status_text
 
 # Every place, in the provider's order: until the window sets the stored filters.
 SHOW_ALL = FilterSettings(min_rating=None, min_count=None, min_score=None)
@@ -179,6 +179,14 @@ class ResultList(Adw.Bin):
         distance = row.ranked.distance if row is not None else None
         return RankedPlace(place, None, distance, tuple(place_hints(place, five_star_median)))
 
+    def fetched(self, place: Place) -> datetime | None:
+        """When the answer behind the place came, as its row says it; None
+        for a place with an entry the search lacks."""
+        for section in self._sections.values():
+            if any(place.keys <= p.keys for p in section.places):
+                return section.fetched
+        return None
+
     def summary(self) -> tuple[str, str]:
         """Title and subtitle of the collapsed bottom sheet: the number of
         places and the first, or the state."""
@@ -312,7 +320,7 @@ class ResultList(Adw.Bin):
         return waiting
 
     def _as_of(self, section: ResultGroup) -> datetime | None:
-        return section.fetched if self.clock() - section.fetched >= STALE_AFTER else None
+        return stale_since(section.fetched, self.clock())
 
     def _on_stale_tick(self) -> bool:
         if self.refresh_hours():

@@ -17,6 +17,8 @@ rating, like the result list (`rating/merged.py`).
 import logging
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, replace
+from datetime import datetime
+from typing import NamedTuple
 
 from phosh_toolkit import tasks
 
@@ -99,6 +101,13 @@ class Shown:
     attributions: tuple[str, ...] = ()
 
 
+class Given(NamedTuple):
+    """What a provider said about a place in this run, and when."""
+
+    place: Place
+    fetched: datetime
+
+
 def stored_place(entry: Favourite, provider: Provider | None, title: str) -> Place | None:
     """The place made of what the favourite keeps; None without a position."""
     if entry.position is None:
@@ -135,10 +144,12 @@ class FavouritePlaces:
         self.store = store
         self.enabled = enabled
         self.on_change = on_change
+        # The wall clock; tests replace it.
+        self.clock: Callable[[], datetime] = datetime.now
         # (provider id, place id): favourites the provider gave in this run.
-        self._places: dict[Key, Place] = {}
+        self._places: dict[Key, Given] = {}
         # Every place of the provider's last search, for a place starred later.
-        self._latest: dict[str, dict[str, Place]] = {}
+        self._latest: dict[str, dict[str, Given]] = {}
         self._failed: dict[Key, str] = {}
         self._pending: set[Key] = set()
 
@@ -147,19 +158,31 @@ class FavouritePlaces:
 
     def remember(self, provider_id: str, places: Iterable[Place]) -> None:
         """A search answer: what it says about favourites is the newest."""
-        self._latest[provider_id] = {p.id: p for p in places}
-        for place in self._latest[provider_id].values():
-            if self.favourites.contains(provider_id, place.id):
-                self._places[(provider_id, place.id)] = place
-                self._failed.pop((provider_id, place.id), None)
+        now = self.clock()
+        self._latest[provider_id] = {p.id: Given(p, now) for p in places}
+        for place_id, given in self._latest[provider_id].items():
+            if self.favourites.contains(provider_id, place_id):
+                self._places[(provider_id, place_id)] = given
+                self._failed.pop((provider_id, place_id), None)
 
     def _found(self, key: Key) -> Place | None:
         """What the provider said about this place in this run, None when not known."""
+        given = self._given(key)
+        if given is None:
+            return None
+        self._places[key] = given
+        return given.place
+
+    def _given(self, key: Key) -> Given | None:
         # The last search first: it is newer than what an earlier one or a fetch gave.
-        found = self._latest.get(key[0], {}).get(key[1]) or self._places.get(key)
-        if found is not None:
-            self._places[key] = found
-        return found
+        return self._latest.get(key[0], {}).get(key[1]) or self._places.get(key)
+
+    def fetched(self, place: Place) -> datetime | None:
+        """When the oldest of the answers behind the place came; None when
+        no provider gave it in this run."""
+        ids = {p.name: p.id for p in self.providers}
+        given = [self._given((ids.get(s.provider, ""), s.id)) for s in place.sources]
+        return min((g.fetched for g in given if g is not None), default=None)
 
     def shown(self) -> list[Shown]:
         """Every favourite, sorted by name."""
@@ -290,7 +313,7 @@ class FavouritePlaces:
         place, reason = outcome if outcome is not None else (None, "failed")
         self._pending.discard(key)
         if place is not None:
-            self._places[key] = place
+            self._places[key] = Given(place, self.clock())
             self._failed.pop(key, None)
         else:
             self._fail([key], reason)

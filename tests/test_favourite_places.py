@@ -2,6 +2,7 @@
 
 import dataclasses
 import time
+from datetime import datetime
 
 import pytest
 
@@ -16,6 +17,7 @@ from gi.repository import Adw, GLib  # noqa: E402
 
 from taberna.places import BoundingBox, FakeProvider, Place, Position  # noqa: E402
 from taberna.places.provider import KeyRejected, NetworkError, ProviderError, QuotaExceeded  # noqa: E402
+from taberna.rating import merged_place  # noqa: E402
 from taberna.store.favourites import Favourites  # noqa: E402
 from taberna.store.settings import Store  # noqa: E402
 from taberna.ui import favourite_places as module  # noqa: E402
@@ -109,6 +111,31 @@ def test_a_search_answer_gives_the_details_without_a_call(world):
     places.remember(keyed.id, [place])
     assert places.shown()[0].complete
     assert places.fetch_missing() == 0 and keyed.calls == []
+
+
+def test_a_favourite_knows_when_its_details_were_fetched(world):
+    places, favourites, sample, keyed, _store, keys, by_id, _ = world
+    first, second = list(by_id.values())[:2]
+    now = [datetime(2026, 12, 22, 14, 5)]
+    places.clock = lambda: now[0]
+    assert places.fetched(first) is None
+    _star(favourites, sample, first)
+    places.fetch_missing()
+    _wait(lambda: places.shown()[0].complete)
+    assert places.fetched(first) == datetime(2026, 12, 22, 14, 5)
+    now[0] = datetime(2026, 12, 22, 15, 0)
+    # A search without the place keeps the time; one that finds it is newer.
+    places.remember(sample.id, [second])
+    assert places.fetched(first) == datetime(2026, 12, 22, 14, 5)
+    assert places.fetched(second) == now[0]
+    places.remember(sample.id, [first])
+    assert places.fetched(first) == now[0]
+    # Of several providers' answers the oldest counts.
+    now[0] = datetime(2026, 12, 22, 16, 0)
+    other = dataclasses.replace(second, provider=keyed.name)
+    places.remember(keyed.id, [other])
+    assert places.fetched(other) == now[0]
+    assert places.fetched(merged_place([first, other])) == datetime(2026, 12, 22, 15, 0)
 
 
 def test_a_place_starred_from_the_last_search_is_complete_at_once(world):

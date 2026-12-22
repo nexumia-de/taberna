@@ -493,13 +493,22 @@ row's `RankedPlace` (`ResultList.ranked`), so score and distance are the
 ones the list shows and the UI computes nothing; a place without a row
 gets neither, but still its suspicion hints. One boxed group: the name as its title, the provider's
 attribution as its description (the provider's terms), and property
-rows Rating ("★ 4.6 of 5"), Ratings, Category, Address and Distance
-(from the own position). A fact the provider did not give is left out,
-not shown as "Unknown"; a place without rating has no Rating and
+rows Rating ("★ 4.6 of 5"), Ratings, Category, Price ("€€"), Address,
+Status ("Open now", "Closed now") and Distance (from the own position),
+with the texts of the result row (`price_text`, `hours_text`). A fact the provider did not give is left out,
+not shown as "Unknown" (the row's "Hours unknown" would also contradict
+opening hours that come from OpenStreetMap below); a place without rating has no Rating and
 Ratings rows. Only once `SCORE_SHOWN`: the score badge beside the title
 and one sentence below the group, "Score corrected for the number of
 ratings", with "; <provider> gives no star distribution" when the place
 has no histogram ([decision](decisions/score-hidden.md)).
+
+Once the answer is 15 minutes old, Status says "Open as of 14:05", like
+the row. The window passes the time: `ResultList.fetched` (the time the
+row uses) for a place of the search, else `FavouritePlaces.fetched`, the
+oldest answer behind a favourite the search lacks. While the page is on
+screen a minute timer checks the wall clock (`PlacePage.refresh_hours`),
+so an open page does not keep saying "now".
 
 A place with [suspicion hints](rating.md#suspicion-hints) gets a second
 group, **About These Ratings**, with one row per hint (`HintGroup`,

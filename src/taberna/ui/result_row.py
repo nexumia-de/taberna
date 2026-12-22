@@ -25,7 +25,8 @@ CATEGORY_NAMES = {
 }
 PRICE_SIGNS = {1: "€", 2: "€€", 3: "€€€", 4: "€€€€"}
 # "Open now" is the provider's answer at search time; after this long
-# the row says when that was (docs/rating.md, "Open now and price").
+# the row and the place page say when that was (docs/rating.md, "Open now
+# and price").
 STALE_AFTER = timedelta(minutes=15)
 
 
@@ -58,6 +59,12 @@ def facts(ranked: RankedPlace) -> str:
     if ranked.distance is not None:
         parts.append(distance_text(ranked.distance))
     return " · ".join(parts)
+
+
+def stale_since(fetched: datetime, now: datetime) -> datetime | None:
+    """`fetched` once the answer is older than `STALE_AFTER`: the `as_of`
+    of `hours_text`; None before."""
+    return fetched if now - fetched >= STALE_AFTER else None
 
 
 def hours_text(open_now: bool | None, as_of: datetime | None = None) -> str:

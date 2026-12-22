@@ -45,8 +45,9 @@ without score by a minimum score.
 Places with unknown hours or unknown price are **kept** and the row says
 "Hours unknown" or "Price unknown"; they are never removed silently.
 "Open now" is what the provider answered at search time; once that
-answer is older than 15 minutes, the row adds the time it was fetched
-("Open as of 14:05"), because the place may have closed since. The Filters
+answer is older than 15 minutes, the row and the place page add the time
+it was fetched ("Open as of 14:05"), because the place may have closed
+since. The place page leaves an unknown value out. The Filters
 page offers the switch only when a switched-on provider gives opening
 hours and the price buttons only when one gives price levels; a hidden
 filter does not apply. Google's `PRICE_LEVEL_FREE` counts as level 1.

@@ -1,6 +1,7 @@
 """The place page: its facts, missing fields, the score while hidden, and the two buttons."""
 
 from dataclasses import replace
+from datetime import datetime, timedelta
 from unittest import mock
 
 import pytest
@@ -67,6 +68,63 @@ def test_missing_fields_are_left_out_not_shown_empty():
     assert page.link_button is None
     assert page.directions_button.get_label() == "Directions"
     assert page.facts.get_description() == "Invented sample data, not real places"
+
+
+def test_opening_state_and_price_have_the_rows_texts():
+    place = replace(FULL, open_now=True, price=2, opening_hours="Monday: 08:00–18:00")
+    rows = fact_rows(RankedPlace(place, None, None))
+    assert [title for title, _value in rows] == [
+        "Rating", "Ratings", "Category", "Price", "Address", "Status", "Opening Hours"
+    ]
+    assert dict(rows)["Price"] == "€€" and dict(rows)["Status"] == "Open now"
+    assert dict(fact_rows(RankedPlace(replace(place, open_now=False), None, None)))["Status"] == "Closed now"
+    # Unknown for this place: left out, like every other fact.
+    only_price = dict(fact_rows(RankedPlace(replace(FULL, price=4), None, None)))
+    assert only_price["Price"] == "€€€€" and "Status" not in only_price
+    assert "Price" not in dict(fact_rows(RankedPlace(replace(FULL, open_now=False), None, None)))
+
+
+def test_an_answer_older_than_15_minutes_says_when_it_was_fetched():
+    ranked = RankedPlace(replace(FULL, open_now=True, price=1), None, None)
+    now = [datetime(2026, 12, 22, 14, 5)]
+    page = PlacePage(ranked, "A", fetched=now[0], clock=lambda: now[0])
+    assert page.status_row.get_subtitle() == "Open now"
+    # The page stays open: no longer "now" after 15 minutes.
+    now[0] += timedelta(minutes=14, seconds=59)
+    assert page.refresh_hours() is True
+    assert page.status_row.get_subtitle() == "Open now"
+    now[0] += timedelta(seconds=1)
+    assert page.refresh_hours() is False
+    assert page.status_row.get_subtitle() == "Open as of 14:05"
+    # Opened when the answer is already old.
+    late = PlacePage(ranked, "A", fetched=datetime(2026, 12, 22, 14, 5), clock=lambda: now[0])
+    assert late.status_row.get_subtitle() == "Open as of 14:05"
+
+
+def test_the_minute_timer_runs_only_while_the_page_is_on_screen():
+    now = [datetime(2026, 12, 22, 14, 5)]
+    ranked = RankedPlace(replace(FULL, open_now=False), None, None)
+    page = PlacePage(ranked, "A", fetched=now[0], clock=lambda: now[0])
+    unknown = PlacePage(RankedPlace(FULL, None, None), "A", fetched=now[0], clock=lambda: now[0])
+    # Hiding the parent unmaps the page, like a page pushed over it.
+    box = Gtk.Box()
+    window = Gtk.Window(child=box)
+    window.present()
+    try:
+        box.append(unknown)
+        assert unknown.get_mapped() and not unknown._stale_timer
+        assert not page._stale_timer
+        box.append(page)
+        assert page.get_mapped() and page._stale_timer
+        box.set_visible(False)
+        assert not page.get_mapped() and not page._stale_timer
+        # Back on screen after the answer turned old: said at once, no timer.
+        now[0] += timedelta(minutes=20)
+        assert page.status_row.get_subtitle() == "Closed now"
+        box.set_visible(True)
+        assert page.status_row.get_subtitle() == "Closed as of 14:05" and not page._stale_timer
+    finally:
+        window.destroy()
 
 
 def test_a_place_without_hints_has_no_hint_group():

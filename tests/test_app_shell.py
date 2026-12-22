@@ -1086,6 +1086,46 @@ def test_open_now_and_price_are_hidden_without_a_provider_that_gives_them(app, k
         app.store.set_provider_enabled(provider.id, False)
 
 
+def test_an_old_answer_says_its_time_on_the_place_page(app, counted):
+    """Issue #105: from the list and for a favourite the search lacks."""
+    from datetime import datetime, timedelta
+
+    from taberna.places import BoundingBox
+
+    win, _boxes = counted
+    provider = app.providers[0]
+    fetched = datetime.now() - timedelta(minutes=20)
+    clocks = (win.results.clock, win.favourite_places.clock)
+    win.results.clock = win.favourite_places.clock = lambda: fetched
+    known = [p for p in provider.search(BoundingBox(-90, -180, 90, 180), None) if p.open_now is not None]
+    try:
+        win.main_page.on_search(BoundingBox(48, 8, 49, 10))
+        _wait(lambda: not win.main_page.searching)
+        place = next(p for p in win.results.places() if p.open_now is not None)
+        win.open_place(place)
+        page = win.navigation.get_visible_page()
+        state = "Open" if place.open_now else "Closed"
+        assert page.status_row.get_subtitle() == f"{state} as of {fetched:%H:%M}"
+        win.navigation.pop_to_page(win.main_page)
+        # Favourites keep an answer after the list is gone.
+        win.results.clear()
+        favourite = known[0]
+        win.favourite_places.remember(provider.id, [favourite])
+        win.open_place(favourite, provider.id)
+        state = "Open" if favourite.open_now else "Closed"
+        page = win.navigation.get_visible_page()
+        assert page.status_row.get_subtitle() == f"{state} as of {fetched:%H:%M}"
+        # A new search's answer is "now" again.
+        win.navigation.pop_to_page(win.main_page)
+        win.favourite_places.clock = datetime.now
+        win.favourite_places.remember(provider.id, [favourite])
+        win.open_place(favourite, provider.id)
+        assert win.navigation.get_visible_page().status_row.get_subtitle() == f"{state} now"
+    finally:
+        win.results.clock, win.favourite_places.clock = clocks
+        win.navigation.pop_to_page(win.main_page)
+
+
 def test_a_favourite_the_category_hides_is_on_the_map_and_opens_its_place(app, counted):
     from taberna.places import BoundingBox
     from taberna.ui import filters
