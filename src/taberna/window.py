@@ -278,6 +278,8 @@ class Window(Adw.ApplicationWindow):
             getattr(provider, "favourite_fields", ()),
             [(by_name[s.provider].id, s.id) for s in rest if s.provider in by_name],
             {p.name: p.attribution for p in self.app.providers},
+            # A favourite the search lacks has the time of its own answer.
+            self.results.fetched(ranked.place) or self.favourite_places.fetched(ranked.place),
         )
         # Closing the page right after removing a favourite keeps the Undo.
         page.connect("hidden", self._on_place_hidden)

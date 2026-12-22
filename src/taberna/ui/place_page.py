@@ -1,5 +1,5 @@
-"""One place: name, its rating as the provider gives it, address and
-distance, the provider's attribution, its suspicion hints
+"""One place: name, its rating as the provider gives it, price level,
+address, whether it is open and distance, the provider's attribution, its suspicion hints
 (`ui/hints.py`), and in the bottom bar the star
 (`ui/favourite_button.py`), "Open at <provider>" and "Directions" (a
 `geo:` URI for a navigation app). "Open in Google Maps" is in the header
@@ -16,7 +16,8 @@ wheelchair access may come from OpenStreetMap instead, as a group of
 their own at the end (`ui/osm_details.py`).
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from datetime import datetime
 
 from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
@@ -39,15 +40,25 @@ from taberna.ui.provider_links import (
     open_failed_text,
     website_button,
 )
-from taberna.ui.result_row import category_name, distance_text, rating_text, score_text
+from taberna.ui.result_row import (
+    as_of_text,
+    category_name,
+    distance_text,
+    hours_text,
+    price_text,
+    rating_text,
+    score_text,
+)
 
 DIRECTIONS_FAILED_TEXT = "No app for directions is installed"
 WEBSITE = "Website"
+STATUS = "Status"
 MORE_TITLE = "More"
 
 
-def fact_rows(ranked: RankedPlace) -> list[tuple[str, str]]:
-    """Title and value of each fact row, without the facts that are missing."""
+def fact_rows(ranked: RankedPlace, as_of: str | None = None) -> list[tuple[str, str]]:
+    """Title and value of each fact row, without the facts that are missing.
+    `as_of` says when the opening state was fetched, once that is long ago."""
     place = ranked.place
     rows = []
     if place.rating is not None:
@@ -56,8 +67,12 @@ def fact_rows(ranked: RankedPlace) -> list[tuple[str, str]]:
         rows.append(("Ratings", f"{place.count:,}" + (f" from {rated_by(place)} providers" if combined else "")))
     if place.category:
         rows.append(("Category", category_name(place.category)))
+    if place.price is not None:
+        rows.append(("Price", price_text(place.price)))
     if place.address.strip():
         rows.append(("Address", place.address.strip()))
+    if place.open_now is not None:
+        rows.append((STATUS, hours_text(place.open_now, as_of)))
     if place.opening_hours:
         rows.append(("Opening Hours", place.opening_hours))
     if place.website:
@@ -107,12 +122,19 @@ class PlacePage(Adw.NavigationPage):
         favourite_fields: tuple[str, ...] = (),
         others: Iterable[Key] = (),
         attributions: Mapping[str, str] | None = None,
+        fetched: datetime | None = None,
+        clock: Callable[[], datetime] = datetime.now,
     ) -> None:
         """`provider_id` and `favourite_fields` are those of the place's first
-        source, `others` the ids of the rest; `attributions` are by provider name."""
+        source, `others` the ids of the rest; `attributions` are by provider
+        name; `fetched` is when the answer with the opening state came."""
         place = ranked.place
         super().__init__(title=place.name, tag="place")
         self.place = place
+        self._fetched = fetched
+        self._clock = clock
+        self._stale_timer = 0
+        self.status_row: Adw.ActionRow | None = None
         self.directions_uri = geo_uri(place.position)
         page = self._content = Adw.PreferencesPage()
         # The provider's terms: its attribution wherever its data is shown;
@@ -132,11 +154,13 @@ class PlacePage(Adw.NavigationPage):
             )
             self.facts.set_header_suffix(self.score_badge)
         self.rows: list[Adw.ActionRow] = []
-        for title, value in fact_rows(ranked):
+        for title, value in fact_rows(ranked, self._as_of()):
             row = Adw.ActionRow(title=title, subtitle=GLib.markup_escape_text(value), subtitle_selectable=True)
             row.add_css_class("property")
             if title == WEBSITE:
                 row.add_suffix(website_button(value, self.launch))
+            elif title == STATUS:
+                self.status_row = row
             self.facts.add(row)
             self.rows.append(row)
         page.add(self.facts)
@@ -196,6 +220,9 @@ class PlacePage(Adw.NavigationPage):
         view.add_top_bar(header)
         view.add_bottom_bar(bar_clamp)
         self.set_child(view)
+        # Only while the page is on screen; back on it, the time is checked at once.
+        self.connect("map", self._start_stale_timer)
+        self.connect("unmap", self._stop_stale_timer)
 
     def _bar_link(self, title: str, url: str, failed_text: str) -> Gtk.Button:
         button = Gtk.Button(
@@ -206,6 +233,30 @@ class PlacePage(Adw.NavigationPage):
         )
         button.connect("clicked", self.launch, url, failed_text)
         return button
+
+    def _as_of(self) -> str | None:
+        return as_of_text(self._fetched, self._clock()) if self._fetched is not None else None
+
+    def refresh_hours(self) -> bool:
+        """Add the fetch time to the opening state once the answer is old,
+        and its date from the next day on; False when there is nothing to say."""
+        if self.status_row is None or self._fetched is None:
+            return False
+        self.status_row.set_subtitle(GLib.markup_escape_text(hours_text(self.place.open_now, self._as_of())))
+        return True
+
+    def _start_stale_timer(self, _page: Gtk.Widget) -> None:
+        if self.refresh_hours() and not self._stale_timer:
+            self._stale_timer = GLib.timeout_add_seconds(60, self._on_stale_tick)
+
+    def _stop_stale_timer(self, _page: Gtk.Widget) -> None:
+        if self._stale_timer:
+            GLib.source_remove(self._stale_timer)
+            self._stale_timer = 0
+
+    def _on_stale_tick(self) -> bool:
+        self.refresh_hours()
+        return GLib.SOURCE_CONTINUE
 
     def set_ranked(self, ranked: RankedPlace) -> None:
         """A new score for this place, e.g. after Trust in Few Ratings changed.

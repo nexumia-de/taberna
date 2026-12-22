@@ -305,14 +305,12 @@ def test_set_trust_resorts_the_score_order_without_a_new_answer(results):
 
 
 def test_hours_and_price_texts_say_unknown_values():
-    from datetime import datetime
-
     assert result_row.hours_text(True) == "Open now"
     assert result_row.hours_text(False) == "Closed now"
     assert result_row.hours_text(None) == "Hours unknown"
-    assert result_row.hours_text(True, datetime(2026, 12, 22, 14, 5)) == "Open as of 14:05"
-    assert result_row.hours_text(False, datetime(2026, 12, 22, 9, 0)) == "Closed as of 09:00"
-    assert result_row.hours_text(None, datetime(2026, 12, 22, 9, 0)) == "Hours unknown"
+    assert result_row.hours_text(True, "14:05") == "Open as of 14:05"
+    assert result_row.hours_text(False, "09:00") == "Closed as of 09:00"
+    assert result_row.hours_text(None, "09:00") == "Hours unknown"
     assert [result_row.price_text(level) for level in (1, 2, 3, 4, None)] == [
         "€", "€€", "€€€", "€€€€", "Price unknown"
     ]
@@ -353,6 +351,40 @@ def test_after_15_minutes_a_row_says_when_open_now_was_fetched(results):
     # Rows made again after a filter change keep the time.
     results.set_filters(FilterSettings(min_rating=None, min_count=None, min_score=None))
     assert results.rows()[0].status == "Closed as of 14:05"
+
+
+def test_an_answer_from_an_earlier_day_says_its_date():
+    from datetime import datetime
+
+    fetched = datetime(2026, 12, 2, 23, 50)
+    assert result_row.as_of_text(fetched, datetime(2026, 12, 2, 23, 59)) is None
+    # Still "now" shortly after midnight.
+    assert result_row.as_of_text(fetched, datetime(2026, 12, 3, 0, 4, 59)) is None
+    assert result_row.as_of_text(fetched, datetime(2026, 12, 3, 0, 5)) == "2 Dec, 23:50"
+    assert result_row.as_of_text(datetime(2026, 12, 3, 0, 1), datetime(2026, 12, 3, 23, 0)) == "00:01"
+
+
+def test_the_place_page_gets_the_fetch_time_of_the_places_group(results):
+    from datetime import datetime, timedelta
+
+    from taberna.rating import merged_place
+
+    first = datetime(2026, 12, 22, 14, 5)
+    now = [first]
+    results.clock = lambda: now[0]
+    x, z = _place("x"), _place("z", rating=1.0, provider="B")
+    results.show(Provider(hours=True), [x])
+    now[0] += timedelta(minutes=3)
+    results.show(Provider("b", "B", hours=True), [z])
+    assert results.fetched(x) == first
+    assert results.fetched(z) == now[0]
+    # Also for a place the filters hide.
+    results.set_filters(filters.FilterSettings(min_rating=4.0, min_count=None, min_score=None))
+    assert [row.place for row in results.rows()] == [x]
+    assert results.fetched(z) == now[0]
+    # Not for a place, or a provider's entry of it, the search lacks.
+    assert results.fetched(_place("y")) is None
+    assert results.fetched(merged_place([x, _place("9", provider="C")])) is None
 
 
 def _two_providers(results, reverse=False):

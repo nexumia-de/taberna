@@ -25,7 +25,8 @@ CATEGORY_NAMES = {
 }
 PRICE_SIGNS = {1: "€", 2: "€€", 3: "€€€", 4: "€€€€"}
 # "Open now" is the provider's answer at search time; after this long
-# the row says when that was (docs/rating.md, "Open now and price").
+# the row and the place page say when that was (docs/rating.md, "Open now
+# and price").
 STALE_AFTER = timedelta(minutes=15)
 
 
@@ -60,20 +61,29 @@ def facts(ranked: RankedPlace) -> str:
     return " · ".join(parts)
 
 
-def hours_text(open_now: bool | None, as_of: datetime | None = None) -> str:
+def as_of_text(fetched: datetime, now: datetime) -> str | None:
+    """When the answer came, once it is older than `STALE_AFTER`: "14:05",
+    or "21 Dec, 14:05" when that was not today; None before."""
+    if now - fetched < STALE_AFTER:
+        return None
+    day = "" if fetched.date() == now.date() else f"{fetched.day} {fetched:%b}, "
+    return f"{day}{fetched:%H:%M}"
+
+
+def hours_text(open_now: bool | None, as_of: str | None = None) -> str:
     """"Open now", "Closed now", "Hours unknown"; "Open as of 14:05" for
-    an answer older than `STALE_AFTER`, fetched at `as_of`."""
+    an old answer, with its `as_of_text`."""
     if open_now is None:
         return "Hours unknown"
     state = "Open" if open_now else "Closed"
-    return f"{state} as of {as_of:%H:%M}" if as_of is not None else f"{state} now"
+    return f"{state} as of {as_of}" if as_of is not None else f"{state} now"
 
 
 def price_text(price: int | None) -> str:
     return PRICE_SIGNS[price] if price is not None else "Price unknown"
 
 
-def status_text(place: Place, hours: bool, price: bool, as_of: datetime | None = None) -> str | None:
+def status_text(place: Place, hours: bool, price: bool, as_of: str | None = None) -> str | None:
     """"Open now · €€" for a row's second line: only what the provider
     gives (`hours`, `price`), with unknown values said, not left out."""
     parts = []
@@ -102,7 +112,7 @@ class ResultRow(Adw.ActionRow):
         attribution: str,
         hours: bool = False,
         price: bool = False,
-        as_of: datetime | None = None,
+        as_of: str | None = None,
     ) -> None:
         super().__init__(title=GLib.markup_escape_text(ranked.place.name), activatable=True)
         self.place = ranked.place
@@ -132,9 +142,9 @@ class ResultRow(Adw.ActionRow):
         self.add_suffix(self._open)
         self.update(ranked, as_of)
 
-    def update(self, ranked: RankedPlace, as_of: datetime | None = None) -> None:
+    def update(self, ranked: RankedPlace, as_of: str | None = None) -> None:
         """New facts for the same place, e.g. a distance after a new own
-        position, or `as_of` once the answer is older than `STALE_AFTER`."""
+        position, or its `as_of_text` once the answer is old."""
         self.ranked = ranked
         self.facts = facts(ranked)
         self.status = status_text(ranked.place, self.hours, self.price, as_of)
