@@ -72,7 +72,7 @@ class ResultGroup:
         by_name = {p.name: p for p in providers}
         return [by_name[s.provider] for s in place.sources]
 
-    def new_row(self, ranked, as_of: datetime | None) -> ResultRow:
+    def new_row(self, ranked, as_of: str | None) -> ResultRow:
         providers = self.providers_of(ranked.place)
         return ResultRow(
             ranked,

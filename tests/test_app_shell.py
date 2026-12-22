@@ -1091,6 +1091,7 @@ def test_an_old_answer_says_its_time_on_the_place_page(app, counted):
     from datetime import datetime, timedelta
 
     from taberna.places import BoundingBox
+    from taberna.ui.result_row import as_of_text
 
     win, _boxes = counted
     provider = app.providers[0]
@@ -1105,7 +1106,7 @@ def test_an_old_answer_says_its_time_on_the_place_page(app, counted):
         win.open_place(place)
         page = win.navigation.get_visible_page()
         state = "Open" if place.open_now else "Closed"
-        assert page.status_row.get_subtitle() == f"{state} as of {fetched:%H:%M}"
+        assert page.status_row.get_subtitle() == f"{state} as of {as_of_text(fetched, datetime.now())}"
         win.navigation.pop_to_page(win.main_page)
         # Favourites keep an answer after the list is gone.
         win.results.clear()
@@ -1114,7 +1115,7 @@ def test_an_old_answer_says_its_time_on_the_place_page(app, counted):
         win.open_place(favourite, provider.id)
         state = "Open" if favourite.open_now else "Closed"
         page = win.navigation.get_visible_page()
-        assert page.status_row.get_subtitle() == f"{state} as of {fetched:%H:%M}"
+        assert page.status_row.get_subtitle() == f"{state} as of {as_of_text(fetched, datetime.now())}"
         # A new search's answer is "now" again.
         win.navigation.pop_to_page(win.main_page)
         win.favourite_places.clock = datetime.now

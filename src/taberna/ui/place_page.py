@@ -41,13 +41,13 @@ from taberna.ui.provider_links import (
     website_button,
 )
 from taberna.ui.result_row import (
+    as_of_text,
     category_name,
     distance_text,
     hours_text,
     price_text,
     rating_text,
     score_text,
-    stale_since,
 )
 
 DIRECTIONS_FAILED_TEXT = "No app for directions is installed"
@@ -56,9 +56,9 @@ STATUS = "Status"
 MORE_TITLE = "More"
 
 
-def fact_rows(ranked: RankedPlace, as_of: datetime | None = None) -> list[tuple[str, str]]:
+def fact_rows(ranked: RankedPlace, as_of: str | None = None) -> list[tuple[str, str]]:
     """Title and value of each fact row, without the facts that are missing.
-    `as_of` is when the opening state was fetched, once that is long ago."""
+    `as_of` says when the opening state was fetched, once that is long ago."""
     place = ranked.place
     rows = []
     if place.rating is not None:
@@ -234,17 +234,16 @@ class PlacePage(Adw.NavigationPage):
         button.connect("clicked", self.launch, url, failed_text)
         return button
 
-    def _as_of(self) -> datetime | None:
-        return stale_since(self._fetched, self._clock()) if self._fetched is not None else None
+    def _as_of(self) -> str | None:
+        return as_of_text(self._fetched, self._clock()) if self._fetched is not None else None
 
     def refresh_hours(self) -> bool:
-        """Add the fetch time to the opening state once the answer is old;
-        True while it may still turn old."""
+        """Add the fetch time to the opening state once the answer is old,
+        and its date from the next day on; False when there is nothing to say."""
         if self.status_row is None or self._fetched is None:
             return False
-        as_of = self._as_of()
-        self.status_row.set_subtitle(hours_text(self.place.open_now, as_of))
-        return as_of is None
+        self.status_row.set_subtitle(GLib.markup_escape_text(hours_text(self.place.open_now, self._as_of())))
+        return True
 
     def _start_stale_timer(self, _page: Gtk.Widget) -> None:
         if self.refresh_hours() and not self._stale_timer:
@@ -256,10 +255,8 @@ class PlacePage(Adw.NavigationPage):
             self._stale_timer = 0
 
     def _on_stale_tick(self) -> bool:
-        if self.refresh_hours():
-            return GLib.SOURCE_CONTINUE
-        self._stale_timer = 0
-        return GLib.SOURCE_REMOVE
+        self.refresh_hours()
+        return GLib.SOURCE_CONTINUE
 
     def set_ranked(self, ranked: RankedPlace) -> None:
         """A new score for this place, e.g. after Trust in Few Ratings changed.

@@ -506,9 +506,13 @@ has no histogram ([decision](decisions/score-hidden.md)).
 Once the answer is 15 minutes old, Status says "Open as of 14:05", like
 the row. The window passes the time: `ResultList.fetched` (the time the
 row uses) for a place of the search, else `FavouritePlaces.fetched`, the
-oldest answer behind a favourite the search lacks. While the page is on
-screen a minute timer checks the wall clock (`PlacePage.refresh_hours`),
-so an open page does not keep saying "now".
+oldest answer behind a favourite the search lacks. Favourites keep their
+answers as long as the app runs, so an answer from an earlier day also
+says its date: "Open as of 21 Dec, 14:05" (`as_of_text`). While the page
+is on screen a minute timer checks the wall clock
+(`PlacePage.refresh_hours`), so an open page does not keep saying "now",
+nor a bare time after midnight. The list's timer stops once every row
+shows its time; its rows get the date when they are next updated.
 
 A place with [suspicion hints](rating.md#suspicion-hints) gets a second
 group, **About These Ratings**, with one row per hint (`HintGroup`,

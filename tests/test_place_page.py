@@ -94,11 +94,15 @@ def test_an_answer_older_than_15_minutes_says_when_it_was_fetched():
     assert page.refresh_hours() is True
     assert page.status_row.get_subtitle() == "Open now"
     now[0] += timedelta(seconds=1)
-    assert page.refresh_hours() is False
+    page.refresh_hours()
     assert page.status_row.get_subtitle() == "Open as of 14:05"
     # Opened when the answer is already old.
     late = PlacePage(ranked, "A", fetched=datetime(2026, 12, 22, 14, 5), clock=lambda: now[0])
     assert late.status_row.get_subtitle() == "Open as of 14:05"
+    # A time alone would read as today's: from the next day on with the date.
+    now[0] = datetime(2026, 12, 23, 0, 0)
+    page.refresh_hours()
+    assert page.status_row.get_subtitle() == "Open as of 22 Dec, 14:05"
 
 
 def test_the_minute_timer_runs_only_while_the_page_is_on_screen():
@@ -118,11 +122,11 @@ def test_the_minute_timer_runs_only_while_the_page_is_on_screen():
         assert page.get_mapped() and page._stale_timer
         box.set_visible(False)
         assert not page.get_mapped() and not page._stale_timer
-        # Back on screen after the answer turned old: said at once, no timer.
+        # Back on screen after the answer turned old: said at once.
         now[0] += timedelta(minutes=20)
         assert page.status_row.get_subtitle() == "Closed now"
         box.set_visible(True)
-        assert page.status_row.get_subtitle() == "Closed as of 14:05" and not page._stale_timer
+        assert page.status_row.get_subtitle() == "Closed as of 14:05" and page._stale_timer
     finally:
         window.destroy()
 

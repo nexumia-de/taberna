@@ -29,7 +29,7 @@ from taberna.rating.filters import FilterSettings, RankedPlace, rank
 from taberna.rating.hints import place_hints
 from taberna.rating.shares import median_share
 from taberna.ui.result_groups import Answer, ResultGroup, combinable
-from taberna.ui.result_row import ResultRow, rating_text, stale_since, status_text
+from taberna.ui.result_row import ResultRow, as_of_text, rating_text, status_text
 
 # Every place, in the provider's order: until the window sets the stored filters.
 SHOW_ALL = FilterSettings(min_rating=None, min_count=None, min_score=None)
@@ -319,8 +319,8 @@ class ResultList(Adw.Bin):
                     row.update(row.ranked, as_of)
         return waiting
 
-    def _as_of(self, section: ResultGroup) -> datetime | None:
-        return stale_since(section.fetched, self.clock())
+    def _as_of(self, section: ResultGroup) -> str | None:
+        return as_of_text(section.fetched, self.clock())
 
     def _on_stale_tick(self) -> bool:
         if self.refresh_hours():

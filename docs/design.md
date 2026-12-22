@@ -125,7 +125,7 @@ category moved from the bar to the Filters page):
   shown), raw rating and count, **About These Ratings** with one row per
   suspicion hint (neutral words that describe the numbers, no red and no
   warning style; left out without hints), histogram if available, price level ("€€"), address, status ("Open now",
-  "Open as of 14:05" once the answer is 15 minutes old), hours, distance, buttons "Open at <provider>" and "Directions" (`geo:`),
+  "Open as of 14:05" once the answer is 15 minutes old, "Open as of 21 Dec, 14:05" from the next day on), hours, distance, buttons "Open at <provider>" and "Directions" (`geo:`),
   favourite toggle; "Open in Google Maps" (text, no logo) in the header
   bar's menu **More** (`view-more-symbolic`), because a third text does
   not fit in the bottom bar at 360 px. A place several providers know:
