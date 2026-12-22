@@ -393,7 +393,7 @@ the row once the answer is 15 minutes old (`ResultList.refresh_hours`).
   #17, or before #34 for the last two) opens with the
   defaults of [rating maths](rating.md#filters), and a value the app
   cannot use (outside 0–5, unknown sort, a score filter while the score
-  is hidden) falls back to its default (`Store.filters`, tested). A
+  is hidden, no price level at all) falls back to its default (`Store.filters`, tested). A
   value between the steps (an edited file) applies as the step the page
   shows.
 - A stored distance sort waits for the own position: until then the

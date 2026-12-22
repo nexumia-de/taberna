@@ -84,7 +84,9 @@ class Store(JsonStore):
         if isinstance(settings.open_now, bool):
             values["open_now"] = settings.open_now
         prices = settings.prices
-        if isinstance(prices, list) and all(type(p) is int for p in prices):
+        # No level at all is not a choice the page offers (the last one
+        # stays on): it would hide every place with a price.
+        if isinstance(prices, list) and prices and all(type(p) is int for p in prices):
             try:
                 values["prices"] = FilterSettings(prices=frozenset(prices)).prices
             except ValueError:

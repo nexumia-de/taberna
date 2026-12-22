@@ -150,9 +150,11 @@ def test_a_stored_open_now_or_price_the_app_cannot_use_falls_back(tmp_path, key,
     assert Store(path).filters() == FilterSettings(min_count=50)
 
 
-def test_an_empty_price_selection_survives_a_restart(tmp_path):
+def test_an_empty_price_selection_opens_with_every_level(tmp_path):
+    # The page keeps one level on; an edited file with none would hide
+    # every place with a price while all four buttons show off.
     from taberna.rating.filters import FilterSettings
 
     path = tmp_path / "settings.json"
     Store(path).set_filters(FilterSettings(prices=frozenset()))
-    assert Store(path).filters().prices == frozenset()
+    assert Store(path).filters().prices == {1, 2, 3, 4}
