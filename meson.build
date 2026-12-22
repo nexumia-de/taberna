@@ -38,6 +38,7 @@ python.install_sources(
   'src/taberna/ui/__init__.py',
   'src/taberna/ui/about.py',
   'src/taberna/ui/key_request.py',
+  'src/taberna/ui/main_page.py',
   'src/taberna/ui/place_page.py',
   'src/taberna/ui/place_search.py',
   'src/taberna/ui/preferences.py',

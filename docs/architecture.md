@@ -31,7 +31,7 @@ src/taberna/
   config.py.in           APP_ID and BUILD_LABEL, written by meson
   application.py         Adw.Application, actions (preferences, about, report-problem), style sheet, Ctrl+F
   fetch.py               one blocking HTTP request with the app's user agent (providers, place search)
-  window.py              main window: one AdwNavigationView, header bar, main menu, map, offline banner, bottom bar
+  window.py              main window: one AdwNavigationView with the main page; runs the searches, opens places
   map/
     __init__.py
     view.py              MapView: Shumate.SimpleMap, attribution, position kept over a restart, glide to a found place
@@ -65,8 +65,9 @@ src/taberna/
     hints.py             suspicion hints (shown in M4)
     shares.py            star shares of a histogram and their median over a search
   ui/
+    main_page.py         MainPage: header bar, main menu, map with the result list, banners, bottom bar
     results.py           ResultList: one group per provider, in the provider's own order; the search's states
-    result_row.py        ResultRow: name, rating and count, category, distance, attribution (score badge once shown)
+    result_row.py        ResultRow: name, rating and count, category, distance, attribution, link to the provider (score badge once shown)
     result_panel.py      the list as a bottom sheet over the map (phone) or a sidebar beside it (wide window)
     place_search.py      PlaceSearchPage: a place by name; choosing one moves the map
     key_request.py       what a search still needs: a provider switched on, a key
@@ -224,8 +225,8 @@ The main page reveals a banner over the map with an **Open Preferences**
 button when no provider is switched on ("Switch on a rating provider to
 search.") or a switched-on provider has no key ("Add your own <provider>
 key to look up ratings."), and hides it once nothing is missing; the
-window checks again when the Preferences close. The group is built with libadwaita 1.5 widgets only (CI
-runs Ubuntu 24.04). Keys are kept per provider id.
+window checks again when the Preferences close. The group is built with libadwaita 1.5 widgets only (written
+when CI ran Ubuntu 24.04; it now runs Debian trixie with 1.7). Keys are kept per provider id.
 
 # Map
 
@@ -321,15 +322,19 @@ signals (`changed`, `failed`) and no portal.
 `ResultList` (`ui/results.py`) holds one boxed group per provider with
 one `ResultRow` per place: name, "★ 4.6 · 2,000 ratings", category, the
 distance from the own position once **My Location** has a fix (it
-follows the fix without reordering), and the provider's attribution as
-plain text. Each row runs `rating.filters.rank()` with every filter off
+follows the fix without reordering), the provider's attribution as
+plain text, and a 44 px link button to the provider's page of the place
+("Open at …", as on the place page), which the provider's terms ask for
+on every row ([data sources](data-sources.md#rules-for-any-provider)). Each row runs `rating.filters.rank()` with every filter off
 and the provider's order, so the UI computes no score; the score badge
 appears only once `SCORE_SHOWN` ([decision](decisions/score-hidden.md)).
 
 - **Layout** (`ui/result_panel.py`): one `AdwMultiLayoutView`. Below
   700 sp an `AdwBottomSheet` lies over the map; collapsed its bar says
-  "12 Places" and the first place with its rating, and it can be pulled
-  up. The bar appears with the first search. The map's attribution and
+  "12 Places", the first place with its rating and, not dimmed, the
+  attribution of every provider whose places are listed (the collapsed
+  sheet and the pins show their data without the rows), and it can be
+  pulled up. The bar appears with the first search. The map's attribution and
   scale move up by the bar's height (`MapView.set_bottom_inset`). From
   700 sp (a desktop window, a phone in landscape) the window's
   breakpoint switches to an `AdwOverlaySplitView` with the list as a
@@ -345,8 +350,15 @@ appears only once `SCORE_SHOWN` ([decision](decisions/score-hidden.md)).
   category; "loosen the filters" once #17 adds them), "Search Failed"
   with the error sentence (offline icon for a network error), and
   "Cannot Search" with **Open Preferences** when a provider or key is
-  missing. A problem shows only if no provider found places. "Zoom in to
-  search" stays a toast, because the last places stay in the list.
+  missing (also when no provider is ready and no places are listed). A
+  problem shows only if no provider found places. A search stopped
+  before any answer goes back to "No Results Yet", after an empty answer
+  to "Nothing Found". "Zoom in to search" stays a toast, because the last
+  places stay in the list.
+- **Toasts**: a provider without places beside another's places gets one
+  toast for all such providers ("A and B found no places here"), and
+  none if a provider's error toast was shown in the same search, so the
+  error is not replaced at once.
 
 # Data flow
 

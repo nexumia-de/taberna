@@ -29,6 +29,7 @@ EMPTY_TEXT = "Move the map to an area and tap Search Here"
 class _Section:
     group: Adw.PreferencesGroup
     places: list[Place]
+    attribution: str
     rows: list[ResultRow] = field(default_factory=list)
 
 
@@ -62,6 +63,8 @@ class ResultList(Adw.Bin):
         self._selected: tuple[str, str] | None = None
         self._origin: Position | None = None
         self._problem: Problem | None = None
+        # A provider answered this search, even if with no places.
+        self._answered = False
 
         self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=24)
         clamp = Adw.Clamp(child=self.box, margin_top=12, margin_bottom=24, margin_start=12, margin_end=12)
@@ -127,19 +130,26 @@ class ResultList(Adw.Bin):
             return self.failed.get_title(), self.failed.get_description()
         return "No Results Yet", EMPTY_TEXT
 
+    def attributions(self) -> str:
+        """The attribution of every provider whose places are listed, for
+        the collapsed sheet, which shows their data without the rows."""
+        return " · ".join(dict.fromkeys(section.attribution for section in self._sections.values()))
+
     def begin(self) -> None:
         """A search starts: the last places go."""
         self._problem = None
+        self._answered = False
         self.clear()
         self._set_state("searching")
 
     def show(self, provider: Provider, places: list[Place]) -> None:
         """Replace the provider's group with these places."""
         self._remove(provider.id)
+        self._answered = True
         places = unique(places)
         if places:
             group = Adw.PreferencesGroup(title=GLib.markup_escape_text(provider.name))
-            section = _Section(group, places)
+            section = _Section(group, places, provider.attribution)
             for ranked in rank(places, SHOW_ALL, self._origin):
                 row = ResultRow(ranked, provider.attribution)
                 row.connect("activated", self._on_row)
@@ -175,7 +185,8 @@ class ResultList(Adw.Bin):
             self.preferences_button.set_visible(problem.preferences)
             self._set_state("failed")
         else:
-            self._set_state("empty" if cancelled else "none")
+            # Stopped before any provider answered: as if there was no search.
+            self._set_state("empty" if cancelled and not self._answered else "none")
 
     def clear(self) -> None:
         for provider_id in list(self._sections):

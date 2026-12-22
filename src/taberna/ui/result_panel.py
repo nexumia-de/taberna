@@ -25,6 +25,8 @@ class ResultPanel(Adw.Bin):
         self.subtitle = Gtk.Label(
             css_classes=["caption", "dimmed"], xalign=0, ellipsize=Pango.EllipsizeMode.END
         )
+        # Not dimmed: the providers' terms ask for a clear attribution.
+        self.attribution = Gtk.Label(css_classes=["caption"], xalign=0, wrap=True)
         bar = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
             valign=Gtk.Align.CENTER,
@@ -36,6 +38,7 @@ class ResultPanel(Adw.Bin):
         )
         bar.append(self.title)
         bar.append(self.subtitle)
+        bar.append(self.attribution)
         self.sheet = Adw.BottomSheet(
             content=Adw.LayoutSlot(id="map"),
             sheet=Adw.LayoutSlot(id="list"),
@@ -80,7 +83,10 @@ class ResultPanel(Adw.Bin):
         self.title.set_label(title)
         self.subtitle.set_label(subtitle)
         self.subtitle.set_visible(bool(subtitle))
-        self.sheet.update_property([Gtk.AccessibleProperty.LABEL], [f"{title}. {subtitle}" if subtitle else title])
+        attribution = self.results.attributions()
+        self.attribution.set_label(attribution)
+        self.attribution.set_visible(bool(attribution))
+        self.sheet.update_property([Gtk.AccessibleProperty.LABEL], [". ".join(t for t in (title, subtitle, attribution) if t)])
         started = self.results.state != "empty"
         self.sheet.set_reveal_bottom_bar(started)
         self.sheet.set_can_open(started)

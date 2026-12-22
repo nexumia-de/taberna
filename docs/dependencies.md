@@ -37,11 +37,15 @@ AGPL-3.0-or-later (licence texts read from the libshumate 1.7.0 tarball:
 the runtime.
 
 Development only, not in the Flatpak: `gir1.2-shumate-1.0` for the tests
-(the tests run against the distribution's libshumate, the Flatpak has 1.7), `python3-pytest` 7.4.4-1 (MIT)
-from Ubuntu 24.04, pinned in the `test` job in
-`.github/workflows/tests.yml`. No bot updates it: the version in Ubuntu's
-release pocket never changes, and when the runner moves to a newer Ubuntu
-the install fails until the pin is updated.
+(the tests run against the distribution's libshumate, the Flatpak has 1.7), `python3-pytest` 8.3.5-2 (MIT)
+from Debian 13 (trixie), pinned in the `test` job in
+`.github/workflows/tests.yml`. The job runs in the `debian:trixie`
+container, pinned by digest, because the bottom sheet of the result list
+needs libadwaita 1.6 and Ubuntu 24.04 has 1.5; trixie has 1.7. No bot
+updates the pin or the digest: the version in Debian's release pocket
+never changes. To move the digest, take `docker-content-digest` of
+`https://registry-1.docker.io/v2/library/debian/manifests/trixie` (as for
+the checker image in phosh-toolkit's dependency updates).
 
 Runtime: `org.gnome.Platform` 51 (GTK4, libadwaita, PyGObject,
 libportal).

@@ -1,6 +1,7 @@
 """One row of the result list: name, raw rating and count, category,
-distance and the provider's attribution; a score badge once the score
-may be shown (docs/decisions/score-hidden.md)."""
+distance, the provider's attribution and a link to the provider's page
+of the place; a score badge once the score may be shown
+(docs/decisions/score-hidden.md)."""
 
 from gi.repository import Adw, GLib, Gtk
 
@@ -19,6 +20,10 @@ CATEGORY_NAMES = {
 
 def category_name(category: str) -> str:
     return CATEGORY_NAMES.get(category, category.title())
+
+
+def link_title(provider_name: str) -> str:
+    return "Open in Google Maps" if provider_name == "Google" else f"Open at {provider_name}"
 
 
 def rating_text(place: Place) -> str:
@@ -72,6 +77,21 @@ class ResultRow(Adw.ActionRow):
                 tooltip_text="Score",
             )
             self.add_prefix(self.score_badge)
+        self.link: Gtk.Button | None = None
+        if ranked.place.url:
+            # The provider's terms: a link to its page on every row that shows its data.
+            title = link_title(ranked.place.provider)
+            self.link = Gtk.Button(
+                icon_name="adw-external-link-symbolic",
+                css_classes=["flat"],
+                valign=Gtk.Align.CENTER,
+                width_request=44,
+                height_request=44,
+                tooltip_text=title,
+            )
+            self.link.update_property([Gtk.AccessibleProperty.LABEL], [title])
+            self.link.connect("clicked", self._on_link)
+            self.add_suffix(self.link)
         self._open = Gtk.Image(icon_name="go-next-symbolic", visible=False)
         self.add_suffix(self._open)
         self.update(ranked)
@@ -90,3 +110,6 @@ class ResultRow(Adw.ActionRow):
         self._open.set_visible(selected)
         # A tristate in GTK: an int, not a bool.
         self.update_state([Gtk.AccessibleState.SELECTED], [int(selected)])
+
+    def _on_link(self, button: Gtk.Button) -> None:
+        Gtk.UriLauncher(uri=self.place.url).launch(button.get_root(), None, None, None)

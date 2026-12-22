@@ -23,8 +23,8 @@ class Provider:
         self.id, self.name, self.attribution = id, name, attribution
 
 
-def _place(id, rating=4.6, count=2000, provider="A", latitude=48.5, name=None):
-    return Place(id, name or f"Place {id}", Position(latitude, 9.0), rating, count, "cafe", "", provider, "")
+def _place(id, rating=4.6, count=2000, provider="A", latitude=48.5, name=None, url=""):
+    return Place(id, name or f"Place {id}", Position(latitude, 9.0), rating, count, "cafe", "", provider, url)
 
 
 @pytest.fixture
@@ -52,6 +52,20 @@ def test_a_row_says_rating_count_category_distance_and_attribution(results):
     row = results.rows()[0]
     assert row.get_title() == "Fish &amp; Chips"
     assert row.get_subtitle() == "★ 4.6 · 2,000 ratings · Café\nRatings from A"
+    # No page of the provider, no link.
+    assert row.link is None
+
+
+def test_a_row_links_to_the_providers_page_of_the_place(results, monkeypatch):
+    launched = []
+    monkeypatch.setattr(Gtk.UriLauncher, "launch", lambda self, *_: launched.append(self.get_uri()))
+    results.show(Provider(), [_place("x", url="https://a.example/x")])
+    link = results.rows()[0].link
+    assert link.get_tooltip_text() == "Open at A"
+    assert link.get_size_request() == (44, 44)
+    link.emit("clicked")
+    assert launched == ["https://a.example/x"]
+    assert result_row.link_title("Google") == "Open in Google Maps"
 
 
 def test_no_score_badge_while_the_score_is_hidden(results, monkeypatch):
@@ -114,6 +128,12 @@ def test_states_of_a_search(results):
     results.finish(cancelled=True)
     assert results.state == "empty"
 
+    # Stopped after a provider answered without places: that is an answer.
+    results.begin()
+    results.show(Provider(), [])
+    results.finish(cancelled=True)
+    assert results.state == "none"
+
 
 def test_places_from_one_provider_win_over_anothers_failure(results):
     results.begin()
@@ -122,6 +142,28 @@ def test_places_from_one_provider_win_over_anothers_failure(results):
     results.finish()
     assert results.state == "list"
     assert results.summary() == ("2 Places", "Café Zentral · ★ 4.6 · 2,000 ratings")
+
+
+def test_the_collapsed_sheet_names_the_providers_of_its_places():
+    from taberna.ui.result_panel import ResultPanel
+    from taberna.ui.results import ResultList
+
+    Adw.init()
+
+    class Map(Gtk.Box):
+        def set_bottom_inset(self, pixels):
+            pass
+
+    results = ResultList()
+    panel = ResultPanel(Map(), results)
+    assert not panel.attribution.get_visible()
+    results.begin()
+    results.show(Provider("a", "A", "Ratings from A"), [_place("x")])
+    results.show(Provider("b", "B", "Ratings from B"), [])
+    results.show(Provider("c", "C", "Ratings from C"), [_place("y", provider="C")])
+    assert panel.attribution.get_label() == "Ratings from A · Ratings from C"
+    assert panel.attribution.get_visible()
+    assert not panel.attribution.has_css_class("dimmed")
 
 
 def test_a_row_selects_first_then_opens(results):

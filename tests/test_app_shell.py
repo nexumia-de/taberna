@@ -61,9 +61,9 @@ def test_issue_forms_have_the_fields_the_report_fills_in(form, fields):
 
 
 def test_main_menu_entries():
-    from taberna import window
+    from taberna.ui import main_page
 
-    menu = window.main_menu()
+    menu = main_page.main_menu()
     entries = [
         (
             menu.get_item_attribute_value(i, "label").get_string(),
@@ -79,9 +79,9 @@ def test_main_menu_entries():
 
 
 def test_menu_actions_are_the_app_actions(app):
-    from taberna import window
+    from taberna.ui import main_page
 
-    for _, action in window.MENU:
+    for _, action in main_page.MENU:
         assert app.lookup_action(action.removeprefix("app.")) is not None
 
 
@@ -379,7 +379,8 @@ def test_a_failed_search_shows_a_plain_toast(app, keys):
 
 def test_search_here_shows_a_spinner_until_the_providers_answered(app, keys):
     from taberna.places import BoundingBox, FakeProvider
-    from taberna.window import SEARCH_TOOLTIP, STOP_LABEL, Window
+    from taberna.ui.main_page import SEARCH_TOOLTIP, STOP_LABEL
+    from taberna.window import Window
 
     provider = FakeProvider()
     app.store.set_provider_enabled(provider.id, True)
@@ -573,7 +574,7 @@ def test_zoomed_out_without_a_provider_a_tap_asks_for_the_provider_first(app, ke
 
 @pytest.mark.parametrize("category", ["restaurant", "cafe", "bar", "bakery", "shop"])
 def test_the_main_page_fits_a_phone_with_every_category(category):
-    from taberna.window import MainPage
+    from taberna.ui.main_page import MainPage
 
     page = MainPage()
     page.select_category(category)
@@ -659,3 +660,39 @@ def test_escape_in_the_search_entry_goes_back_to_the_map(app):
     win.place_search.entry.emit("stop-search")
     assert win.navigation.get_visible_page() is win.main_page
     win.destroy()
+
+
+def test_found_nothing_is_one_toast_for_every_such_provider():
+    from taberna.window import found_nothing_text
+
+    assert found_nothing_text(["A"]) == "A found no places here"
+    assert found_nothing_text(["A", "B"]) == "A and B found no places here"
+    assert found_nothing_text(["A", "B", "C"]) == "A, B and C found no places here"
+
+
+def test_a_providers_error_toast_is_not_replaced_by_found_nothing(app, keys):
+    from taberna.places import BoundingBox, FakeProvider, NetworkError
+    from taberna.window import Window
+
+    class Empty(FakeProvider):
+        name = "Empty"
+
+        def search(self, box, category, cancellable=None):
+            return []
+
+    found, empty, failing = FakeProvider(), Empty(), FakeProvider(error=NetworkError("no route"))
+    empty.id, failing.id, failing.name = "empty", "failing", "Failing"
+    for provider in (found, empty, failing):
+        app.store.set_provider_enabled(provider.id, True)
+    with mock.patch.object(app, "providers", [found, empty, failing]), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        _zoom_in(win)
+        toasts = []
+        win.main_page.toasts.add_toast = toasts.append
+        win.run_search(BoundingBox(-90, -180, 90, 180), "cafe")
+        _wait(lambda: not win.main_page.searching)
+    for provider in (found, empty, failing):
+        app.store.set_provider_enabled(provider.id, False)
+    assert [toast.get_title() for toast in toasts] == ["Could not reach Failing"]
+    assert win.results.state == "list"
+

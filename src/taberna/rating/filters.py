@@ -63,7 +63,7 @@ def offered_sort_orders(origin_known: bool) -> tuple[SortOrder, ...]:
 class RankedPlace(NamedTuple):
     """One place of the result list.
 
-    `score` is None when the place has no score (shown as "-" once
+    `score` is None when the place has no score (shown as "–" once
     `SCORE_SHOWN`; never shown before);
     `distance` is in metres, None when `rank()` got no origin.
     """
