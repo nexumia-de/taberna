@@ -155,7 +155,8 @@ the pill in it smaller, so that the map stays visible.
   opens its page (`on_activate`). At most one place is selected over all
   providers. `selected` is the place, `select(place)` sets it from
   outside (the result list, issue #16) and the signal
-  `selection-changed` tells the new place or `None`.
+  `selection-changed` tells the new place or `None`. A tap on the map
+  outside the pins ends the selection (`MapView.map_tap`); a drag does not.
 - **Over a search**: the pins remember provider and place id. A new
   search removes the pins (`selection-changed` with `None`); when the
   provider's answer has the place again, it is selected again, otherwise

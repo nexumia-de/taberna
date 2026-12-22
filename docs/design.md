@@ -84,7 +84,8 @@ Re-check these numbers when the accent or the libadwaita version changes.
   A pin is a small pill with the rating, edged in the accent colour. The
   selected pin is larger, filled with the accent colour and also shows
   the place's name (cut after about 18 characters), so that the first tap
-  already says which place it is; a second tap opens the page.
+  already says which place it is; a second tap opens the page, a tap on
+  the map elsewhere unselects it.
 - **Filters**: pushed page with category, minimum rating (stepped
   slider 3.0–4.8), minimum count (0, 10, 20, 50, 100, 500), open now,
   sort (provider order, rating, count, distance; score only once it is
