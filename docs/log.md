@@ -7,6 +7,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-07T12:00:00Z }
 ---
 
 ## 2026-12-22
+* **Fix**: the map could stay empty until it was moved, which also made the tile tests fail on CI (issue #93): libshumate loses its check for tiles when it looks twice at one frame time. New `map/tile_loading.py` has it look again ([architecture](architecture.md#map)). Measured with a start-up loop under Xvfb: 32 of about 1810 starts without tiles before, 0 of 1363 after.
 * **Update**: the toolkit pin (manifest, submodule `toolkit/`, reusable workflows, pre-commit hooks) is `v0.15.0` (`8ce45ad`, was `v0.14.0`), PR #95. None of the modules Taberna uses changed; the Flatpak workflow now keys its build cache on the resolved manifest, so a change in `toolkit/flatpak/libshumate.yml` gives a new cache entry.
 
 ## 2026-12-17
