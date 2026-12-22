@@ -177,3 +177,47 @@ def test_the_provider_tells_the_user_about_the_terms_and_the_free_allowance():
     assert google.requires_key and google.free_searches_per_month == 1000
     assert "EEA" in google.key_help.text
     assert google.key_help.url.startswith("https://developers.google.com/")
+
+
+class GetTransport:
+    def __init__(self, status=200, body=None):
+        self.status = status
+        self.body = json.dumps(body if body is not None else ANSWER["places"][0]).encode()
+        self.calls = []
+
+    def __call__(self, url, headers, body, cancellable):
+        self.calls.append((url, headers, body))
+        return self.status, self.body
+
+
+def test_details_ask_for_one_place_by_id_with_the_search_fields():
+    from taberna.places.google import DETAILS_FIELDS, DETAILS_URL
+
+    transport = GetTransport()
+    place = provider(transport).details("google:ChIJ-invented-1")
+    url, headers, body = transport.calls[0]
+    # A GET without a body; the field mask without the "places." prefix.
+    assert url == DETAILS_URL + "ChIJ-invented-1" and body is None
+    assert headers["X-Goog-FieldMask"] == DETAILS_FIELDS
+    assert DETAILS_FIELDS.split(",") == [f.removeprefix("places.") for f in SEARCH_FIELDS.split(",")]
+    assert place.id == "google:ChIJ-invented-1" and place.rating == 4.6
+    assert GoogleProvider.free_details_per_month == 1000
+
+
+def test_details_of_a_place_google_no_longer_knows():
+    from taberna.places.provider import PlaceGone
+
+    gone = GetTransport(404, {"error": {"code": 404, "message": "Not found", "status": "NOT_FOUND"}})
+    with pytest.raises(PlaceGone):
+        provider(gone).details("google:ChIJ-gone")
+    transport = GetTransport()
+    with pytest.raises(PlaceGone):
+        provider(transport).details("google:../places:searchText")
+    assert transport.calls == []
+
+
+def test_details_without_a_key_send_nothing():
+    transport = GetTransport()
+    with pytest.raises(NoKey):
+        provider(transport, key=None).details("google:ChIJ-invented-1")
+    assert transport.calls == []

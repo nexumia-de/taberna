@@ -53,6 +53,7 @@ class Application(Adw.Application):
             ("preferences", self._on_preferences),
             ("about", self._on_about),
             ("filters", self._on_filters),
+            ("favourites", self._on_favourites),
         ):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", handler)
@@ -84,6 +85,11 @@ class Application(Adw.Application):
         window = self.props.active_window
         if window is not None:
             window.activate_action("win.filters", None)
+
+    def _on_favourites(self, *_) -> None:
+        window = self.props.active_window
+        if window is not None:
+            window.activate_action("win.favourites", None)
 
     def _on_about(self, *_) -> None:
         about.present(self.props.active_window)

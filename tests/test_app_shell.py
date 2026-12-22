@@ -42,7 +42,7 @@ def app(tmp_path_factory):
         yield application
 
 
-@pytest.mark.parametrize("name", ["preferences", "report-problem", "about", "filters"])
+@pytest.mark.parametrize("name", ["preferences", "report-problem", "about", "filters", "favourites"])
 def test_action_exists(app, name):
     assert app.lookup_action(name) is not None
 
@@ -73,6 +73,7 @@ def test_main_menu_entries():
         for i in range(menu.get_n_items())
     ]
     assert entries == [
+        ("_Favourites", "app.favourites"),
         ("_Preferences", "app.preferences"),
         ("_Report a Problem…", "app.report-problem"),
         ("_About Good Places", "app.about"),
@@ -1012,3 +1013,42 @@ def test_open_now_and_price_are_hidden_without_a_provider_that_gives_them(app, k
     finally:
         app.store.set_filters(FilterSettings())
         app.store.set_provider_enabled(provider.id, False)
+
+
+def test_a_favourite_the_category_hides_is_on_the_map_and_opens_its_place(app, counted):
+    from taberna.places import BoundingBox
+    from taberna.ui import filters
+    from taberna.ui.favourites_page import FavouritesPage
+
+    win, _boxes = counted
+    provider = app.providers[0]
+    win.present()
+    cafe = next(p for p in provider.search(BoundingBox(-90, -180, 90, 180), "cafe"))
+    app.favourites.add(cafe, provider.id, provider.favourite_fields)
+    try:
+        win.filter_page.category.set_selected(filters.CATEGORIES.index("restaurant"))
+        win.main_page.on_search(BoundingBox(48, 8, 49, 10))
+        _wait(lambda: win.main_page.map_view.pins.count() > 0)
+        pins = win.main_page.map_view.pins
+        assert cafe.id not in [p.id for p in win.results.places()]
+        assert [p.id for p in pins.favourite_places()] == [cafe.id]
+        # After the search its details came from the provider.
+        _wait(lambda: pins.favourite_places()[0].rating is not None)
+        pin = next(p for p in pins if getattr(p, "place", None) and p.place.id == cafe.id)
+        pin.button.emit("clicked")
+        pin.button.emit("clicked")
+        page = win.navigation.get_visible_page()
+        assert page.get_tag() == "place" and page.place.id == cafe.id
+        assert page.star.starred()
+        win.navigation.pop_to_page(win.main_page)
+        # The same place from the main menu's Favourites page.
+        app.lookup_action("favourites").activate(None)
+        favourites = win.navigation.get_visible_page()
+        assert isinstance(favourites, FavouritesPage) and favourites.state == "list"
+        assert [row.get_title() for row in favourites.rows] == [cafe.name]
+        favourites.rows[0].emit("activated")
+        assert win.navigation.get_visible_page().place == cafe
+    finally:
+        app.favourites.remove(provider.id, cafe.id)
+    assert win.main_page.map_view.pins.favourite_places() == []
+    assert win.favourites_page.state == "empty"

@@ -118,6 +118,14 @@ category moved from the bar to the Filters page):
   shown), raw rating and count, histogram if available, address, hours,
   distance, buttons "Open at <provider>", "Directions" (`geo:`) and
   "Open in Google Maps", favourite toggle.
+- **Favourites**: pushed page from **Favourites**, the first entry of
+  the main menu. One boxed list sorted by name: a star, the name, rating,
+  count and category or why details are missing, a chevron; the
+  providers' attribution above it; a banner with **Open Preferences**
+  when a key is missing. Empty: status page with the star icon, "No
+  Favourites", "Open a place and tap its star to keep it here". On the
+  map a favourite's pin shows a star (accent colour) before the rating,
+  also on its own pin when the filters hide it.
 - **Preferences**: provider and key, the place search server,
   confidence weight (once the score is shown), style.
 

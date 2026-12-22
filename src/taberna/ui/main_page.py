@@ -25,6 +25,7 @@ from taberna.ui.result_panel import ResultPanel
 from taberna.ui.results import ResultList
 
 MENU = (
+    ("_Favourites", "app.favourites"),
     ("_Preferences", "app.preferences"),
     ("_Report a Problem…", "app.report-problem"),
     (f"_About {NAME}", "app.about"),

@@ -114,6 +114,7 @@ class Favourites:
         # Set when an unreadable file could not be moved aside: writing
         # would replace the only copy, so every change fails instead.
         self._blocked = False
+        self._listeners: list[Callable[[], None]] = []
         self._load()
 
     def __len__(self) -> int:
@@ -125,6 +126,17 @@ class Favourites:
 
     def contains(self, provider_id: str, place_id: str) -> bool:
         return (provider_id, place_id) in self._entries
+
+    def get(self, provider_id: str, place_id: str) -> Favourite | None:
+        return self._entries.get((provider_id, place_id))
+
+    def connect(self, listener: Callable[[], None]) -> None:
+        """Call `listener` after every change that was saved."""
+        self._listeners.append(listener)
+
+    def disconnect(self, listener: Callable[[], None]) -> None:
+        if listener in self._listeners:
+            self._listeners.remove(listener)
 
     def add(self, place: Place, provider_id: str, fields: Iterable[str]) -> Favourite:
         """Star `place`; raises OSError when the file cannot be written, and then keeps nothing."""
@@ -231,3 +243,5 @@ class Favourites:
             raise
         self._newer = None
         self._entries = entries
+        for listener in self._listeners:
+            listener()

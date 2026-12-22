@@ -181,3 +181,11 @@ def test_restaurants_the_default_filters_keep_include_closed_ones(provider):
     shown = rank(provider.search(WORLD, "restaurant"), FilterSettings())
     assert {r.place.open_now for r in shown} == {True, False, None}
     assert None in {r.place.price for r in shown}
+
+
+def test_details_give_one_place_by_id(provider, places):
+    from taberna.places.provider import PlaceGone
+
+    assert provider.details(places[0].id) == places[0]
+    with pytest.raises(PlaceGone):
+        provider.details("fake-unknown")
