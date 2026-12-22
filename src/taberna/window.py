@@ -170,6 +170,8 @@ class Window(Adw.ApplicationWindow):
         """The favourites' pins and page after a change or new details."""
         keys = {entry.key for entry in self.app.favourites.entries()}
         self.main_page.map_view.pins.show_favourites(keys, self.favourite_places.pins())
+        # The list names only its own places' providers, and only after a search.
+        self.main_page.map_view.set_pin_attribution(self.favourite_places.attributions())
         self.favourites_page.refresh()
 
     def run_search(self, box: BoundingBox, category: str) -> None:

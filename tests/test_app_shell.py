@@ -1034,6 +1034,8 @@ def test_a_favourite_the_category_hides_is_on_the_map_and_opens_its_place(app, c
         assert [p.id for p in pins.favourite_places()] == [cafe.id]
         # After the search its details came from the provider.
         _wait(lambda: pins.favourite_places()[0].rating is not None)
+        # The provider's terms: the map names it too, not only the list.
+        assert win.main_page.map_view.pin_attribution.get_label() == provider.attribution
         pin = next(p for p in pins if getattr(p, "place", None) and p.place.id == cafe.id)
         pin.button.emit("clicked")
         pin.button.emit("clicked")
@@ -1052,3 +1054,4 @@ def test_a_favourite_the_category_hides_is_on_the_map_and_opens_its_place(app, c
         app.favourites.remove(provider.id, cafe.id)
     assert win.main_page.map_view.pins.favourite_places() == []
     assert win.favourites_page.state == "empty"
+    assert not win.main_page.map_view.pin_attribution.get_visible()

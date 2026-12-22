@@ -248,6 +248,24 @@ def test_a_provider_switched_off_while_the_first_answer_is_on_its_way_is_not_ask
     assert _notes(places).count("Keyed is switched off") == 2
 
 
+def test_a_place_a_search_finds_while_waiting_is_not_fetched(world, three):
+    places, _favourites, _sample, keyed, *_ = world
+    places.fetch_missing()
+    places.remember(keyed.id, three[1:])
+    _wait(lambda: all(s.complete for s in places.shown()) and not places._pending)
+    assert keyed.calls == [three[0].id]
+
+
+def test_the_attribution_names_only_providers_whose_data_is_shown(world):
+    places, favourites, sample, keyed, *_ = world
+    place = next(iter(world[6].values()))
+    _star(favourites, keyed, place)
+    _star(favourites, sample, place)
+    assert places.attributions() == ""
+    places.remember(sample.id, [place])
+    assert places.attributions() == sample.attribution
+
+
 def test_a_renewed_place_id_stays_the_favourites_id(world):
     places, favourites, _sample, keyed, _store, keys, by_id, _ = world
     keys.set(keyed.id, "sample-key")
@@ -353,6 +371,28 @@ def test_rows_stay_while_details_arrive_and_link_to_the_providers_page(page, wor
     link = row.link
     page.refresh()
     assert row.link is link
+
+
+def test_a_row_without_a_position_can_be_removed_with_undo(page, world, monkeypatch):
+    page, _ = page
+    _places, favourites, sample, keyed, _store, keys, by_id, _ = world
+    keys.clear(keyed.id)
+    place = next(iter(by_id.values()))
+    _star(favourites, sample, place)
+    # It has a page with a star: no second way to remove it.
+    assert not page.rows[0].remove_button.get_visible() and page.rows[0]._arrow.get_visible()
+    favourites.remove(sample.id, place.id)
+    _star(favourites, keyed, place)
+    (row,) = page.rows
+    assert row.remove_button.get_visible() and not row._arrow.get_visible()
+    assert row.remove_button.get_size_request() == (44, 44)
+    toasts = []
+    monkeypatch.setattr(page, "toasts", type("T", (), {"add_toast": staticmethod(toasts.append)}))
+    entry = favourites.get(keyed.id, place.id)
+    row.remove_button.emit("clicked")
+    assert page.state == "empty" and len(favourites) == 0
+    toasts[0].emit("button-clicked")
+    assert favourites.entries() == [entry]
 
 
 def test_a_tap_on_a_row_without_a_position_asks_again(page, world, three):

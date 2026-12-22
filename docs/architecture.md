@@ -515,7 +515,8 @@ not asked and needs no key), "… no longer knows this place", "Free …
 details of this month used up", "Its provider is no longer offered". A
 favourite keeps its row and pin while details arrive, so that a tap is
 not lost. A row without a known position asks again and toasts the
-reason instead of opening a page.
+reason instead of opening a page; it has a button that removes the
+favourite, with Undo, because the star is on the place page.
 
 `map/pins.py` gives a favourite's pin a star beside its rating (a
 symbol, not only a colour). Every favourite with a known position also
@@ -524,7 +525,9 @@ category hide; it is left out where a pin of the search already shows
 the place. Its own pins never enter the result list. A tap selects such
 a pin, a second tap opens its place page, like any pin. The window
 redraws them when `Favourites.connect` reports a change and when
-details arrive.
+details arrive, and names the providers of the shown details above the
+map's own attribution (`MapView.set_pin_attribution`): the list names
+only its own places' providers, and only after a search.
 
 # Data flow
 

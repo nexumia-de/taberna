@@ -166,6 +166,10 @@ class FavouritePlaces:
         """(provider id, place) of every favourite whose position is known."""
         return [(s.entry.provider, s.place) for s in self.shown() if s.place is not None]
 
+    def attributions(self) -> str:
+        """The attribution of every provider whose data the pins show."""
+        return " · ".join(dict.fromkeys(s.provider.attribution for s in self.shown() if s.complete and s.provider))
+
     def _shown(self, entry: Favourite, enabled: set[str]) -> Shown:
         provider = self.provider(entry.provider)
         place = self.place(entry)
@@ -278,7 +282,9 @@ class FavouritePlaces:
     def _ask_rest(self, rest: Sequence[Key], reason: str | None) -> None:
         """The favourites that waited for the first answer, which failed for `reason`."""
         self._pending.difference_update(rest)
-        rest = [key for key in rest if self.favourites.contains(*key)]
+        # A search may have found some of them, or the user removed them, meanwhile.
+        entries = [entry for key in rest if (entry := self.favourites.get(*key)) is not None]
+        rest = [entry.key for entry in entries if self.place(entry) is None]
         if not rest or not self._askable(rest[0][0], set(self.enabled())):
             return
         if reason in STOPS:

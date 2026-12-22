@@ -1,6 +1,7 @@
 """The Favourites page from the main menu: every favourite sorted by name
 (`ui/favourite_places.py` says what each can show); a row opens the
-place page. An empty list is a status page that says how to add one; a
+place page. One without a position has no page to open: its row offers
+to remove it, with Undo. An empty list is a status page that says how to add one; a
 banner asks for a missing key, and each row without details says why.
 """
 
@@ -9,7 +10,9 @@ from collections.abc import Callable
 from gi.repository import Adw, GLib, Gtk
 
 from taberna.places.place import Place
-from taberna.ui.favourite_places import FAILED_TEXT, FavouritePlaces, Shown, key_missing_text
+from taberna.store.favourites import Favourite
+from taberna.ui.favourite_button import REMOVE_TEXT, REMOVED_TEXT, SAVE_FAILED_TEXT
+from taberna.ui.favourite_places import FAILED_TEXT, LOADING_TEXT, FavouritePlaces, Shown, key_missing_text
 from taberna.ui.result_row import LinkButton, category_name, rating_text
 
 TITLE = "Favourites"
@@ -45,15 +48,29 @@ def key_banner_text(shown: list[Shown]) -> str | None:
 
 
 class FavouriteRow(Adw.ActionRow):
-    """One favourite; `on_open(shown)` is called when it is tapped."""
+    """One favourite; `on_open(shown)` is called when it is tapped,
+    `on_remove(shown)` by the button of a row that has no page to open."""
 
-    def __init__(self, shown: Shown, on_open: Callable[[Shown], None]) -> None:
+    def __init__(
+        self, shown: Shown, on_open: Callable[[Shown], None], on_remove: Callable[[Shown], None]
+    ) -> None:
         super().__init__(activatable=True)
         self.shown = shown
         self.link: Gtk.Button | None = None
         self.add_prefix(Gtk.Image(icon_name="starred-symbolic", accessible_role=Gtk.AccessibleRole.PRESENTATION))
         self._arrow = Gtk.Image(icon_name="go-next-symbolic", accessible_role=Gtk.AccessibleRole.PRESENTATION)
         self.add_suffix(self._arrow)
+        self.remove_button = Gtk.Button(
+            icon_name="user-trash-symbolic",
+            css_classes=["flat"],
+            valign=Gtk.Align.CENTER,
+            width_request=44,
+            height_request=44,
+            tooltip_text=REMOVE_TEXT,
+        )
+        self.remove_button.update_property([Gtk.AccessibleProperty.LABEL], [REMOVE_TEXT])
+        self.remove_button.connect("clicked", lambda _button: on_remove(self.shown))
+        self.add_suffix(self.remove_button)
         self.connect("activated", lambda _row: on_open(self.shown))
         self.update(shown)
 
@@ -70,6 +87,8 @@ class FavouriteRow(Adw.ActionRow):
             self.add_suffix(self.link)
             self.add_suffix(self._arrow)
         self.shown = shown
+        self._arrow.set_visible(shown.place is not None)
+        self.remove_button.set_visible(shown.place is None and shown.note != LOADING_TEXT)
         self.set_title(GLib.markup_escape_text(shown.title))
         self.set_subtitle(GLib.markup_escape_text(subtitle(shown)))
 
@@ -115,7 +134,7 @@ class FavouritesPage(Adw.NavigationPage):
             old = {row.shown.entry.key: row for row in self.rows}
             for row in self.rows:
                 self.group.remove(row)
-            self.rows = [old.get(s.entry.key) or FavouriteRow(s, self.open) for s in shown]
+            self.rows = [old.get(s.entry.key) or FavouriteRow(s, self.open, self.remove_favourite) for s in shown]
             for row in self.rows:
                 self.group.add(row)
         for row, s in zip(self.rows, shown, strict=True):
@@ -136,3 +155,21 @@ class FavouritesPage(Adw.NavigationPage):
             self.refresh()
             note = next((s.note for s in self.places.shown() if s.entry.key == shown.entry.key), None)
             self.toasts.add_toast(Adw.Toast(title=note or FAILED_TEXT, use_markup=False))
+
+    def remove_favourite(self, shown: Shown) -> None:
+        """At once, with Undo, like the star on the place page."""
+        try:
+            removed = self.places.favourites.remove(*shown.entry.key)
+        except OSError:
+            self.toasts.add_toast(Adw.Toast(title=SAVE_FAILED_TEXT))
+            return
+        if removed is not None:
+            toast = Adw.Toast(title=REMOVED_TEXT, button_label="Undo")
+            toast.connect("button-clicked", lambda _toast: self._undo(removed))
+            self.toasts.add_toast(toast)
+
+    def _undo(self, removed: Favourite) -> None:
+        try:
+            self.places.favourites.restore(removed)
+        except OSError:
+            self.toasts.add_toast(Adw.Toast(title=SAVE_FAILED_TEXT))

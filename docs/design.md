@@ -121,9 +121,9 @@ category moved from the bar to the Filters page):
 - **Favourites**: pushed page from **Favourites**, the first entry of
   the main menu. One boxed list sorted by name: a star, the name, rating,
   count and category with the provider's attribution below, or why
-  details are missing, the link to the provider's page, a chevron; a
-  banner with **Open Preferences**
-  when a key is missing. Empty: status page with the star icon, "No
+  details are missing, the link to the provider's page, a chevron;
+  without a position a remove button (Undo toast) instead of both; a
+  banner with **Open Preferences** when a key is missing. Empty: status page with the star icon, "No
   Favourites", "Open a place and tap its star to keep it here". On the
   map a favourite's pin shows a star (accent colour) before the rating,
   also on its own pin when the filters hide it.
