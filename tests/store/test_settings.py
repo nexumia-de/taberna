@@ -160,6 +160,27 @@ def test_an_empty_price_selection_opens_with_every_level(tmp_path):
     assert Store(path).filters().prices == {1, 2, 3, 4}
 
 
+def test_a_file_from_before_the_openstreetmap_switch_opens_with_it_on(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text('{"version": 1, "account": {"style": "dark", "trust": "low"}}')
+    store = Store(path)
+    assert store.osm_details()
+    assert (store.load().style, store.load().trust) == ("dark", "low")
+
+
+def test_the_openstreetmap_switch_survives_a_restart(tmp_path):
+    path = tmp_path / "settings.json"
+    Store(path).set_osm_details(False)
+    assert not Store(path).osm_details()
+
+
+@pytest.mark.parametrize("value", ['"no"', "null", "1"])
+def test_a_broken_openstreetmap_switch_sends_nothing(tmp_path, value):
+    path = tmp_path / "settings.json"
+    path.write_text(f'{{"version": 1, "account": {{"osm_details": {value}}}}}')
+    assert not Store(path).osm_details()
+
+
 def test_a_file_from_before_hide_hints_keeps_its_filters_and_hides_nothing(tmp_path):
     from taberna.rating.filters import FilterSettings, SortOrder
 

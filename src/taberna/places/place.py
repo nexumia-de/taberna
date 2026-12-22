@@ -46,6 +46,10 @@ class Place:
     `open_now` is the provider's answer at search time (None: unknown)
     and `price` its price level from 1 (cheap) to 4 (very expensive),
     None when unknown (docs/rating.md, "Open now and price").
+    `opening_hours` (text for people, one line per day or group of days),
+    `website` and `wheelchair` (text for people) are what the provider
+    says, None when it says nothing; the place page then looks them up in
+    OpenStreetMap (`places/overpass.py`).
 
     A place several providers know holds each provider's own place in
     `entries` and their combined rating, count and histogram in its own
@@ -65,6 +69,9 @@ class Place:
     histogram: tuple[int, int, int, int, int] | None = None
     open_now: bool | None = None
     price: int | None = None
+    opening_hours: str | None = None
+    website: str | None = None
+    wheelchair: str | None = None
     entries: tuple["Place", ...] = ()
 
     @property

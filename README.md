@@ -19,6 +19,9 @@ own order).
   the area searched, which goes to the rating provider, and for **Search
   Places**, which sends the typed text and the visible map area to
   OpenStreetMap's Nominatim server (or the one set in the Preferences).
+  Opening a place whose opening hours, website or wheelchair access the
+  provider lacks sends the place's position to `overpass-api.de`; a
+  switch in the Preferences turns that off.
 
 ## Tests
 

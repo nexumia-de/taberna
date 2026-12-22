@@ -10,10 +10,12 @@ link to its page, which then is not in the bottom bar.
 
 The score badge and the sentence that explains it appear only once
 `SCORE_SHOWN` (docs/decisions/score-hidden.md). A fact the provider did
-not give is left out, not shown empty.
+not give is left out, not shown empty; opening hours, website and
+wheelchair access may come from OpenStreetMap instead, as a group of
+their own at the end (`ui/osm_details.py`).
 """
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Iterable, Mapping
 
 from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
@@ -25,10 +27,11 @@ from taberna.rating.merged import rated_by
 from taberna.store.favourites import Favourites, Key
 from taberna.ui.favourite_button import FavouriteButton
 from taberna.ui.hints import HintGroup
-from taberna.ui.provider_links import LinkButton, link_title, open_failed_text
+from taberna.ui.provider_links import Launch, LinkButton, link_title, open_failed_text, website_button
 from taberna.ui.result_row import category_name, distance_text, rating_text, score_text
 
 DIRECTIONS_FAILED_TEXT = "No app for directions is installed"
+WEBSITE = "Website"
 
 
 def fact_rows(ranked: RankedPlace) -> list[tuple[str, str]]:
@@ -43,6 +46,12 @@ def fact_rows(ranked: RankedPlace) -> list[tuple[str, str]]:
         rows.append(("Category", category_name(place.category)))
     if place.address.strip():
         rows.append(("Address", place.address.strip()))
+    if place.opening_hours:
+        rows.append(("Opening Hours", place.opening_hours))
+    if place.website:
+        rows.append((WEBSITE, place.website))
+    if place.wheelchair:
+        rows.append(("Wheelchair Access", place.wheelchair))
     if ranked.distance is not None:
         rows.append(("Distance", distance_text(ranked.distance)))
     return rows
@@ -64,7 +73,7 @@ class ProviderRow(Adw.ActionRow):
     """What one provider says about a place several know, and its attribution;
     a tap opens its page of the place, like the link."""
 
-    def __init__(self, source: Place, attribution: str, launch: Callable[[Gtk.Button, str, str], None]) -> None:
+    def __init__(self, source: Place, attribution: str, launch: Launch) -> None:
         super().__init__(
             title=GLib.markup_escape_text(source.provider),
             subtitle=GLib.markup_escape_text(f"{rating_text(source)}\n{attribution}"),
@@ -93,7 +102,7 @@ class PlacePage(Adw.NavigationPage):
         super().__init__(title=place.name, tag="place")
         self.place = place
         self.directions_uri = geo_uri(place.position)
-        page = Adw.PreferencesPage()
+        page = self._content = Adw.PreferencesPage()
         # The provider's terms: its attribution wherever its data is shown;
         # with several, each provider's row has its own.
         self.facts = Adw.PreferencesGroup(
@@ -114,11 +123,13 @@ class PlacePage(Adw.NavigationPage):
         for title, value in fact_rows(ranked):
             row = Adw.ActionRow(title=title, subtitle=GLib.markup_escape_text(value), subtitle_selectable=True)
             row.add_css_class("property")
+            if title == WEBSITE:
+                row.add_suffix(website_button(value, self.launch))
             self.facts.add(row)
             self.rows.append(row)
         page.add(self.facts)
         self.provider_rows = [
-            ProviderRow(source, (attributions or {}).get(source.provider, source.provider), self._launch)
+            ProviderRow(source, (attributions or {}).get(source.provider, source.provider), self.launch)
             for source in place.entries
         ]
         if self.provider_rows:
@@ -150,12 +161,12 @@ class PlacePage(Adw.NavigationPage):
                 hexpand=True,
                 tooltip_text=link_title(place.provider),
             )
-            self.link_button.connect("clicked", self._launch, place.url, open_failed_text(place.provider))
+            self.link_button.connect("clicked", self.launch, place.url, open_failed_text(place.provider))
             bar.append(self.link_button)
         self.directions_button = Gtk.Button(
             label="Directions", height_request=44, hexpand=True, css_classes=["suggested-action"]
         )
-        self.directions_button.connect("clicked", self._launch, self.directions_uri, DIRECTIONS_FAILED_TEXT)
+        self.directions_button.connect("clicked", self.launch, self.directions_uri, DIRECTIONS_FAILED_TEXT)
         bar.append(self.directions_button)
         bar_clamp = Adw.Clamp(child=bar, maximum_size=480)
 
@@ -170,7 +181,12 @@ class PlacePage(Adw.NavigationPage):
         if self.score_badge is not None and ranked.score is not None:
             self.score_badge.set_label(score_text(ranked))
 
-    def _launch(self, button: Gtk.Button, uri: str, failed_text: str) -> None:
+    def add_group(self, group: Adw.PreferencesGroup) -> None:
+        """At the end, so that nothing on the page moves when it arrives late."""
+        self._content.add(group)
+
+    def launch(self, button: Gtk.Button, uri: str, failed_text: str) -> None:
+        """Open `uri` in another app; a toast says when that failed."""
         def finished(launcher: Gtk.UriLauncher, result: Gio.AsyncResult) -> None:
             try:
                 launcher.launch_finish(result)

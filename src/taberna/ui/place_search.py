@@ -13,6 +13,7 @@ from phosh_toolkit import tasks, widgets
 from taberna.places import nominatim
 from taberna.places.nominatim import FoundPlace
 from taberna.places.place import BoundingBox
+from taberna.ui.attribution import osm_attribution
 
 TITLE = "Search Places"
 log = logging.getLogger("taberna.place_search")
@@ -67,13 +68,7 @@ class PlaceSearchPage(Adw.NavigationPage):
 
         self.list = Gtk.ListBox(css_classes=["boxed-list"], selection_mode=Gtk.SelectionMode.NONE)
         self.list.connect("row-activated", lambda _list, row: self._on_choose(self.places[row.get_index()]))
-        self.attribution = Gtk.Label(
-            label=f'<a href="{nominatim.ATTRIBUTION_URI}">'
-            f"{GLib.markup_escape_text(nominatim.ATTRIBUTION)}</a>",
-            use_markup=True,
-            halign=Gtk.Align.END,
-            css_classes=["caption"],
-        )
+        self.attribution = osm_attribution()
         box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
             spacing=12,

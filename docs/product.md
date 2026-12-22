@@ -38,13 +38,14 @@ which has no ratings.
    distance and a link to the provider's page, to directions in
    another app (`geo:` URI) and to the place in Google Maps.
 6. Keeps favourites and the last filter settings locally.
+7. Adds opening hours, website and wheelchair access from OpenStreetMap
+   to a place page when the provider lacks them
+   ([data sources](data-sources.md#place-details-overpass)).
 
 # Later (not in the first release)
 
 - Several providers at once, matched to one place, with a combined
   score ([data sources](data-sources.md#several-providers)).
-- OpenStreetMap opening hours, website and wheelchair data for places a
-  provider lacks.
 
 # Not in scope
 

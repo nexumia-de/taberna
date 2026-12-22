@@ -21,8 +21,9 @@ def merged_place(entries: Sequence[Place]) -> Place:
 
     A single entry is returned as it is. Else the entry with the most
     ratings comes first and gives id, name, position, category and link,
-    whatever the order the providers answered in; address, opening state
-    and price are the first entry's that has one.
+    whatever the order the providers answered in; address, opening state,
+    price, opening hours, website and wheelchair access are the first
+    entry's that has one.
     """
     if len(entries) == 1:
         return entries[0]
@@ -36,6 +37,9 @@ def merged_place(entries: Sequence[Place]) -> Place:
         address=next((e.address for e in ordered if e.address.strip()), ""),
         open_now=next((e.open_now for e in ordered if e.open_now is not None), None),
         price=next((e.price for e in ordered if e.price is not None), None),
+        opening_hours=next((e.opening_hours for e in ordered if e.opening_hours), None),
+        website=next((e.website for e in ordered if e.website), None),
+        wheelchair=next((e.wheelchair for e in ordered if e.wheelchair), None),
         entries=ordered,
     )
 

@@ -85,6 +85,8 @@ def test_results_become_places_and_incomplete_ones_are_left_out():
     assert (first.open_now, first.price) == (True, 2)
     # Google leaves out currentOpeningHours and priceLevel when it does not know them.
     assert (second.open_now, second.price) == (None, None)
+    # The place page shows Google's own hours; only without them OpenStreetMap is asked.
+    assert (first.opening_hours, second.opening_hours) == ("Monday: 8:00 AM – 6:00 PM", None)
 
 
 def test_opening_hours_and_price_cost_no_more_than_the_rating():

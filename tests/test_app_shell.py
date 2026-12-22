@@ -217,6 +217,41 @@ def _row_titled(widget, title):
     return None
 
 
+def test_the_openstreetmap_switch_names_the_server_and_is_kept(tmp_path, keys):
+    from taberna.store.settings import Store
+    from taberna.ui import preferences
+
+    store = Store(tmp_path / "settings.json")
+    with mock.patch.object(Adw.PreferencesDialog, "present"):
+        dialog = preferences.present(None, store, [], keys)
+    row = _row_titled(dialog.get_visible_page(), "Details From OpenStreetMap")
+    assert row.get_active() and "overpass-api.de" in row.get_subtitle()
+    row.set_active(False)
+    assert not Store(tmp_path / "settings.json").osm_details()
+
+
+def test_opening_a_place_without_hours_shows_them_from_openstreetmap(app, keys):
+    from taberna.places import BoundingBox, FakeProvider
+    from taberna.window import Window
+
+    provider = FakeProvider()
+    places = {p.name: p for p in provider.search(BoundingBox(-90, -180, 90, 180), None)}
+    with mock.patch.object(app, "providers", [provider]), mock.patch.object(app, "keys", keys):
+        win = Window(app)
+        win.present()
+        win.open_place(places["Das Kleine Schnitzel"], provider.id)
+        page = win.navigation.get_visible_page()
+        _wait(lambda: _row_titled(page, "Opening Hours") is not None)
+        assert "Tue–Fri: 11:30–14:00, 17:30–22:00" in _row_titled(page, "Opening Hours").get_subtitle()
+        win.navigation.pop()
+        app.store.set_osm_details(False)
+        with mock.patch("taberna.ui.osm_details.tasks.run") as run:
+            win.open_place(places["Das Kleine Schnitzel"], provider.id)
+        run.assert_not_called()
+        app.store.set_osm_details(True)
+        win.destroy()
+
+
 def test_no_trust_row_while_the_score_is_hidden(tmp_path, keys):
     from taberna.rating import filters
     from taberna.store.settings import Store

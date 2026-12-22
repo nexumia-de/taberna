@@ -14,6 +14,17 @@ def entry(provider="A", rating=4.0, count=50, id="1", name="Café Rosa", latitud
     return Place(id, name, Position(latitude, 9.0), rating, count, "cafe", "", provider, "", **more)
 
 
+def test_hours_website_and_wheelchair_access_are_the_first_entrys_that_has_one():
+    a = entry("A", 4.8, 40, opening_hours="Every day: 10:00–18:00", wheelchair="Accessible")
+    b = entry("B", 4.2, 1200, "9", "Rosa", opening_hours="Open 24 hours", website="https://example.org")
+    place = merged_place([a, b])
+    assert (place.opening_hours, place.website, place.wheelchair) == (
+        "Open 24 hours",
+        "https://example.org",
+        "Accessible",
+    )
+
+
 def test_a_merged_place_has_the_combined_values_and_keeps_the_entries():
     a, b = entry("A", 4.8, 40), entry("B", 4.2, 1200, "9", "Rosa", open_now=True, price=2)
     a = replace(a, address="Marktplatz 1")

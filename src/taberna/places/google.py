@@ -179,7 +179,8 @@ def _place(row: dict, category: str | None) -> Place | None:
         return None
     rating = row.get("rating")
     # Without hours Google leaves currentOpeningHours out.
-    open_now = (row.get("currentOpeningHours") or {}).get("openNow")
+    hours = row.get("currentOpeningHours") or {}
+    open_now = hours.get("openNow")
     return Place(
         id=f"google:{row['id']}",
         name=name,
@@ -192,6 +193,8 @@ def _place(row: dict, category: str | None) -> Place | None:
         url=row.get("googleMapsUri", ""),
         open_now=open_now if isinstance(open_now, bool) else None,
         price=PRICE_LEVELS.get(row.get("priceLevel", "")),
+        # One line per day, part of the same field.
+        opening_hours="\n".join(hours.get("weekdayDescriptions") or []) or None,
     )
 
 

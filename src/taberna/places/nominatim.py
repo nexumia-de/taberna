@@ -18,6 +18,7 @@ from collections import OrderedDict
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
+from taberna.places.pacing import Cancelled, Pace
 from taberna.places.place import BoundingBox
 
 DEFAULT_SERVER = "https://nominatim.openstreetmap.org"
@@ -38,10 +39,6 @@ Transport = Callable[[str, dict[str, str], object], tuple[int, bytes]]
 
 class PlaceSearchError(Exception):
     """A search that found nothing because of a problem; the text is for the user."""
-
-
-class Cancelled(Exception):
-    pass
 
 
 @dataclass(frozen=True)
@@ -144,10 +141,8 @@ class Geocoder:
 
     def __init__(self, transport: Transport | None = None, clock=time.monotonic, sleep=time.sleep):
         self._transport = transport or _soup_transport
-        self._clock = clock
-        self._sleep = sleep
+        self._pace = Pace(MIN_INTERVAL, clock, sleep)
         self._lock = threading.Lock()
-        self._last: float | None = None
         self._cache: OrderedDict[str, list[FoundPlace]] = OrderedDict()
 
     def search(self, url: str, cancellable=None) -> list[FoundPlace]:
@@ -155,8 +150,7 @@ class Geocoder:
             if url in self._cache:
                 self._cache.move_to_end(url)
                 return self._cache[url]
-            self._wait(cancellable)
-            self._last = self._clock()
+            self._pace.wait(cancellable)
             try:
                 status, raw = self._transport(url, {"Accept": "application/json"}, cancellable)
             except Cancelled:
@@ -172,18 +166,6 @@ class Geocoder:
             while len(self._cache) > CACHE_SIZE:
                 self._cache.popitem(last=False)
             return places
-
-    def _wait(self, cancellable) -> None:
-        """Sleep until MIN_INTERVAL has passed since the last request."""
-        while self._last is not None:
-            if cancellable is not None and cancellable.is_cancelled():
-                raise Cancelled()
-            left = self._last + MIN_INTERVAL - self._clock()
-            if left <= 0:
-                return
-            self._sleep(min(left, 0.1))
-        if cancellable is not None and cancellable.is_cancelled():
-            raise Cancelled()
 
 
 def _soup_transport(url, headers, cancellable):
