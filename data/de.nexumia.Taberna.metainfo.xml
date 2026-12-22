@@ -35,14 +35,21 @@
   <screenshots>
     <screenshot type="default">
       <caption>OpenStreetMap map with its attribution</caption>
-      <image>https://github.com/nexumia-de/taberna/releases/download/v0.2.1/map-phone-light.png</image>
+      <image>https://github.com/nexumia-de/taberna/releases/download/v0.2.2/map-phone-light.png</image>
     </screenshot>
     <screenshot>
       <caption>OpenStreetMap map with its attribution</caption>
-      <image>https://github.com/nexumia-de/taberna/releases/download/v0.2.1/map-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/taberna/releases/download/v0.2.2/map-desktop-light.png</image>
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.2.2" date="2026-12-21">
+      <description>
+        <ul>
+          <li>Error messages on the map are short and plain, and a key Google does not accept is shown in a banner that leads to the Preferences.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.1" date="2026-12-17">
       <description>
         <ul>
