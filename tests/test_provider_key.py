@@ -212,6 +212,44 @@ def test_a_stored_key_shows_as_saved(provider, keys, toasts):
     assert group._remove.get_sensitive()
 
 
+def _shown(group):
+    return group._status.get_title(), group._status.get_subtitle()
+
+
+def test_a_key_the_keyring_did_not_take_says_for_this_session_only(keyring, keys, provider, toasts):
+    keyring.works = False
+    group = provider_key.ProviderKeyGroup(provider, keys, toasts.append)
+    _enter(group, KEY)
+    assert _shown(group) == ("Key works. Saved for this session only", provider_key.SESSION_ONLY_REASON)
+    assert group._icon.has_css_class("warning")
+    # Preferences opened again later.
+    again = provider_key.ProviderKeyGroup(provider, keys, toasts.append)
+    assert _shown(again) == ("Saved for this session only", provider_key.SESSION_ONLY_REASON)
+    assert again._icon.has_css_class("warning")
+    assert again._remove.get_sensitive()
+
+
+def test_an_unchecked_key_the_keyring_did_not_take_says_both(keyring, keys, toasts):
+    keyring.works = False
+    provider = FakeProvider(error=NetworkError("No connection."), requires_key=True)
+    group = provider_key.ProviderKeyGroup(provider, keys, toasts.append)
+    _enter(group, KEY)
+    assert group._status.get_title() == "Saved for this session only, not checked: No connection."
+
+
+def test_the_session_only_note_goes_with_the_key(keyring, keys, provider, toasts):
+    keyring.works = False
+    group = provider_key.ProviderKeyGroup(provider, keys, toasts.append)
+    _enter(group, KEY)
+    group._remove.emit("activated")
+    assert _shown(group) == ("No key yet.", "")
+    toasts[0].emit("button-clicked")
+    assert group._status.get_title() == "Saved for this session only"
+    keyring.works = True
+    _enter(group, KEY)
+    assert _shown(group) == ("Key works", "")
+
+
 def test_the_link_opens_the_providers_page(group, provider):
     with mock.patch.object(Gtk.UriLauncher, "launch") as launch:
         link = next(r for r in _all(group, Adw.ActionRow) if r.get_activatable())

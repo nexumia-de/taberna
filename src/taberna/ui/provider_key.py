@@ -13,6 +13,8 @@ from taberna.store.keys import ProviderKeys
 log = logging.getLogger("taberna.keys")
 
 OK, WARNING, ERROR = "success", "warning", "error"
+SESSION_ONLY = "Saved for this session only"
+SESSION_ONLY_REASON = "The system’s keyring did not accept the key, so it is gone when the app quits"
 _ICONS = {
     None: "dialog-password-symbolic",
     OK: "emblem-ok-symbolic",
@@ -69,10 +71,14 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
     def _show_stored(self) -> None:
         stored = self._keys.get(self._provider.id) is not None
         self._remove.set_sensitive(stored)
-        self._say("A key is saved." if stored else "No key yet.")
+        if stored and self._keys.session_only(self._provider.id):
+            self._say(SESSION_ONLY, WARNING, SESSION_ONLY_REASON)
+        else:
+            self._say("A key is saved." if stored else "No key yet.")
 
-    def _say(self, text: str, level: str | None = None) -> None:
+    def _say(self, text: str, level: str | None = None, detail: str = "") -> None:
         self._status.set_title(text)
+        self._status.set_subtitle(detail)
         for old in (OK, WARNING, ERROR, "dimmed"):
             self._icon.remove_css_class(old)
         self._icon.set_from_icon_name(_ICONS[level])
@@ -102,14 +108,20 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
         self._entry.set_sensitive(True)
         if error is None:
             self._keep(key)
-            self._say("Key works", OK)
+            if self._keys.session_only(self._provider.id):
+                self._say(f"Key works. {SESSION_ONLY}", WARNING, SESSION_ONLY_REASON)
+            else:
+                self._say("Key works", OK)
         elif isinstance(error, KeyRejected):
             self._say(redact(str(error), key) or "The provider did not accept the key.", ERROR)
         elif isinstance(error, ProviderError):
             # Quota or network: the key may be fine, so keep it.
             self._keep(key)
             reason = redact(str(error), key) or "The provider could not be reached."
-            self._say(f"Key saved, but not checked: {reason}", WARNING)
+            if self._keys.session_only(self._provider.id):
+                self._say(f"{SESSION_ONLY}, not checked: {reason}", WARNING, SESSION_ONLY_REASON)
+            else:
+                self._say(f"Key saved, but not checked: {reason}", WARNING)
         else:
             log.warning("key check of %s failed: %s", self._provider.id, type(error).__name__)
             self._say("The key could not be checked.", ERROR)
