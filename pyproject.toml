@@ -3,6 +3,6 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", ".phosh-toolkit/lib"]
-# PyGObject's own call on Python 3.14; a full run raises hundreds of
-# thousands of them would hide a warning from the app.
+# PyGObject's own call on Python 3.14. A full run raises it hundreds of
+# thousands of times, which would hide a warning from the app.
 filterwarnings = ["ignore:'asyncio.get_event_loop_policy' is deprecated:DeprecationWarning:gi.events"]
