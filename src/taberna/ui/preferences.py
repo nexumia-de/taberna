@@ -24,15 +24,19 @@ TRUST_TEXTS = {
 }
 
 
+class PreferencesDialog(Adw.PreferencesDialog):
+    """Of the app's package, so that closing.Closer frees it once closed."""
+
+
 def present(
     parent,
     store: Store,
     providers: Sequence[Provider],
     keys: ProviderKeys,
     on_trust: Callable[[Trust], None] | None = None,
-) -> Adw.PreferencesDialog:
+) -> PreferencesDialog:
     """`on_trust(trust)` after the trust in few ratings changed and was stored."""
-    dialog = Adw.PreferencesDialog()
+    dialog = PreferencesDialog()
     page = Adw.PreferencesPage()
     enabled = set(store.load().providers)
     focus = None

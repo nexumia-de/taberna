@@ -11,6 +11,7 @@ have their own pins, which the filters do not hide.
 """
 
 from gi.repository import Adw, Gio
+from phosh_toolkit import closing
 
 from taberna import NAME
 from taberna.places.place import BoundingBox
@@ -50,6 +51,8 @@ class Window(Adw.ApplicationWindow):
         self.main_page = MainPage()
         self.navigation.add(self.main_page)
         self.set_content(self.navigation)
+        # Closed pages and dialogs are freed (docs/architecture.md, "Closed pages").
+        closing.Closer("taberna").follow(self, self.navigation)
         wide = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(result_panel.WIDE))
         wide.add_setter(self.main_page.panel.view, "layout-name", result_panel.SIDEBAR)
         self.add_breakpoint(wide)
@@ -60,17 +63,18 @@ class Window(Adw.ApplicationWindow):
         self._error_shown = False
         self.search = Search(app.store, self._on_result)
         self.osm_lookup = OsmLookup(app.store.osm_details)
-        self.place_search = PlaceSearchPage(
+        # The three pages in closing.keep() are held here and shown again.
+        self.place_search = closing.keep(PlaceSearchPage(
             nominatim.Geocoder(),
             lambda: nominatim.server_url(app.store.load().place_search_server),
             self.main_page.map_view.visible_box,
             self.go_to_place,
-        )
+        ))
         action = Gio.SimpleAction.new("search-places", None)
         action.connect("activate", lambda *_: self.show_page(self.place_search))
         self.add_action(action)
         stored = app.store.load()
-        self.filter_page = FilterPage(app.store.filters(), stored.category)
+        self.filter_page = closing.keep(FilterPage(app.store.filters(), stored.category))
         self.filter_page.on_change = self.apply_filters
         self.filter_page.on_category = app.store.set_category
         action = Gio.SimpleAction.new("filters", None)
@@ -92,7 +96,7 @@ class Window(Adw.ApplicationWindow):
             lambda: app.store.load().providers,
             self.show_favourites,
         )
-        self.favourites_page = FavouritesPage(self.favourite_places, self.open_place)
+        self.favourites_page = closing.keep(FavouritesPage(self.favourite_places, self.open_place))
         action = Gio.SimpleAction.new("favourites", None)
         action.connect("activate", lambda *_: self.show_page(self.favourites_page))
         self.add_action(action)

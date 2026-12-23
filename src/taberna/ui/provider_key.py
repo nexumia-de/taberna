@@ -6,6 +6,7 @@ from collections.abc import Callable
 from gi.repository import Adw, Gtk
 from phosh_toolkit import tasks
 from phosh_toolkit.redact import redact
+from phosh_toolkit.widgets import weakly
 
 from taberna.places.provider import KeyRejected, Provider, ProviderError
 from taberna.store.keys import ProviderKeys
@@ -24,7 +25,10 @@ _ICONS = {
 
 
 class ProviderKeyGroup(Adw.PreferencesGroup):
-    """Key row, link to the provider's page for getting a key, status and Remove."""
+    """Key row, link to the provider's page for getting a key, status and Remove.
+
+    Its rows call it weakly, or it would hold itself and the closed dialog.
+    A key check holds it until the key is saved, also after the dialog closed."""
 
     def __init__(self, provider: Provider, keys: ProviderKeys, toast: Callable[[Adw.Toast], None]):
         super().__init__(title=f"{provider.name} Key", description=provider.key_help.text)
@@ -33,12 +37,12 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
         self._toast = toast
 
         self._entry = Adw.PasswordEntryRow(title="Key", show_apply_button=True)
-        self._entry.connect("apply", self._on_apply)
+        self._entry.connect("apply", weakly(self._on_apply))
         self.add(self._entry)
 
         self.link = link = Adw.ActionRow(title=provider.key_help.link_label, activatable=True)
         link.add_suffix(Gtk.Image(icon_name="adw-external-link-symbolic"))
-        link.connect("activated", self._on_link)
+        link.connect("activated", weakly(self._on_link))
         self.add(link)
 
         self._status = Adw.ActionRow(title="")
@@ -49,7 +53,7 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
         # Not Adw.ButtonRow (libadwaita 1.6): written when CI had 1.5.
         self._remove = Adw.ActionRow(title="Remove Key", activatable=True)
         self._remove.add_css_class("error")
-        self._remove.connect("activated", self._on_remove)
+        self._remove.connect("activated", weakly(self._on_remove))
         self.add(self._remove)
 
         # Until the keyring answers (a locked one waits for its unlock
@@ -140,10 +144,10 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
         self._remove.set_sensitive(False)
         self._say("No key yet.")
         toast = Adw.Toast(title="Key removed", button_label="Undo")
-        toast.connect("button-clicked", lambda *_: self._undo(key))
+        toast.connect("button-clicked", weakly(self._undo), key)
         self._toast(toast)
 
-    def _undo(self, key: str) -> None:
+    def _undo(self, _toast: Adw.Toast, key: str) -> None:
         # A key saved since the removal stays.
         if self._keys.get(self._provider.id) is None:
             self._keys.set(self._provider.id, key)

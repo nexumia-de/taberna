@@ -5,6 +5,7 @@ place's website and to the place in Google Maps."""
 from collections.abc import Callable
 
 from gi.repository import Gtk
+from phosh_toolkit.widgets import weakly
 
 from taberna.places.place import Place
 
@@ -95,7 +96,8 @@ class LinkMenu(Gtk.MenuButton):
                 css_classes=["flat"],
                 height_request=44,
             )
-            button.connect("clicked", self._on_clicked, url, failed_text)
+            # Weakly: the menu holds the button, which would hold the menu.
+            button.connect("clicked", weakly(self._on_clicked), url, failed_text)
             box.append(button)
             self.buttons.append(button)
         self.set_popover(Gtk.Popover(child=box))

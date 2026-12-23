@@ -15,6 +15,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Pango", "1.0")
 gi.require_version("Shumate", "1.0")
 from gi.repository import GObject, Gtk, Pango, Shumate  # noqa: E402
+from phosh_toolkit.widgets import weakly  # noqa: E402
 
 from taberna.places.place import Place, unique  # noqa: E402
 
@@ -64,11 +65,16 @@ class Pin(Shumate.Marker):
             height_request=TOUCH_SIZE,
             tooltip_text=place.name,
         )
-        self.button.connect("clicked", lambda _: on_tap(self))
         super().__init__(child=self.button)
+        self._on_tap = on_tap
+        # Weakly, or a pin of an earlier search would hold itself.
+        self.button.connect("clicked", weakly(self._on_clicked))
         self.set_location(place.position.latitude, place.position.longitude)
         self._selected = False
         self.show_selected(False)
+
+    def _on_clicked(self, _button: Gtk.Button) -> None:
+        self._on_tap(self)
 
     def set_favourite(self, favourite: bool) -> None:
         if favourite != self.favourite:
