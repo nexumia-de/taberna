@@ -61,12 +61,11 @@ fi
 # The packages are a layer of a local image: Docker keeps it, so only the
 # first run on a host waits for apt.
 echo "check: preparing the image (first run: about a minute)"
-# apt-install.sh calls sudo up to toolkit v0.18.0; the image has none.
 image=$(docker build --quiet --file - "$toolkit/scripts" <<EOF
 FROM $base
 SHELL ["bash", "-euo", "pipefail", "-c"]
 COPY apt-install.sh /tmp/
-RUN sudo() { "\$@"; }; export -f sudo; /tmp/apt-install.sh ${packages[*]}
+RUN /tmp/apt-install.sh ${packages[*]}
 EOF
 )
 

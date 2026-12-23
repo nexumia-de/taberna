@@ -42,7 +42,7 @@ def app(tmp_path_factory):
         yield application
 
 
-@pytest.mark.parametrize("name", ["preferences", "report-problem", "about", "filters", "favourites"])
+@pytest.mark.parametrize("name", ["preferences", "report-problem", "about", "filters", "favourites", "whats-new"])
 def test_action_exists(app, name):
     assert app.lookup_action(name) is not None
 
@@ -76,6 +76,7 @@ def test_main_menu_entries():
         ("_Favourites", "app.favourites"),
         ("_Preferences", "app.preferences"),
         ("_Report a Problem…", "app.report-problem"),
+        ("_What's New", "app.whats-new"),
         ("_About Good Places", "app.about"),
     ]
 
@@ -94,6 +95,30 @@ def test_window_has_one_navigation_view_with_the_main_page(app):
     assert isinstance(win.navigation, Adw.NavigationView)
     assert win.navigation.find_page("main") is not None
     assert win.get_size_request() == (360, 294)
+
+
+def test_an_update_gives_one_toast_and_the_next_start_none(app):
+    """A start of the app: its actions are made, then it is activated."""
+    from phosh_toolkit.settings import app_dir
+
+    state = app_dir("data", taberna.APP_ID) / "whats-new.json"
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps({"account": {"version": "0.0.1", "entries": []}}))
+    with mock.patch.object(Adw.ToastOverlay, "add_toast") as add_toast:
+        app._add_actions()
+        app.activate()
+        # A second launch only brings the running app to the front.
+        app.activate()
+        (call,) = add_toast.call_args_list
+        toast = call.args[0]
+        assert toast.get_title().startswith("Updated to ")
+        assert toast.get_action_name() == "app.whats-new"
+        assert json.loads(state.read_text())["account"]["version"] != "0.0.1"
+
+        add_toast.reset_mock()
+        app._add_actions()
+        app.activate()
+        add_toast.assert_not_called()
 
 
 def _wait(condition, seconds=5):

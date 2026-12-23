@@ -28,6 +28,7 @@ MENU = (
     ("_Favourites", "app.favourites"),
     ("_Preferences", "app.preferences"),
     ("_Report a Problem…", "app.report-problem"),
+    ("_What's New", "app.whats-new"),
     (f"_About {NAME}", "app.about"),
 )
 SEARCH_LABEL = "Search Here"
