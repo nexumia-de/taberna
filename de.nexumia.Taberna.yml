@@ -45,5 +45,6 @@ modules:
         skip:
           - .git
           - .flatpak-builder
+          - .phosh-toolkit
           - build-dir
           - repo

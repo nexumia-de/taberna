@@ -6,7 +6,8 @@ okf_version: "0.2"
 
 Good Places (code name Taberna): find well-rated restaurants and shops
 on a map. [OKF v0.2](https://github.com/GoogleCloudPlatform/knowledge-catalog/blob/main/okf/SPEC.md)
-bundle; shared knowledge is in phosh-toolkit's `docs/`. Changes:
+bundle; shared knowledge is in phosh-toolkit's `docs/`. Changes: one
+file per entry in [log.d/](log.d/), entries until 2026-12-22 in
 [log.md](log.md).
 
 # What to build
@@ -21,7 +22,7 @@ bundle; shared knowledge is in phosh-toolkit's `docs/`. Changes:
 
 # Project
 
-* [Dependencies](dependencies.md) - Modules in the Flatpak and their licences.
+* [Dependencies](dependencies.md) - Modules in the Flatpak and their licences; the check command and its container.
 * [Open questions](open-questions.md) - The owner's answers before and during M1, and what is still theirs to do.
 
 # Decisions

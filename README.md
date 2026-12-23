@@ -26,15 +26,17 @@ own order).
 
 ## Tests
 
-Install `python3-pytest`, `python3-gi`, `gir1.2-gtk-4.0`,
-`gir1.2-adw-1`, `gir1.2-soup-3.0`, `gir1.2-shumate-1.0`, `dbus`, `xvfb` and `xauth` (Ubuntu
-24.04). The tests import `phosh_toolkit` from a checkout of
-[phosh-toolkit](https://github.com/nexumia-de/phosh-toolkit) next to this
-repository (`../phosh-toolkit`), at the commit the manifest pins. Then run
-the tests headless, as CI does (job `test`, required to merge):
+```sh
+scripts/check.sh
+```
+
+It runs what CI's `test` job runs (required to merge): the metadata
+checks and the tests, headless, in a container, so the host needs only
+Docker and Git ([details](docs/dependencies.md#the-check-command)).
+Arguments go to pytest, for a narrow run while working:
 
 ```sh
-dbus-run-session -- xvfb-run -a /usr/bin/python3 -m pytest
+scripts/check.sh tests/test_osm_details.py -k markup
 ```
 
 ## Support

@@ -14,7 +14,7 @@ try:
 except ValueError:
     pytest.skip("GTK or libadwaita typelibs missing", allow_module_level=True)
 
-from gi.repository import Adw, GLib  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from taberna.places import BoundingBox, FakeProvider  # noqa: E402
 from taberna.places.fake import recorded_osm_answer  # noqa: E402
@@ -159,13 +159,23 @@ def test_a_page_covered_during_the_lookup_looks_it_up_when_it_is_back(requests):
         assert run.call_count == 2
 
 
+def _shown_texts(widget):
+    texts = [widget.get_text()] if isinstance(widget, Gtk.Label) else []
+    child = widget.get_first_child()
+    while child is not None:
+        texts += _shown_texts(child)
+        child = child.get_next_sibling()
+    return texts
+
+
 def test_markup_in_a_value_is_shown_as_text(requests):
     body = (
         '{"elements": [{"type": "node", "id": 1, "lat": 48.50893, "lon": 9.05283, "tags": '
         '{"amenity": "bar", "name": "Das Kleine Schnitzel", "opening_hours": "<b>late</b> & long"}}]}'
     )
     (group,) = _look_up(SCHNITZEL, requests, (200, body.encode())).groups
-    assert group.rows[0].get_subtitle() == "<b>late</b> & long"
+    # What the label shows: get_subtitle() gives the text or the markup, depending on libadwaita.
+    assert "<b>late</b> & long" in _shown_texts(group.rows[0])
 
 
 def test_the_worker_brings_the_group_to_the_open_page():

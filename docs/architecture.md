@@ -97,7 +97,7 @@ src/taberna/
     favourites.py        favourites: versioned JSON in the user data dir, written atomically
     settings.py          the app's settings: JSON store of phosh_toolkit.settings (style, providers, category, searches, place search server)
     usage.py             searches per provider and month (free allowance)
-tests/                   pytest, run by the `test` job (README: Tests)
+tests/                   pytest, run by scripts/check.sh (README: Tests)
   rating/                unit tests for every formula
   store/                 stored settings round trip, favourites file, provider keys with a fake keyring
   places/                provider client against recorded responses
@@ -299,7 +299,7 @@ button when no provider is switched on ("Switch on a rating provider to
 search.") or a switched-on provider has no key ("Add your own <provider>
 key to look up ratings."), and hides it once nothing is missing; the
 window checks again when the Preferences close. The group is built with libadwaita 1.5 widgets only (written
-when CI ran Ubuntu 24.04; it now runs Debian trixie with 1.7). Keys are kept per provider id.
+when CI ran Ubuntu 24.04; it now runs Ubuntu 26.04 with 1.9). Keys are kept per provider id.
 
 # Map
 
@@ -341,8 +341,8 @@ counts from the end of libshumate's idle callback: slow frames hold that
 callback up, and looks counted in frames were used up before it ran
 (issue #93). The Flatpak no longer needs it, but it stays: the tests run
 with the distribution's libshumate, which still has the fault, and so may
-a system the app is installed on without Flatpak. It can go when Debian's
-libshumate in the `test` job ([dependencies](dependencies.md)) is 1.7.1
+a system the app is installed on without Flatpak. It can go when the
+libshumate the tests run with ([dependencies](dependencies.md)) is 1.7.1
 or newer.
 
 # Place search
