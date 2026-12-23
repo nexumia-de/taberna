@@ -17,8 +17,8 @@ generated: { by: claude-code/2.1.330, at: 2026-12-01T01:30:00Z }
 
 `phosh-toolkit` provides `feedback` (Report a Problem) and `release_notes`
 ("What's New" in the About dialog); its licence text is installed to
-`/app/share/licenses/de.nexumia.Taberna/phosh-toolkit/`. The `test` job
-reads the commit from the manifest and checks out the same one, so the
+`/app/share/licenses/de.nexumia.Taberna/phosh-toolkit/`. `scripts/check.sh`
+reads the commit from the manifest and fetches the same one, so the
 update check's manifest bump also moves the tests. `feedback` fills in the
 issue forms in `.github/ISSUE_TEMPLATE/` (`bug.yml`: `what`, `version`,
 `device`; `feature.yml`: `problem`).
@@ -37,15 +37,32 @@ AGPL-3.0-or-later (licence texts read from the libshumate 1.7.0 tarball:
 the runtime.
 
 Development only, not in the Flatpak: `gir1.2-shumate-1.0` for the tests
-(the tests run against the distribution's libshumate, the Flatpak has 1.7.1), `python3-pytest` 8.3.5-2 (MIT)
-from Debian 13 (trixie), pinned in the `test` job in
-`.github/workflows/tests.yml`. The job runs in the `debian:trixie`
-container, pinned by digest, because the bottom sheet of the result list
-needs libadwaita 1.6 and Ubuntu 24.04 has 1.5; trixie has 1.7. No bot
-updates the pin or the digest: the version in Debian's release pocket
-never changes. To move the digest, take `docker-content-digest` of
-`https://registry-1.docker.io/v2/library/debian/manifests/trixie` (as for
-the checker image in phosh-toolkit's dependency updates).
+(they run against the distribution's libshumate, the Flatpak has 1.7.1)
+and `python3-pytest` 9.0.2-4 (MIT), both from Ubuntu 26.04.
 
 Runtime: `org.gnome.Platform` 51 (GTK4, libadwaita, PyGObject,
 libportal).
+
+# The check command
+
+`scripts/check.sh` is what the `test` job runs and what to run before
+every push ([why](https://github.com/nexumia-de/phosh-toolkit/blob/main/docs/check-command.md)).
+It fetches phosh-toolkit at the manifest's commit into `.phosh-toolkit/`
+(ignored by Git), installs the packages into a local Docker image and
+runs the metadata checks and the tests in it. Docker keeps the image, so
+only the first run on a host waits for apt.
+
+- **Why a container:** the bottom sheet of the result list needs
+  libadwaita 1.6; the CI runners and cloud hosts are Ubuntu 24.04 with
+  1.5. The container has 1.9.
+- **Why Ubuntu 26.04** and not Debian trixie, which the job used until
+  2026-12-23: the cloud environment blocks `deb.debian.org` and allows
+  `archive.ubuntu.com`, so only this image gives a session and CI the
+  same result.
+- **Docker on a cloud host** is installed but not running; the script
+  then stops and names the command that starts it.
+- **Pins:** the image by digest and pytest by version, both only in the
+  script. No bot updates them: the version in Ubuntu's release pocket
+  never changes. To move the digest, take `docker-content-digest` of
+  `https://registry-1.docker.io/v2/library/ubuntu/manifests/26.04` (as
+  for the checker image in phosh-toolkit's dependency updates).

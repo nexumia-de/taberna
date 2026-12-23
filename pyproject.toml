@@ -1,5 +1,5 @@
 # Only tool configuration; the app is built and installed with Flatpak.
-# phosh_toolkit comes from the sibling checkout; CI puts it on PYTHONPATH.
+# phosh_toolkit is the pinned commit that scripts/check.sh fetches.
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "../phosh-toolkit/lib"]
+pythonpath = ["src", ".phosh-toolkit/lib"]

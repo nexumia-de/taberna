@@ -4,3 +4,4 @@ repo/
 __pycache__/
 *.flatpak
 .pytest_cache/
+/.phosh-toolkit/
