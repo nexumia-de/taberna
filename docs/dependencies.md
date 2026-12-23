@@ -12,11 +12,13 @@ generated: { by: claude-code/2.1.330, at: 2026-12-01T01:30:00Z }
 |---|---|---|---|
 | `libshumate` | 1.7.1 | LGPL-2.1-or-later | from `toolkit/flatpak/libshumate.yml` (the toolkit's update check) |
 | `protobuf-c` | 1.5.2 | BSD-2-Clause | from `toolkit/flatpak/libshumate.yml` (nested module) |
-| `phosh-toolkit` | v0.17.0 | GPL-3.0-or-later | `x-checker-data` (git tag) |
+| `phosh-toolkit` | v0.21.0 | GPL-3.0-or-later | `x-checker-data` (git tag) |
 | `taberna` | this repository | AGPL-3.0-or-later | – |
 
-`phosh-toolkit` provides `feedback` (Report a Problem) and `release_notes`
-("What's New" in the About dialog); its licence text is installed to
+`phosh-toolkit` provides `feedback` (Report a Problem), `release_notes`
+("What's New" in the About dialog) and `whats_new` (the toast
+and dialog [after an update](architecture.md#after-an-update)); its
+licence text is installed to
 `/app/share/licenses/de.nexumia.Taberna/phosh-toolkit/`. `scripts/check.sh`
 reads the commit from the manifest and fetches the same one, so the
 update check's manifest bump also moves the tests. `feedback` fills in the
@@ -29,7 +31,7 @@ issue forms in `.github/ISSUE_TEMPLATE/` (`bug.yml`: `what`, `version`,
 `toolkit/flatpak/libshumate.yml`, which installs their licence texts to
 `/app/share/licenses/de.nexumia.Taberna/libshumate/` and `…/protobuf-c/`.
 `toolkit/` is a git submodule of phosh-toolkit at the commit the
-`phosh-toolkit` module pins (v0.17.0): when the module moves to a new tag,
+`phosh-toolkit` module pins (v0.21.0): when the module moves to a new tag,
 move the submodule in the same pull request
 (`git -C toolkit checkout <tag>`). Both modules are compatible with
 AGPL-3.0-or-later (licence texts read from the libshumate 1.7.0 tarball:

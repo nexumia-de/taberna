@@ -6,7 +6,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
 
-from phosh_toolkit import feedback, http, style  # noqa: E402
+from phosh_toolkit import feedback, http, style, whats_new  # noqa: E402
 from taberna import APP_ID, NAME, REPO, USER_AGENT, VERSION_LABEL  # noqa: E402
 from taberna.places.registry import available_providers  # noqa: E402
 from taberna.store.favourites import Favourites  # noqa: E402
@@ -44,6 +44,7 @@ class Application(Adw.Application):
     def do_activate(self) -> None:
         window = self.props.active_window or Window(self)
         window.present()
+        self.whats_new.announce(window.main_page.toasts.add_toast)
 
     def _apply_style(self) -> None:
         style.apply(self.store.load().style)
@@ -64,6 +65,7 @@ class Application(Adw.Application):
         feedback.install(
             self, repo=REPO, app_name=NAME, version=VERSION_LABEL, client=http.Client(USER_AGENT)
         )
+        self.whats_new = whats_new.install(self, source=about.SOURCE_METAINFO)
 
     def _on_preferences(self, *_) -> None:
         dialog = preferences.present(

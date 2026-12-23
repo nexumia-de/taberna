@@ -29,7 +29,7 @@ the list with the files (issue #64).
 src/taberna/
   __main__.py            entry point
   config.py.in           APP_ID and BUILD_LABEL, written by meson
-  application.py         Adw.Application, actions (preferences, about, report-problem), style sheet, Ctrl+F
+  application.py         Adw.Application, actions (preferences, about, report-problem, whats-new), style sheet, Ctrl+F
   fetch.py               one blocking HTTP request with the app's user agent (providers, place search, place details)
   window.py              main window: one AdwNavigationView with the main page; runs the searches, opens places
   map/
@@ -668,6 +668,18 @@ details arrive, and names the providers of the shown details above the
 map's own attribution (`MapView.set_pin_attribution`): the list names
 only its own places' providers, and only after a search.
 
+# After an update
+
+Issue #123, [`whats_new`](https://github.com/nexumia-de/phosh-toolkit/blob/main/docs/shared-connection.md#after-an-update-whats_new)
+of phosh-toolkit. `Application` installs `app.whats-new` at startup and
+calls `announce()` after presenting the window. The first start after an
+update that brought a feature shows one toast on the main page ("Updated
+to 0.3" with **What's New**); **What's New** in the main menu opens the
+same dialog at any time. The notes come from the metainfo, like those in
+the About dialog; the last version is kept in `whats-new.json` in the
+app's data directory (`$XDG_DATA_HOME/de.nexumia.Taberna/`). The first
+version with this knows no earlier one and shows no toast.
+
 # Data flow
 
 1. A tap on **Search Here** → `places.search` cancels the previous
@@ -723,5 +735,5 @@ order ([decision](decisions/score-hidden.md)). Tests run against it
 # Shared code
 
 From phosh-toolkit: `location`, `style`, `feedback`,
-`release_notes`. A provider client or the rating maths moves to the
+`release_notes`, `whats_new`. A provider client or the rating maths moves to the
 toolkit only if a second app needs it.

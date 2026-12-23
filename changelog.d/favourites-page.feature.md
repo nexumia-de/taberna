@@ -1,1 +1,1 @@
-Favourites in the main menu lists your starred places by name, and they keep a star pin on the map even when the filters hide them.
+Favourites in the main menu lists your starred places, and star pins show them on the map.
