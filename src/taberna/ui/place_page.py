@@ -20,6 +20,7 @@ from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime
 
 from gi.repository import Adw, Gio, GLib, Gtk, Pango
+from phosh_toolkit import closing
 
 from taberna.places.geo_uri import geo_uri
 from taberna.places.google_maps_url import google_maps_url
@@ -277,7 +278,7 @@ class PlacePage(Adw.NavigationPage):
                 if not (
                     error.matches(Gtk.DialogError.quark(), Gtk.DialogError.DISMISSED)
                     or error.matches(Gio.io_error_quark(), Gio.IOErrorEnum.CANCELLED)
-                ):
+                ) and not closing.closed(self):
                     self.toasts.add_toast(Adw.Toast(title=failed_text))
 
         Gtk.UriLauncher(uri=uri).launch(button.get_root(), None, finished)

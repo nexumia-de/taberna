@@ -8,6 +8,7 @@ banner asks for a missing key, and each row without details says why.
 from collections.abc import Callable
 
 from gi.repository import Adw, GLib, Gtk
+from phosh_toolkit.widgets import weakly
 
 from taberna.places.place import Place
 from taberna.store.favourites import Favourite
@@ -70,10 +71,15 @@ class FavouriteRow(Adw.ActionRow):
             tooltip_text=REMOVE_TEXT,
         )
         self.remove_button.update_property([Gtk.AccessibleProperty.LABEL], [REMOVE_TEXT])
-        self.remove_button.connect("clicked", lambda _button: on_remove(self.shown))
+        self._on_remove = on_remove
+        # Weakly, or a removed row would hold itself.
+        self.remove_button.connect("clicked", weakly(self._on_remove_clicked))
         self.add_suffix(self.remove_button)
         self.connect("activated", lambda _row: on_open(self.shown))
         self.update(shown)
+
+    def _on_remove_clicked(self, _button: Gtk.Button) -> None:
+        self._on_remove(self.shown)
 
     def update(self, shown: Shown) -> None:
         """New facts of the same favourite."""

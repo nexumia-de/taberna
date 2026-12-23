@@ -680,6 +680,32 @@ the About dialog; the last version is kept in `whats-new.json` in the
 app's data directory (`$XDG_DATA_HOME/de.nexumia.Taberna/`). The first
 version with this knows no earlier one and shows no toast.
 
+# Closed pages
+
+`Window` follows its navigation view and its dialogs with phosh-toolkit's
+`closing.Closer`, which empties a page or dialog once it is closed;
+otherwise its buttons' handlers would keep it until the app quits
+([why](https://github.com/nexumia-de/phosh-toolkit/blob/main/docs/closed-pages.md)).
+What follows from it:
+
+- The place search, the filters and the favourites are pages the window
+  holds and shows again: each is wrapped in `closing.keep()`.
+- Preferences is a class of its own (`PreferencesDialog`), because the
+  closer empties only the app's classes.
+- Late answers to a place page (the OpenStreetMap details, a link that
+  could not be opened) ask `closing.closed(page)` first. The minute timer
+  of the opening state stops when the page leaves the screen.
+- A key check that is still running when Preferences closes saves the key
+  all the same: it holds its `ProviderKeyGroup`, not the dialog's content,
+  so no `waiting` is needed.
+- Widgets whose own children call them connect with `widgets.weakly()`,
+  after `super().__init__()`: `LinkMenu`, `ProviderKeyGroup`, `Pin` and
+  `FavouriteRow`. Without it the pins of every earlier search stayed too.
+
+`tests/test_closed_pages_ui.py` opens and closes each of them and then
+looks for what is left, with GObject's `weak_ref()`. Python's `weakref` is
+no proof: PyGObject 3.56 drops the Python object of a widget still shown.
+
 # Data flow
 
 1. A tap on **Search Here** → `places.search` cancels the previous
@@ -735,5 +761,5 @@ order ([decision](decisions/score-hidden.md)). Tests run against it
 # Shared code
 
 From phosh-toolkit: `location`, `style`, `feedback`,
-`release_notes`, `whats_new`. A provider client or the rating maths moves to the
+`release_notes`, `whats_new`, `closing`, `widgets.weakly`. A provider client or the rating maths moves to the
 toolkit only if a second app needs it.

@@ -12,7 +12,7 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from gi.repository import Adw, Gio, GLib
-from phosh_toolkit import tasks
+from phosh_toolkit import closing, tasks
 
 from taberna.places import overpass
 from taberna.places.overpass import OsmDetails, Overpass, Transport
@@ -91,7 +91,7 @@ class OsmLookup:
 
         def done(details: OsmDetails | None, cancellable: Gio.Cancellable) -> None:
             nonlocal running, ended
-            if cancellable.is_cancelled():
+            if cancellable.is_cancelled() or closing.closed(page):
                 return
             running, ended = None, True
             left = wanted(page.place, details) if details is not None else None

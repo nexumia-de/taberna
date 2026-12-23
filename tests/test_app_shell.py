@@ -24,24 +24,6 @@ import taberna  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 
 
-@pytest.fixture(scope="module")
-def app(tmp_path_factory):
-    # The token never reaches the host's keyring in tests, and startup
-    # reads no settings file of the host.
-    with pytest.MonkeyPatch.context() as mp:
-        mp.setenv("PHOSH_TOOLKIT_TEST_KEYRING", "memory")
-        mp.setenv("XDG_CONFIG_HOME", str(tmp_path_factory.mktemp("config")))
-        mp.setenv("XDG_DATA_HOME", str(tmp_path_factory.mktemp("data")))
-        from taberna.application import Application
-
-        application = Application()
-        # Registering runs startup (actions, Adw init) as in the real app.
-        # One instance per module: its D-Bus object stays exported.
-        application.set_flags(application.get_flags() | Gio.ApplicationFlags.NON_UNIQUE)
-        assert application.register(None)
-        yield application
-
-
 @pytest.mark.parametrize("name", ["preferences", "report-problem", "about", "filters", "favourites", "whats-new"])
 def test_action_exists(app, name):
     assert app.lookup_action(name) is not None

@@ -12,7 +12,7 @@ generated: { by: claude-code/2.1.330, at: 2026-12-01T01:30:00Z }
 |---|---|---|---|
 | `libshumate` | 1.7.1 | LGPL-2.1-or-later | from `toolkit/flatpak/libshumate.yml` (the toolkit's update check) |
 | `protobuf-c` | 1.5.2 | BSD-2-Clause | from `toolkit/flatpak/libshumate.yml` (nested module) |
-| `phosh-toolkit` | v0.21.0 | GPL-3.0-or-later | `x-checker-data` (git tag) |
+| `phosh-toolkit` | v0.23.0 | GPL-3.0-or-later | `x-checker-data` (git tag) |
 | `taberna` | this repository | AGPL-3.0-or-later | – |
 
 `phosh-toolkit` provides `feedback` (Report a Problem), `release_notes`
@@ -31,7 +31,7 @@ issue forms in `.github/ISSUE_TEMPLATE/` (`bug.yml`: `what`, `version`,
 `toolkit/flatpak/libshumate.yml`, which installs their licence texts to
 `/app/share/licenses/de.nexumia.Taberna/libshumate/` and `…/protobuf-c/`.
 `toolkit/` is a git submodule of phosh-toolkit at the commit the
-`phosh-toolkit` module pins (v0.21.0): when the module moves to a new tag,
+`phosh-toolkit` module pins (v0.23.0): when the module moves to a new tag,
 move the submodule in the same pull request
 (`git -C toolkit checkout <tag>`). Both modules are compatible with
 AGPL-3.0-or-later (licence texts read from the libshumate 1.7.0 tarball:
