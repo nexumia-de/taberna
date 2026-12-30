@@ -1,7 +1,7 @@
 ---
 type: Concept
 title: Data sources
-description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map; the Nominatim place search and its usage policy (read 2026-12-22); the Overpass lookup of place details; the hosts the app talks to. Google, Foursquare and TomTom were checked on 2026-12-01 (provider terms check), Tripadvisor Terra on 2026-12-03 (below); Yelp is not yet.
+description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map; the Nominatim place search and its usage policy (read 2026-12-22); the Overpass lookup of place details and its usage policy (read 2026-12-30); the hosts the app talks to. Google, Foursquare and TomTom were checked on 2026-12-01 (provider terms check), Tripadvisor Terra on 2026-12-03 (below); Yelp is not yet.
 tags: [data, api, terms, ratings]
 generated: { by: claude-code/2.1.330, at: 2026-12-17T12:00:00Z }
 sources:
@@ -64,10 +64,10 @@ sources:
     title: OSMF, Nominatim Usage Policy (aka Geocoding Policy) (read 2026-12-22)
   - id: overpass-commons
     resource: https://dev.overpass-api.de/overpass-doc/en/preface/commons.html
-    title: Overpass API User's Manual, The Commons (web search result of 2026-12-22, page not opened)
+    title: Overpass API User's Manual, Commons (read 2026-12-30)
   - id: overpass-wiki
     resource: https://wiki.openstreetmap.org/wiki/Overpass_API
-    title: OpenStreetMap Wiki, Overpass API, public instances (web search result of 2026-12-22, page not opened)
+    title: OpenStreetMap Wiki, Overpass API, public instances (read 2026-12-30, revision 3137810)
 ---
 
 The map is OpenStreetMap; ratings must come from elsewhere. Only
@@ -398,26 +398,43 @@ at `https://overpass-api.de/api/interpreter` for named objects within
   own location. The switch **Details From OpenStreetMap** in the
   Preferences (on by default) names the server and turns it off.
 
-The usage policy. **Its pages could not be opened** in the cloud
-environment (hosts below), so the rules are in the words of a web search
-result of 2026-12-22, not quoted; #111 replaces them with quotes and
-tries the live server.
+**The usage policy speaks against this use.** Both pages were read on
+2026-12-30 (#111). The wiki says of the main instance, the one the app
+asks:
 
-| Policy (not a quote) | The app |
+> This server is for use by the OSM community only. You may use it for
+> one-off manual queries and for running regular scripts to help with QA
+> of OpenStreetMap. […] Usage in websites and apps that only use
+> OpenStreetMap data (as opposed to editing/maintaining OSM data) is
+> strongly discouraged. Be aware that response times of the server are
+> very long and do not allow direct user interaction.[^overpass-wiki]
+
+The manual names as "problematic behaviour": "Setting up an app for more
+than just OSM mappers and relying on the public instances as
+backend."[^overpass-commons] Few and small queries do not change that;
+#130 decides what replaces this server or whether the lookup stays on by
+default. The other rules:
+
+| Policy (quote) | The app |
 |---|---|
-| At most about 10,000 requests and 1 GB of downloads a day[^overpass-commons][^overpass-wiki] | one small query per opened page, never for a list; one at a time and a second apart; the last 50 answers stay in memory for the session |
-| An app counts with the requests of all its users[^overpass-wiki] | nothing is asked when no value is missing; if the app ever has many users, it needs an own server (`SERVER` in `places/overpass.py`) |
-| A User-Agent or Referer that identifies the app[^overpass-wiki] | `taberna.USER_AGENT` through `taberna/fetch.py`: app, version and repository, no personal data |
-| Refusals (HTTP 403, 406, 429, 504) | no request for the next minute (this project's choice) |
+| "users are expected to send a maximum of about 10000 requests per day and keep their download volume below about 1 GB per day"[^overpass-commons] | one small query per opened page, never for a list, none when no value is missing; one at a time and a second apart; the last 50 answers stay in memory for the session |
+| "Requests usually are assigned by taking the IP address as the user."[^overpass-commons] | the limits count per user's connection, not for the app as a whole |
+| "Requests that are denied due to the rate limit are answered with the HTTP status code 429"; those denied for lack of resources "with an HTTP status code 504"[^overpass-commons] | no request for the next minute after these, or after 403 or 406 (this project's choice) |
+| User agent: neither page has a rule for this server | `taberna.USER_AGENT` through `taberna/fetch.py` all the same: app, version and repository, no personal data |
 
 A failure shows nothing; the log gets the status only, never the place.
 The sample providers answer from `places/fake-overpass.json` (invented
 objects in the format of a real answer), so nobody asks OpenStreetMap
 about places that do not exist. `TABERNA_OVERPASS_URL` replaces the
-server for tests. The app was not yet run against the live server (#111).
+server for tests.
 
-[^overpass-commons]: Overpass API User's Manual, The Commons (web search result of 2026-12-22, page not opened).
-[^overpass-wiki]: OpenStreetMap Wiki, Overpass API (web search result of 2026-12-22, page not opened).
+**Not checked: the live server.** On 2026-12-30 the cloud environment
+allowed `overpass-api.de`, but every connection was cut after about 5
+seconds, before TLS was set up; the cause is not known. No query reached
+the server, so the form of a real answer and its time are open (#130).
+
+[^overpass-commons]: Overpass API User's Manual, Commons (read 2026-12-30).
+[^overpass-wiki]: OpenStreetMap Wiki, Overpass API, public instances (read 2026-12-30, revision 3137810).
 
 # Hosts
 
@@ -433,8 +450,9 @@ allow to check it live:
 | `api.github.com` | Report a Problem, only when the user sends a report |
 
 To read the policies: `dev.overpass-api.de`, `wiki.openstreetmap.org`
-and `operations.osmfoundation.org`. On 2026-12-22 these and
-`overpass-api.de` were blocked in the cloud environment.
+and `operations.osmfoundation.org`. On 2026-12-30 the cloud environment
+allowed the first two; `overpass-api.de` was allowed but
+[not reachable](#place-details-overpass).
 
 # Rules for any provider
 
