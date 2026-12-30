@@ -5,8 +5,8 @@ One query for the named shops and restaurants within 50 m of the place,
 only when its page opens and the provider lacks one of the three
 (`ui/osm_details.py`). The object is chosen with the rules that match
 places across providers (`matching.py`); without a match there is
-nothing to show. The usage policy of the public server and how the app
-keeps it: docs/data-sources.md, "Place details (Overpass)".
+nothing to show. The usage policy of the public server, which discourages
+such use (#130): docs/data-sources.md, "Place details (Overpass)".
 """
 
 import json
