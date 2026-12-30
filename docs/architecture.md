@@ -563,6 +563,8 @@ complete without it. Search results and favourites are never looked up.
 
 - The switch is `osm_details` in `settings.json` (`Store.osm_details`): a
   file from before has it on; a value that is not `true` sends nothing.
+  The server and why it is this one:
+  [decision](decisions/osm-details-server.md).
 - A provider with `osm_transport` (the sample providers) answers from
   recorded data instead of the server.
 - Query, choice of the object, policy and licence:

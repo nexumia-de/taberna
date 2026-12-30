@@ -150,7 +150,7 @@ category moved from the bar to the Filters page):
   map a favourite's pin shows a star (accent colour) before the rating,
   also on its own pin when the filters hide it.
 - **Preferences**: provider and key, the place search server, the switch
-  "Details From OpenStreetMap" (names the server it asks), confidence weight (once the score is shown), style.
+  "Details From OpenStreetMap" (names the server it asks and links to its operator), confidence weight (once the score is shown), style.
 
 Desktop width (from 700 sp): `AdwBreakpoint` shows the list as a 360 px
 sidebar beside the map instead of the bottom sheet.
