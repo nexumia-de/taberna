@@ -1,0 +1,2 @@
+* **Fix**: issue #118: the result list shows the date of an old opening state from the next day on, and list and place page check the time at once when the window becomes active or visible again; both use `MinuteCheck` ([architecture](../architecture.md#opening-state-and-time)).
+* **Finding**: phoc 0.38 turns `is-active` off behind a lock surface and on again after it, but never sets `suspended`; the phone itself is not checked ([architecture](../architecture.md#opening-state-and-time)).

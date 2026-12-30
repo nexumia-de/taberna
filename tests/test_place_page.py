@@ -116,17 +116,17 @@ def test_the_minute_timer_runs_only_while_the_page_is_on_screen():
     window.present()
     try:
         box.append(unknown)
-        assert unknown.get_mapped() and not unknown._stale_timer
-        assert not page._stale_timer
+        assert unknown.get_mapped() and not unknown.minute_check.running
+        assert not page.minute_check.running
         box.append(page)
-        assert page.get_mapped() and page._stale_timer
+        assert page.get_mapped() and page.minute_check.running
         box.set_visible(False)
-        assert not page.get_mapped() and not page._stale_timer
+        assert not page.get_mapped() and not page.minute_check.running
         # Back on screen after the answer turned old: said at once.
         now[0] += timedelta(minutes=20)
         assert page.status_row.get_subtitle() == "Closed now"
         box.set_visible(True)
-        assert page.status_row.get_subtitle() == "Closed as of 14:05" and page._stale_timer
+        assert page.status_row.get_subtitle() == "Closed as of 14:05" and page.minute_check.running
     finally:
         window.destroy()
 

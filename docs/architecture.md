@@ -85,6 +85,7 @@ src/taberna/
     key_request.py       what a search still needs: a provider switched on, a key
     filters.py           FilterPage: category, minimum rating and count, sort, hiding places with hints, Reset with Undo
     hints.py             suspicion hints in words: HintIcon for a row, HintGroup for the place page
+    minute_check.py      MinuteCheck: keeps the opening state right while it is on screen (list and place page)
     place_page.py        PlacePage: facts without the missing ones, attribution; star, "Open at …" and "Directions" in the bottom bar
     favourite_button.py  the star: add or remove a favourite, Undo toast
     favourite_places.py  what each favourite shows; its details from the last search or fetched by id, in memory only
@@ -461,8 +462,9 @@ switched-on provider has `offers_open_now` or `offers_price`, and a
 hidden one does not apply or count (`filters.effective`). **Hide Places
 With Hints** (off) hides every place with a
 [suspicion hint](rating.md#suspicion-hints). Each row's
-answer keeps its fetch time; a minute timer on the wall clock adds it to
-the row once the answer is 15 minutes old (`ResultList.refresh_hours`).
+answer keeps its fetch time; the row says it once the answer is 15
+minutes old, from the next day on with the date
+(`ResultList.refresh_hours`, called by [`MinuteCheck`](#opening-state-and-time)).
 
 - Stored as `min_rating`, `min_count`, `min_score`, `sort`, `open_now`,
   `prices` and `hide_hints` beside the other settings; a file without
@@ -508,11 +510,9 @@ the row. The window passes the time: `ResultList.fetched` (the time the
 row uses) for a place of the search, else `FavouritePlaces.fetched`, the
 oldest answer behind a favourite the search lacks. Favourites keep their
 answers as long as the app runs, so an answer from an earlier day also
-says its date: "Open as of 21 Dec, 14:05" (`as_of_text`). While the page
-is on screen a minute timer checks the wall clock
-(`PlacePage.refresh_hours`), so an open page does not keep saying "now",
-nor a bare time after midnight. The list's timer stops once every row
-shows its time; its rows get the date when they are next updated.
+says its date: "Open as of 21 Dec, 14:05" (`as_of_text`). An open page
+does not keep saying "now", nor a bare time after midnight
+(`PlacePage.refresh_hours`, called by [`MinuteCheck`](#opening-state-and-time)).
 
 A place with [suspicion hints](rating.md#suspicion-hints) gets a second
 group, **About These Ratings**, with one row per hint (`HintGroup`,
@@ -680,6 +680,28 @@ the About dialog; the last version is kept in `whats-new.json` in the
 app's data directory (`$XDG_DATA_HOME/de.nexumia.Taberna/`). The first
 version with this knows no earlier one and shows no toast.
 
+# Opening state and time
+
+`MinuteCheck` (`ui/minute_check.py`) keeps "Open now" and "Open as of
+14:05" right in the result list and on the place page. It compares with
+the wall clock:
+
+- every minute while the widget is mapped, the window is not
+  `Gtk.Window:suspended` and an answer has opening hours;
+- at once when the widget is mapped, and on `notify::is-active` and
+  `notify::suspended` of the window. GLib's timers do not count while the
+  device is suspended, so after unlocking the next tick can be almost a
+  minute away.
+
+Checked on 2026-12-30 with phoc 0.38.0 (Ubuntu 24.04, headless) and a
+stand-in for the lock screen, a layer surface over everything that takes
+the keyboard: the window's `is-active` turns false when it appears and
+true when it goes. That phoc never set `suspended`, neither behind the
+lock screen nor behind another app, so with it the minute timer goes on
+there; a window that is only inactive keeps it on purpose, because on the
+desktop it can still be seen. Not checked: the phone itself (phoc 0.59,
+Phosh's own lock screen, a real suspend).
+
 # Closed pages
 
 `Window` follows its navigation view and its dialogs with phosh-toolkit's
@@ -693,8 +715,9 @@ What follows from it:
 - Preferences is a class of its own (`PreferencesDialog`), because the
   closer empties only the app's classes.
 - Late answers to a place page (the OpenStreetMap details, a link that
-  could not be opened) ask `closing.closed(page)` first. The minute timer
-  of the opening state stops when the page leaves the screen.
+  could not be opened) ask `closing.closed(page)` first. `MinuteCheck`
+  stops its timer and leaves the window's signals when the page leaves
+  the screen.
 - A key check that is still running when Preferences closes saves the key
   all the same: it holds its `ProviderKeyGroup`, not the dialog's content,
   so no `waiting` is needed.

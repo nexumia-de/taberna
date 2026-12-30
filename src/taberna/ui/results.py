@@ -12,15 +12,15 @@ Preferences); `shown(group_id)` gives the
 pins the same places in the same order. Selecting is two-way: a row asks `on_select(place)`,
 and `select(place)` (from the pins) marks and scrolls to its row.
 Once an answer is older than `STALE_AFTER`, its rows say when it came
-("Open as of 14:05"); a minute timer checks the wall clock, so this also
-holds after a suspend.
+("Open as of 14:05"), from the next day on with the date; `MinuteCheck`
+keeps that right while the list is on screen.
 """
 
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 
-from gi.repository import Adw, GLib, GObject, Gtk
+from gi.repository import Adw, GObject, Gtk
 
 from taberna.places.place import Place, Position, unique
 from taberna.places.provider import Provider
@@ -28,6 +28,7 @@ from taberna.rating.bayes import Trust
 from taberna.rating.filters import FilterSettings, RankedPlace, rank
 from taberna.rating.hints import place_hints
 from taberna.rating.shares import median_share
+from taberna.ui.minute_check import MinuteCheck
 from taberna.ui.result_groups import Answer, ResultGroup, combinable
 from taberna.ui.result_row import ResultRow, as_of_text, rating_text, status_text
 
@@ -79,7 +80,7 @@ class ResultList(Adw.Bin):
         self._trust = Trust.MEDIUM
         # The wall clock; tests replace it.
         self.clock: Callable[[], datetime] = datetime.now
-        self._stale_timer = 0
+        self.minute_check = MinuteCheck(self, self.refresh_hours)
         self._running = False
         self._problem: Problem | None = None
         # A provider answered this search, even if with no places.
@@ -235,8 +236,7 @@ class ResultList(Adw.Bin):
             self._fill(section, rank(section.places, self._filters, self._origin, self._trust.factor))
             self.box.append(section.widget)
             self._sections[group_id] = section
-            if section.hours and not self._stale_timer:
-                self._stale_timer = GLib.timeout_add_seconds(60, self._on_stale_tick)
+            self.minute_check.now()
             if section.rows or not self._running:
                 self._set_state(self._list_state())
                 return group_id
@@ -309,24 +309,17 @@ class ResultList(Adw.Bin):
 
     def refresh_hours(self) -> bool:
         """Add the fetch time to the rows of answers older than
-        `STALE_AFTER`; True while an answer with hours may still turn stale."""
-        waiting = False
+        `STALE_AFTER`, and its date from the next day on; False when no
+        answer has hours."""
         for section in self._sections.values():
             as_of = self._as_of(section)
-            waiting = waiting or (section.hours and as_of is None)
             for row in section.rows:
                 if row.status != status_text(row.place, row.hours, row.price, as_of):
                     row.update(row.ranked, as_of)
-        return waiting
+        return any(section.hours for section in self._sections.values())
 
     def _as_of(self, section: ResultGroup) -> str | None:
         return as_of_text(section.fetched, self.clock())
-
-    def _on_stale_tick(self) -> bool:
-        if self.refresh_hours():
-            return GLib.SOURCE_CONTINUE
-        self._stale_timer = 0
-        return GLib.SOURCE_REMOVE
 
     def _rerank(self) -> None:
         for section in self._sections.values():
