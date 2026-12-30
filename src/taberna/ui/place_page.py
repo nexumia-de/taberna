@@ -31,6 +31,7 @@ from taberna.rating.merged import rated_by
 from taberna.store.favourites import Favourites, Key
 from taberna.ui.favourite_button import FavouriteButton
 from taberna.ui.hints import HintGroup
+from taberna.ui.minute_check import MinuteCheck
 from taberna.ui.provider_links import (
     GOOGLE_MAPS,
     GOOGLE_MAPS_TITLE,
@@ -134,7 +135,6 @@ class PlacePage(Adw.NavigationPage):
         self.place = place
         self._fetched = fetched
         self._clock = clock
-        self._stale_timer = 0
         self.status_row: Adw.ActionRow | None = None
         self.directions_uri = geo_uri(place.position)
         page = self._content = Adw.PreferencesPage()
@@ -221,9 +221,7 @@ class PlacePage(Adw.NavigationPage):
         view.add_top_bar(header)
         view.add_bottom_bar(bar_clamp)
         self.set_child(view)
-        # Only while the page is on screen; back on it, the time is checked at once.
-        self.connect("map", self._start_stale_timer)
-        self.connect("unmap", self._stop_stale_timer)
+        self.minute_check = MinuteCheck(self, self.refresh_hours)
 
     def _bar_link(self, title: str, url: str, failed_text: str) -> Gtk.Button:
         button = Gtk.Button(
@@ -245,19 +243,6 @@ class PlacePage(Adw.NavigationPage):
             return False
         self.status_row.set_subtitle(GLib.markup_escape_text(hours_text(self.place.open_now, self._as_of())))
         return True
-
-    def _start_stale_timer(self, _page: Gtk.Widget) -> None:
-        if self.refresh_hours() and not self._stale_timer:
-            self._stale_timer = GLib.timeout_add_seconds(60, self._on_stale_tick)
-
-    def _stop_stale_timer(self, _page: Gtk.Widget) -> None:
-        if self._stale_timer:
-            GLib.source_remove(self._stale_timer)
-            self._stale_timer = 0
-
-    def _on_stale_tick(self) -> bool:
-        self.refresh_hours()
-        return GLib.SOURCE_CONTINUE
 
     def set_ranked(self, ranked: RankedPlace) -> None:
         """A new score for this place, e.g. after Trust in Few Ratings changed.

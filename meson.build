@@ -45,6 +45,7 @@ python.install_sources(
   'src/taberna/ui/hints.py',
   'src/taberna/ui/key_request.py',
   'src/taberna/ui/main_page.py',
+  'src/taberna/ui/minute_check.py',
   'src/taberna/ui/osm_details.py',
   'src/taberna/ui/place_page.py',
   'src/taberna/ui/place_search.py',

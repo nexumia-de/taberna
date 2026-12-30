@@ -345,12 +345,46 @@ def test_after_15_minutes_a_row_says_when_open_now_was_fetched(results):
     assert results.refresh_hours() is True
     assert row.status == "Closed now"
     now[0] += timedelta(seconds=1)
-    assert results.refresh_hours() is False
+    # Still to be checked: tomorrow the time needs its date.
+    assert results.refresh_hours() is True
     assert row.status == "Closed as of 14:05"
     assert "Closed as of 14:05" in row.get_subtitle()
     # Rows made again after a filter change keep the time.
     results.set_filters(FilterSettings(min_rating=None, min_count=None, min_score=None))
     assert results.rows()[0].status == "Closed as of 14:05"
+
+
+def test_a_list_left_open_overnight_says_the_date(results):
+    """Issue #118: the ticks alone, nothing else updates the rows."""
+    import dataclasses
+    from datetime import datetime
+
+    from taberna.ui import minute_check
+
+    ticks = []
+    now = [datetime(2026, 12, 21, 20, 0)]
+    results.clock = lambda: now[0]
+    window = Gtk.Window(child=results)
+    window.present()
+    try:
+        with mock.patch.object(
+            minute_check.GLib, "timeout_add_seconds", lambda _seconds, tick: ticks.append(tick) or 1
+        ), mock.patch.object(minute_check.GLib, "source_remove"):
+            results.show(Provider(hours=True), [dataclasses.replace(_place("x"), open_now=True)])
+            (tick,) = ticks
+            (row,) = results.rows()
+            now[0] = datetime(2026, 12, 21, 23, 59)
+            assert tick() is True
+            assert row.status == "Open as of 20:00"
+            now[0] = datetime(2026, 12, 22, 0, 0)
+            assert tick() is True
+            assert row.status == "Open as of 21 Dec, 20:00"
+            # The next search clears the list: nothing left to check.
+            results.begin()
+            assert tick() is False
+            assert not results.minute_check.running
+    finally:
+        window.destroy()
 
 
 def test_an_answer_from_an_earlier_day_says_its_date():
