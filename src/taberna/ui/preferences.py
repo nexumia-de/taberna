@@ -7,7 +7,7 @@ from collections.abc import Callable, Sequence
 from gi.repository import Adw, GObject, Gtk
 from phosh_toolkit.style import style_row
 
-from taberna.places import nominatim
+from taberna.places import nominatim, overpass
 from taberna.places.provider import Provider
 from taberna.rating import filters
 from taberna.rating.bayes import Trust
@@ -117,11 +117,15 @@ def place_search_group(store: Store, add_toast) -> Adw.PreferencesGroup:
 
 def place_details_group(store: Store) -> Adw.PreferencesGroup:
     """The switch for the lookup of `ui/osm_details.py`, and what it sends where."""
-    group = Adw.PreferencesGroup(title="Place Details")
+    group = Adw.PreferencesGroup(
+        title="Place Details",
+        description=f'The server is run by <a href="{overpass.OPERATOR_URL}">{overpass.OPERATOR}</a>, '
+        "not by OpenStreetMap",
+    )
     row = Adw.SwitchRow(
         title="Details From OpenStreetMap",
         subtitle="Opening hours, website and wheelchair access the rating provider lacks. "
-        "Opening a place sends its position to overpass-api.de.",
+        f"Opening a place sends its position to {overpass.SERVER_HOST}.",
         active=store.osm_details(),
     )
     row.connect("notify::active", lambda row, _pspec: store.set_osm_details(row.get_active()))

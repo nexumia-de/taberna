@@ -174,6 +174,19 @@ def test_the_openstreetmap_switch_survives_a_restart(tmp_path):
     assert not Store(path).osm_details()
 
 
+@pytest.mark.parametrize("stored", [True, False])
+def test_the_openstreetmap_switch_of_v0_3_0_stays_as_it_was(tmp_path, stored):
+    """v0.3.0 asked another server (#130); who switched it off keeps it off."""
+    import json
+
+    path = tmp_path / "settings.json"
+    path.write_text(json.dumps({"version": 1, "account": {"style": "dark", "osm_details": stored}}))
+    store = Store(path)
+    assert store.osm_details() is stored
+    store.set_style("light")
+    assert Store(path).osm_details() is stored
+
+
 @pytest.mark.parametrize("value", ['"no"', "null", "1"])
 def test_a_broken_openstreetmap_switch_sends_nothing(tmp_path, value):
     path = tmp_path / "settings.json"

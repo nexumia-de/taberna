@@ -107,7 +107,8 @@ def test_the_query_asks_for_named_objects_within_50_metres_of_the_place_only(mon
     server = Server()
     client(server)[0].details(SCHNITZEL)
     ((url, _headers, text),) = server.requests
-    assert url == "https://overpass-api.de/api/interpreter"
+    # Not overpass-api.de, whose policy discourages such apps (#130).
+    assert url == "https://overpass.private.coffee/api/interpreter"
     assert "nwr(around:50,48.508930,9.052830)[\"name\"]" in text
     assert text.startswith("[out:json][timeout:10];") and text.endswith("out center;")
     # The position is all that leaves the device: no name, no rating.

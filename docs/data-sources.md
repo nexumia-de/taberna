@@ -370,7 +370,7 @@ address.
 
 Issue #43. When a place page opens and the provider gave no opening
 hours, no website or no wheelchair access, the app asks the Overpass API
-at `https://overpass-api.de/api/interpreter` for named objects within
+at `https://overpass.private.coffee/api/interpreter` for named objects within
 50 m of the place (`places/overpass.py`):
 
 ```
@@ -396,11 +396,32 @@ at `https://overpass-api.de/api/interpreter` for named objects within
   openstreetmap.org. Nothing is stored on disk.
 - **Privacy**: the request holds the place's position, no name, rating or
   own location. The switch **Details From OpenStreetMap** in the
-  Preferences (on by default) names the server and turns it off.
+  Preferences (on by default) names the server, links to its operator and
+  turns it off.
 
-**The usage policy speaks against this use.** Both pages were read on
-2026-12-30 (#111). The wiki says of the main instance, the one the app
-asks:
+**The server** is Private.coffee's
+([decision](decisions/osm-details-server.md), issue #130). Its operators
+say in the wiki's list of public instances, read on 2026-12-30:
+
+> Feel free to use our service in any project, there is no rate limit in
+> place. Please notify us in advance if you intend to use our service in a
+> large scale project.[^overpass-wiki]
+
+Its own pages (`overpass.private.coffee`, `private.coffee`) could not be
+opened in the cloud environment. A web search result of 2026-12-30 gives
+them as: no personal data in requests, a user agent with project name and
+contact, notice before more than ten requests a second, logs with
+shortened IP addresses. Not quoted, because the pages were not read (#132).
+
+| Rule | The app |
+|---|---|
+| Notice before large scale use | one small query per opened page, never for a list, none when no value is missing; one at a time and a second apart; the last 50 answers stay in memory for the session. If the app ever has many users, the firm has to notify the operators |
+| User agent with project and contact (search result) | `taberna.USER_AGENT` through `taberna/fetch.py`: app, version and repository |
+| No personal data in requests (search result) | only the place's position |
+| Refusals | no request for the next minute after HTTP 403, 406, 429 or 504 (this project's choice) |
+
+**Not `overpass-api.de`**, the server v0.3.0 asked. Its operators do not
+want apps like this one (#111):
 
 > This server is for use by the OSM community only. You may use it for
 > one-off manual queries and for running regular scripts to help with QA
@@ -409,18 +430,10 @@ asks:
 > strongly discouraged. Be aware that response times of the server are
 > very long and do not allow direct user interaction.[^overpass-wiki]
 
-The manual names as "problematic behaviour": "Setting up an app for more
-than just OSM mappers and relying on the public instances as
-backend."[^overpass-commons] Few and small queries do not change that;
-#130 decides what replaces this server or whether the lookup stays on by
-default. The other rules:
-
-| Policy (quote) | The app |
-|---|---|
-| "users are expected to send a maximum of about 10000 requests per day and keep their download volume below about 1 GB per day"[^overpass-commons] | one small query per opened page, never for a list, none when no value is missing; one at a time and a second apart; the last 50 answers stay in memory for the session |
-| "Requests usually are assigned by taking the IP address as the user."[^overpass-commons] | the limits count per user's connection, not for the app as a whole |
-| "Requests that are denied due to the rate limit are answered with the HTTP status code 429"; those denied for lack of resources "with an HTTP status code 504"[^overpass-commons] | no request for the next minute after these, or after 403 or 406 (this project's choice) |
-| User agent: neither page has a rule for this server | `taberna.USER_AGENT` through `taberna/fetch.py` all the same: app, version and repository, no personal data |
+The manual, written by the developers of that server, names as
+"problematic behaviour": "Setting up an app for more than just OSM
+mappers and relying on the public instances as
+backend."[^overpass-commons]
 
 A failure shows nothing; the log gets the status only, never the place.
 The sample providers answer from `places/fake-overpass.json` (invented
@@ -428,10 +441,11 @@ objects in the format of a real answer), so nobody asks OpenStreetMap
 about places that do not exist. `TABERNA_OVERPASS_URL` replaces the
 server for tests.
 
-**Not checked: the live server.** On 2026-12-30 the cloud environment
-allowed `overpass-api.de`, but every connection was cut after about 5
-seconds, before TLS was set up; the cause is not known. No query reached
-the server, so the form of a real answer and its time are open (#130).
+**Not checked: a live server.** The cloud environment blocks
+`overpass.private.coffee` (2026-12-30), and connections to
+`overpass-api.de` were cut before TLS was set up. So the form of a real
+answer and its time are open (#132). Both run the same software (Overpass
+API 0.7.62, says the wiki), so the query is the same.
 
 [^overpass-commons]: Overpass API User's Manual, Commons (read 2026-12-30).
 [^overpass-wiki]: OpenStreetMap Wiki, Overpass API, public instances (read 2026-12-30, revision 3137810).
@@ -445,14 +459,14 @@ allow to check it live:
 |---|---|
 | `tile.openstreetmap.org` | map tiles |
 | `nominatim.openstreetmap.org` | **Search Places**, on Enter only; replaceable in the Preferences |
-| `overpass-api.de` | place details, unless switched off |
+| `overpass.private.coffee` | place details, unless switched off |
 | `places.googleapis.com` | Google, when switched on |
 | `api.github.com` | Report a Problem, only when the user sends a report |
 
-To read the policies: `dev.overpass-api.de`, `wiki.openstreetmap.org`
-and `operations.osmfoundation.org`. On 2026-12-30 the cloud environment
-allowed the first two; `overpass-api.de` was allowed but
-[not reachable](#place-details-overpass).
+To read the policies: `private.coffee`, `dev.overpass-api.de`,
+`wiki.openstreetmap.org` and `operations.osmfoundation.org`. On 2026-12-30
+the cloud environment allowed the second and the third;
+`overpass.private.coffee` was [blocked](#place-details-overpass).
 
 # Rules for any provider
 

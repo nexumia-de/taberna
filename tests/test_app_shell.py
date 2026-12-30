@@ -225,6 +225,7 @@ def _row_titled(widget, title):
 
 
 def test_the_openstreetmap_switch_names_the_server_and_is_kept(tmp_path, keys):
+    from taberna.places import overpass
     from taberna.store.settings import Store
     from taberna.ui import preferences
 
@@ -232,7 +233,9 @@ def test_the_openstreetmap_switch_names_the_server_and_is_kept(tmp_path, keys):
     with mock.patch.object(Adw.PreferencesDialog, "present"):
         dialog = preferences.present(None, store, [], keys)
     row = _row_titled(dialog.get_visible_page(), "Details From OpenStreetMap")
-    assert row.get_active() and "overpass-api.de" in row.get_subtitle()
+    assert row.get_active() and overpass.SERVER_HOST in row.get_subtitle()
+    group = row.get_ancestor(Adw.PreferencesGroup)
+    assert f'<a href="{overpass.OPERATOR_URL}">Private.coffee</a>' in group.get_description()
     row.set_active(False)
     assert not Store(tmp_path / "settings.json").osm_details()
 

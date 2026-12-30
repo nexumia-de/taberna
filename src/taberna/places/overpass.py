@@ -5,8 +5,8 @@ One query for the named shops and restaurants within 50 m of the place,
 only when its page opens and the provider lacks one of the three
 (`ui/osm_details.py`). The object is chosen with the rules that match
 places across providers (`matching.py`); without a match there is
-nothing to show. The usage policy of the public server, which discourages
-such use (#130): docs/data-sources.md, "Place details (Overpass)".
+nothing to show. Why this server and what its operator allows:
+docs/decisions/osm-details-server.md.
 """
 
 import json
@@ -25,7 +25,12 @@ from taberna.places.pacing import Cancelled, Pace
 from taberna.places.place import Place, Position
 
 NAME = "OpenStreetMap"
-SERVER = "https://overpass-api.de/api/interpreter"
+# Not overpass-api.de: its operators discourage apps that only use the data.
+SERVER_HOST = "overpass.private.coffee"
+SERVER = f"https://{SERVER_HOST}/api/interpreter"
+OPERATOR = "Private.coffee"
+# The operator's page about the server, with its privacy information.
+OPERATOR_URL = f"https://{SERVER_HOST}/"
 # Replaces the server for tests and screenshots (like TABERNA_GEOCODER_URL).
 ENV_VAR = "TABERNA_OVERPASS_URL"
 QUERY_TIMEOUT = 10  # seconds the server may work on the query

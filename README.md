@@ -20,9 +20,10 @@ own order).
   Places**, which sends the typed text and the visible map area to
   OpenStreetMap's Nominatim server (or the one set in the Preferences).
   Opening a place whose opening hours, website or wheelchair access the
-  provider lacks sends the place's position to `overpass-api.de`; a
-  switch in the Preferences turns that off. **Open in Google Maps** on a
-  place's page sends its name and position to Google, only when tapped.
+  provider lacks sends the place's position to
+  `overpass.private.coffee`, a server run by Private.coffee; a switch in
+  the Preferences turns that off. **Open in Google Maps** on a place's
+  page sends its name and position to Google, only when tapped.
 
 ## Tests
 
