@@ -3,7 +3,7 @@ type: Concept
 title: Dependencies
 description: Modules in Taberna's Flatpak with version and licence.
 tags: [dependencies, licences, flatpak]
-generated: { by: claude-code/2.1.358, at: 2027-01-01T17:00:00Z }
+generated: { by: claude-code/2.1.358, at: 2027-01-01T21:15:00Z }
 ---
 
 # Modules
@@ -47,6 +47,15 @@ and `python3-pytest` 9.0.2-4 (MIT), both from Ubuntu 26.04.
 
 Runtime: `org.gnome.Platform` 51 (GTK4, libadwaita, PyGObject,
 libportal).
+
+# Updates of the workflows
+
+Dependabot (`.github/dependabot.yml`) proposes new versions of the
+GitHub Actions and of phosh-toolkit's reusable workflows once a week. It
+skips releases younger than three days; phosh-toolkit is exempt, because
+it is our own and tagged more often than that
+([why](https://github.com/nexumia-de/phosh-toolkit/blob/main/docs/dependency-updates.md#dependabots-waiting-time)).
+Third-party actions keep the wait.
 
 # The check command
 

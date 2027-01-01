@@ -1,0 +1,1 @@
+* **Update**: issue #139: `.github/dependabot.yml` exempts phosh-toolkit from Dependabot's three-day wait for young releases, so the weekly run proposes its newest tag; third-party actions keep the wait. Not seen in a Dependabot run yet. [Dependencies](../dependencies.md#updates-of-the-workflows).
