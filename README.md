@@ -40,6 +40,9 @@ Arguments go to pytest, for a narrow run while working:
 scripts/check.sh tests/test_osm_details.py -k markup
 ```
 
+CI runs the same tests a second time inside the built Flatpak
+([details](docs/dependencies.md#the-tests-in-the-shipped-runtime)).
+
 ## Support
 
 Development is voluntary. If the app helps you:

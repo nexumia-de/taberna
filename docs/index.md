@@ -22,7 +22,7 @@ file per entry in [log.d/](log.d/), entries until 2026-12-22 in
 
 # Project
 
-* [Dependencies](dependencies.md) - Modules in the Flatpak and their licences; the check command and its container.
+* [Dependencies](dependencies.md) - Modules in the Flatpak and their licences; the check command and its container; the tests in the shipped runtime.
 * [Open questions](open-questions.md) - The owner's answers before and during M1, and what is still theirs to do.
 
 # Decisions
