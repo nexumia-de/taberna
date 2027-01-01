@@ -1,0 +1,1 @@
+* **Decision**: pull request #81: Google stays switchable in the stable app, as shipped since v0.2.0 (the firm; the owner allowed that release but did not choose between stable and nightly only). This replaces the note that a public release needs a fresh decision ([decision](../decisions/google-test-provider.md)).

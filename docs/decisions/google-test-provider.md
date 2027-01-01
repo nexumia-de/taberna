@@ -58,5 +58,15 @@ needs a billing account, and its EEA terms do not allow Places content
 - Searching a visible area is one Text Search call with
   `locationRestriction.rectangle`, the category as `includedType` with
   `strictTypeFiltering`, 20 places at most (no further pages).
-- Before a public release the Google provider needs a fresh decision: as
-  it stands it breaks Google's EEA terms.
+- Public release: v0.2.0 (2026-12-15) was the first stable release that
+  offers Google. Asked before it whether Google should stay in stable
+  releases or only in the nightly, the owner answered "du darfst mergen"
+  ("you may merge"), as the session that asked reports. That allowed the
+  release; it does not choose between the two.
+- Google stays in the stable app (the firm, 2027-01-01, without a further
+  answer from the owner): the decision above already offers it to every
+  user, it is off until a user switches it on with their own key, and the
+  key help names the EEA terms. Taking it out would remove a search that
+  users of the stable app may have set up. The conflict with Google's EEA
+  terms remains. Revisit when the owner says otherwise, Google changes
+  its terms or a free provider without this limit appears.
