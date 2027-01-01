@@ -8,7 +8,9 @@ a score.
 """
 
 from collections.abc import Iterable
+from enum import Enum
 from statistics import fmean, median
+from typing import Protocol
 
 from taberna.places.place import Place
 
@@ -18,11 +20,39 @@ MIN_CONFIDENCE_WEIGHT = 10
 MAX_CONFIDENCE_WEIGHT = 200
 
 
-def _rated(places: Iterable[Place]) -> list[Place]:
+class Trust(Enum):
+    """The Preferences row "Trust in Few Ratings": how much `C` trusts
+    few ratings, as a factor on the median count (docs/rating.md)."""
+
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+    @property
+    def factor(self) -> float:
+        return _FACTORS[self]
+
+
+_FACTORS = {Trust.HIGH: 0.5, Trust.MEDIUM: 1.0, Trust.LOW: 2.0}
+
+
+class Rated(Protocol):
+    """What `m` and `C` read of a result: a `Place`, or the combined
+    values of a place found by several providers (`rating/combined.py`).
+    """
+
+    @property
+    def rating(self) -> float | None: ...
+
+    @property
+    def count(self) -> int: ...
+
+
+def _rated(places: Iterable[Rated]) -> list[Rated]:
     return [p for p in places if p.rating is not None and p.count > 0]
 
 
-def prior_mean(places: Iterable[Place]) -> float:
+def prior_mean(places: Iterable[Rated]) -> float:
     """`m`: the mean rating of the results, 3.8 for fewer than 10."""
     rated = _rated(places)
     if len(rated) < MIN_RESULTS_FOR_PRIOR:
@@ -30,12 +60,15 @@ def prior_mean(places: Iterable[Place]) -> float:
     return fmean(p.rating for p in rated)
 
 
-def confidence_weight(places: Iterable[Place]) -> float:
-    """`C`: the median count of the results, clamped to 10...200."""
+def confidence_weight(places: Iterable[Rated], factor: float = 1.0) -> float:
+    """`C`: the median count of the results times `factor` (`Trust.factor`),
+    clamped to 10...200 after the factor."""
+    if not factor > 0:
+        raise ValueError(f"factor {factor} is not above 0")
     rated = _rated(places)
     if not rated:
         return float(MIN_CONFIDENCE_WEIGHT)
-    typical = median(p.count for p in rated)
+    typical = median(p.count for p in rated) * factor
     return float(min(max(typical, MIN_CONFIDENCE_WEIGHT), MAX_CONFIDENCE_WEIGHT))
 
 
@@ -48,7 +81,7 @@ def bayesian_score(
     return (weight * prior + count * rating) / (weight + count)
 
 
-def bayesian_scores(places: Iterable[Place]) -> dict[str, float | None]:
+def bayesian_scores(places: Iterable[Place], factor: float = 1.0) -> dict[str, float | None]:
     """The score of every place by its id.
 
     `places` are all results of the current search before any filter:
@@ -56,5 +89,5 @@ def bayesian_scores(places: Iterable[Place]) -> dict[str, float | None]:
     """
     places = list(places)
     prior = prior_mean(places)
-    weight = confidence_weight(places)
+    weight = confidence_weight(places, factor)
     return {p.id: bayesian_score(p.rating, p.count, prior, weight) for p in places}

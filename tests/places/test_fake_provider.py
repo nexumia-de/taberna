@@ -16,6 +16,7 @@ from taberna.places import (
     QuotaExceeded,
     SearchCancelled,
 )
+from taberna.rating import Hint, place_hints
 
 WORLD = BoundingBox(south=-90, west=-180, north=90, east=180)
 
@@ -73,8 +74,13 @@ def test_data_has_unrated_places(places):
     assert any(place.rating is None and place.count == 0 for place in places)
 
 
-def test_data_has_no_histogram(places):
-    assert all(place.histogram is None for place in places)
+def test_one_place_has_a_j_shaped_histogram_that_fits_its_rating(places):
+    (polarised,) = (place for place in places if place.histogram is not None)
+    assert polarised.id == "fake-028"
+    assert sum(polarised.histogram) == polarised.count
+    average = sum(stars * n for stars, n in enumerate(polarised.histogram, 1)) / polarised.count
+    assert round(average, 1) == polarised.rating
+    assert place_hints(polarised, None) == [Hint.POLARISED]
 
 
 def test_only_places_inside_the_box(places):
@@ -167,3 +173,25 @@ def test_places_come_in_the_providers_best_first_order(places):
     assert places[: len(rated)] == rated
     keys = [(-place.rating, -place.count) for place in rated]
     assert keys == sorted(keys)
+
+
+def test_data_has_open_closed_and_unknown_hours_and_every_price(provider, places):
+    assert provider.offers_open_now and provider.offers_price
+    assert {p.open_now for p in places} == {True, False, None}
+    assert {p.price for p in places} == {1, 2, 3, 4, None}
+
+
+def test_restaurants_the_default_filters_keep_include_closed_ones(provider):
+    from taberna.rating import FilterSettings, rank
+
+    shown = rank(provider.search(WORLD, "restaurant"), FilterSettings())
+    assert {r.place.open_now for r in shown} == {True, False, None}
+    assert None in {r.place.price for r in shown}
+
+
+def test_details_give_one_place_by_id(provider, places):
+    from taberna.places.provider import PlaceGone
+
+    assert provider.details(places[0].id) == places[0]
+    with pytest.raises(PlaceGone):
+        provider.details("fake-unknown")

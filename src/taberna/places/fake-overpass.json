@@ -1,0 +1,79 @@
+{
+ "version": 0.6,
+ "generator": "Overpass API",
+ "osm3s": {
+  "timestamp_osm_base": "2026-12-22T18:00:00Z",
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+ },
+ "elements": [
+  {
+   "type": "node",
+   "id": 900000001,
+   "lat": 48.50901,
+   "lon": 9.05291,
+   "tags": {
+    "amenity": "restaurant",
+    "name": "Das kleine Schnitzel",
+    "opening_hours": "Tu-Fr 11:30-14:00,17:30-22:00; Sa,Su 11:30-22:00; Mo off",
+    "website": "https://example.org/kleines-schnitzel",
+    "wheelchair": "limited"
+   }
+  },
+  {
+   "type": "node",
+   "id": 900000002,
+   "lat": 48.50895,
+   "lon": 9.05286,
+   "tags": {
+    "amenity": "parking",
+    "name": "Parkplatz Das kleine Schnitzel",
+    "opening_hours": "24/7"
+   }
+  },
+  {
+   "type": "way",
+   "id": 900000003,
+   "center": {
+    "lat": 48.52185,
+    "lon": 9.05689
+   },
+   "nodes": [
+    900000031,
+    900000032,
+    900000033,
+    900000031
+   ],
+   "tags": {
+    "amenity": "cafe",
+    "building": "yes",
+    "contact:website": "www.example.org/pappelallee",
+    "name": "Pappelallee",
+    "opening_hours": "Mo-Su 07:00-19:00",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "type": "node",
+   "id": 900000004,
+   "lat": 48.53131,
+   "lon": 9.05552,
+   "tags": {
+    "name": "Weltladen Brücke",
+    "opening_hours": "Mo-Fr 10:00-18:00 \"during school holidays by appointment\"",
+    "shop": "gift"
+   }
+  },
+  {
+   "type": "node",
+   "id": 900000005,
+   "lat": 48.52774,
+   "lon": 9.0387,
+   "tags": {
+    "amenity": "bar",
+    "name": "Zum Anderen Namen",
+    "opening_hours": "We-Su 18:00-02:00",
+    "wheelchair": "no"
+   }
+  }
+ ]
+}

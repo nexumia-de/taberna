@@ -35,14 +35,62 @@
   <screenshots>
     <screenshot type="default">
       <caption>OpenStreetMap map with its attribution</caption>
-      <image>https://github.com/nexumia-de/taberna/releases/download/v0.2.0/map-phone-light.png</image>
+      <image>https://github.com/nexumia-de/taberna/releases/download/v0.3.0/map-phone-light.png</image>
     </screenshot>
     <screenshot>
       <caption>OpenStreetMap map with its attribution</caption>
-      <image>https://github.com/nexumia-de/taberna/releases/download/v0.2.0/map-desktop-light.png</image>
+      <image>https://github.com/nexumia-de/taberna/releases/download/v0.3.0/map-desktop-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Filters: category, minimum rating, number of ratings and sort order</caption>
+      <image>https://github.com/nexumia-de/taberna/releases/download/v0.3.0/filters-phone-light.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Filters: category, minimum rating, number of ratings and sort order</caption>
+      <image>https://github.com/nexumia-de/taberna/releases/download/v0.3.0/filters-desktop-light.png</image>
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.3.0" date="2026-12-27">
+      <description>
+        <ul>
+          <li>Favourites in the main menu lists your starred places, and star pins show them on the map.</li>
+          <li>Star a place on its page to keep it in your favourites; removing it can be undone.</li>
+          <li>The new Filters page sets the category, minimum rating, number of ratings and sort order.</li>
+          <li>You can open a place in Google Maps from its page.</li>
+          <li>Filters can show only places that are open now and only the price levels you choose.</li>
+          <li>A place's page adds missing opening hours, website and wheelchair access from OpenStreetMap.</li>
+          <li>A place's page shows whether it is open and how expensive it is.</li>
+          <li>A place opens on its own page with its rating, address, distance and directions.</li>
+          <li>The places found are in a list below the map, or beside it in a wide window.</li>
+          <li>Search Places finds a town, street or landmark by name and moves the map there.</li>
+          <li>Places with unusual ratings show a hint, and a filter can hide them.</li>
+          <li>After an update the app shows what is new, and What's New in the main menu shows it again.</li>
+          <li>Pins are easier to hit: the first tap shows the place's name, the second opens its page.</li>
+          <li>The preferences now say when a provider key could not be stored and is only kept until the app quits.</li>
+          <li>Search Here asks you to zoom in when the map shows too large an area, instead of using up a search.</li>
+          <li>The app no longer needs more and more memory while you search and open places</li>
+          <li>Load the map's tiles reliably instead of sometimes leaving the map empty until it is moved.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.2.2" date="2026-12-21">
+      <description>
+        <ul>
+          <li>Error messages on the map are short and plain, and a key Google does not accept is shown in a banner that leads to the Preferences.</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.2.1" date="2026-12-17">
+      <description>
+        <ul>
+          <li>Banners, notifications and the empty results page follow the GNOME writing style.</li>
+          <li>Search Here shows a spinner while the search runs, and a tap on it stops the search.</li>
+          <li>Search Here works on a rotated map instead of failing with an error.</li>
+          <li>Search results no longer stall while the map keeps redrawing.</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.2.0" date="2026-12-15">
       <description>
         <ul>

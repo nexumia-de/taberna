@@ -6,6 +6,7 @@ from collections.abc import Callable
 from gi.repository import Adw, Gtk
 from phosh_toolkit import tasks
 from phosh_toolkit.redact import redact
+from phosh_toolkit.widgets import weakly
 
 from taberna.places.provider import KeyRejected, Provider, ProviderError
 from taberna.store.keys import ProviderKeys
@@ -13,6 +14,8 @@ from taberna.store.keys import ProviderKeys
 log = logging.getLogger("taberna.keys")
 
 OK, WARNING, ERROR = "success", "warning", "error"
+SESSION_ONLY = "Saved for this session only"
+SESSION_ONLY_REASON = "The system’s keyring did not accept the key, so it is gone when the app quits"
 _ICONS = {
     None: "dialog-password-symbolic",
     OK: "emblem-ok-symbolic",
@@ -22,7 +25,10 @@ _ICONS = {
 
 
 class ProviderKeyGroup(Adw.PreferencesGroup):
-    """Key row, link to the provider's page for getting a key, status and Remove."""
+    """Key row, link to the provider's page for getting a key, status and Remove.
+
+    Its rows call it weakly, or it would hold itself and the closed dialog.
+    A key check holds it until the key is saved, also after the dialog closed."""
 
     def __init__(self, provider: Provider, keys: ProviderKeys, toast: Callable[[Adw.Toast], None]):
         super().__init__(title=f"{provider.name} Key", description=provider.key_help.text)
@@ -31,12 +37,12 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
         self._toast = toast
 
         self._entry = Adw.PasswordEntryRow(title="Key", show_apply_button=True)
-        self._entry.connect("apply", self._on_apply)
+        self._entry.connect("apply", weakly(self._on_apply))
         self.add(self._entry)
 
         self.link = link = Adw.ActionRow(title=provider.key_help.link_label, activatable=True)
         link.add_suffix(Gtk.Image(icon_name="adw-external-link-symbolic"))
-        link.connect("activated", self._on_link)
+        link.connect("activated", weakly(self._on_link))
         self.add(link)
 
         self._status = Adw.ActionRow(title="")
@@ -44,10 +50,10 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
         self._status.add_prefix(self._icon)
         self.add(self._status)
 
-        # Not Adw.ButtonRow: it needs libadwaita 1.6, CI has 1.5.
+        # Not Adw.ButtonRow (libadwaita 1.6): written when CI had 1.5.
         self._remove = Adw.ActionRow(title="Remove Key", activatable=True)
         self._remove.add_css_class("error")
-        self._remove.connect("activated", self._on_remove)
+        self._remove.connect("activated", weakly(self._on_remove))
         self.add(self._remove)
 
         # Until the keyring answers (a locked one waits for its unlock
@@ -69,14 +75,18 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
     def _show_stored(self) -> None:
         stored = self._keys.get(self._provider.id) is not None
         self._remove.set_sensitive(stored)
-        self._say("A key is saved." if stored else "No key yet.")
+        if stored and self._keys.session_only(self._provider.id):
+            self._say(SESSION_ONLY, WARNING, SESSION_ONLY_REASON)
+        else:
+            self._say("A key is saved." if stored else "No key yet.")
 
-    def _say(self, text: str, level: str | None = None) -> None:
+    def _say(self, text: str, level: str | None = None, detail: str = "") -> None:
         self._status.set_title(text)
-        for old in (OK, WARNING, ERROR, "dim-label"):
+        self._status.set_subtitle(detail)
+        for old in (OK, WARNING, ERROR, "dimmed"):
             self._icon.remove_css_class(old)
         self._icon.set_from_icon_name(_ICONS[level])
-        self._icon.add_css_class(level or "dim-label")
+        self._icon.add_css_class(level or "dimmed")
 
     def _on_link(self, row: Adw.ActionRow) -> None:
         Gtk.UriLauncher(uri=self._provider.key_help.url).launch(row.get_root(), None, None, None)
@@ -102,14 +112,20 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
         self._entry.set_sensitive(True)
         if error is None:
             self._keep(key)
-            self._say("Key works", OK)
+            if self._keys.session_only(self._provider.id):
+                self._say(f"Key works. {SESSION_ONLY}", WARNING, SESSION_ONLY_REASON)
+            else:
+                self._say("Key works", OK)
         elif isinstance(error, KeyRejected):
             self._say(redact(str(error), key) or "The provider did not accept the key.", ERROR)
         elif isinstance(error, ProviderError):
             # Quota or network: the key may be fine, so keep it.
             self._keep(key)
             reason = redact(str(error), key) or "The provider could not be reached."
-            self._say(f"Key saved, but not checked: {reason}", WARNING)
+            if self._keys.session_only(self._provider.id):
+                self._say(f"{SESSION_ONLY}, not checked: {reason}", WARNING, SESSION_ONLY_REASON)
+            else:
+                self._say(f"Key saved, but not checked: {reason}", WARNING)
         else:
             log.warning("key check of %s failed: %s", self._provider.id, type(error).__name__)
             self._say("The key could not be checked.", ERROR)
@@ -128,10 +144,10 @@ class ProviderKeyGroup(Adw.PreferencesGroup):
         self._remove.set_sensitive(False)
         self._say("No key yet.")
         toast = Adw.Toast(title="Key removed", button_label="Undo")
-        toast.connect("button-clicked", lambda *_: self._undo(key))
+        toast.connect("button-clicked", weakly(self._undo), key)
         self._toast(toast)
 
-    def _undo(self, key: str) -> None:
+    def _undo(self, _toast: Adw.Toast, key: str) -> None:
         # A key saved since the removal stays.
         if self._keys.get(self._provider.id) is None:
             self._keys.set(self._provider.id, key)

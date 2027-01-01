@@ -31,8 +31,8 @@ modules:
     sources:
       - type: git
         url: https://github.com/nexumia-de/phosh-toolkit.git
-        tag: v0.10.0
-        commit: 3cf8d3f4d6f6c51a33ca34e8a1248b38da434f00
+        tag: v0.27.0
+        commit: 20aa356d40c8901659c86b713b9e7dee06a1bd5b
         x-checker-data:
           type: git
           tag-pattern: ^v([\d.]+)$
@@ -45,5 +45,6 @@ modules:
         skip:
           - .git
           - .flatpak-builder
+          - .phosh-toolkit
           - build-dir
           - repo

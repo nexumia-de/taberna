@@ -16,19 +16,28 @@ own order).
 - Ratings: from a rating provider's official API with your own key
   ([data sources](docs/data-sources.md)).
 - No account, no tracking; your location stays on the phone except for
-  the area searched, which goes to the rating provider.
+  the area searched, which goes to the rating provider, and for **Search
+  Places**, which sends the typed text and the visible map area to
+  OpenStreetMap's Nominatim server (or the one set in the Preferences).
+  Opening a place whose opening hours, website or wheelchair access the
+  provider lacks sends the place's position to
+  `overpass.private.coffee`, a server run by Private.coffee; a switch in
+  the Preferences turns that off. **Open in Google Maps** on a place's
+  page sends its name and position to Google, only when tapped.
 
 ## Tests
 
-Install `python3-pytest`, `python3-gi`, `gir1.2-gtk-4.0`,
-`gir1.2-adw-1`, `gir1.2-soup-3.0`, `gir1.2-shumate-1.0`, `dbus`, `xvfb` and `xauth` (Ubuntu
-24.04). The tests import `phosh_toolkit` from a checkout of
-[phosh-toolkit](https://github.com/nexumia-de/phosh-toolkit) next to this
-repository (`../phosh-toolkit`), at the commit the manifest pins. Then run
-the tests headless, as CI does (job `test`, required to merge):
+```sh
+scripts/check.sh
+```
+
+It runs what CI's `test` job runs (required to merge): the metadata
+checks and the tests, headless, in a container, so the host needs only
+Docker and Git ([details](docs/dependencies.md#the-check-command)).
+Arguments go to pytest, for a narrow run while working:
 
 ```sh
-dbus-run-session -- xvfb-run -a /usr/bin/python3 -m pytest
+scripts/check.sh tests/test_osm_details.py -k markup
 ```
 
 ## Support

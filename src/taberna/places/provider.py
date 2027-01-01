@@ -26,6 +26,10 @@ class NetworkError(ProviderError):
     """The provider could not be reached or answered with garbage."""
 
 
+class PlaceGone(ProviderError):
+    """The provider no longer knows the place id `details` was asked for."""
+
+
 class SearchCancelled(ProviderError):
     """The search was cancelled, for example because the map moved on."""
 
@@ -60,6 +64,27 @@ class Provider(Protocol):
     A provider that `requires_key` works only with the user's own key;
     `check_key` makes one cheap request with a key the user just typed,
     before it is kept (`store/keys.py` keeps it).
+
+    `offers_open_now` and `offers_price` say whether its places carry
+    `Place.open_now` and `Place.price`; the Filters page offers those
+    filters only then, and only then do rows say "Hours unknown" or
+    "Price unknown".
+
+    `favourite_fields` names the `Place` fields besides the id that its
+    terms allow to keep in the favourites ("name", "position"); empty:
+    only the place id (docs/data-sources.md, "Favourites").
+
+    `combinable` says whether its terms allow its ratings to be combined
+    with other providers' (docs/decisions/combine-where-allowed.md). The
+    places of all combinable providers are matched and shown once, with
+    a combined rating; every other provider's stay apart. A provider that
+    does not say so is not combinable.
+
+    `details(place_id, cancellable)`, where a provider has it, blocks like
+    `search` and returns the one place with that id, or raises
+    `PlaceGone` or another `ProviderError`. The favourites use it for what
+    they may not keep; `free_details_per_month`, where set, is its free
+    allowance, counted apart from the searches.
     """
 
     id: str
@@ -68,6 +93,10 @@ class Provider(Protocol):
     categories: tuple[str, ...]
     requires_key: bool
     key_help: KeyHelp
+    offers_open_now: bool
+    offers_price: bool
+    favourite_fields: tuple[str, ...]
+    combinable: bool
 
     def check_key(self, key: str) -> None:
         """Blocks like `search`; returns when `key` works, else raises

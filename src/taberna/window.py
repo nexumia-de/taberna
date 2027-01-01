@@ -1,174 +1,47 @@
-"""The main window: one AdwNavigationView with the main page, a map that fills it.
+"""The main window: one AdwNavigationView with the main page
+(`ui/main_page.py`) at its root; it runs the searches and opens places.
 
-The bottom bar holds the search: a category, **Search Here** for the
-visible area, the result list and **My Location**. A banner asks for a
-provider or a key the search still needs, once the keyring has answered
-(a locked keyring waits for its unlock prompt).
+The result list is a bottom sheet over the map, or a sidebar beside it
+in a wide window (`ui/result_panel.py`). The Filters page
+(`ui/filters.py`) is pushed from the bottom bar; its settings are stored
+and hide or sort the list and the pins at once, as does the trust in
+few ratings from Preferences (`apply_trust`). The Favourites page
+(`ui/favourites_page.py`) comes from the main menu; the favourites also
+have their own pins, which the filters do not hide.
 """
 
-from collections.abc import Callable, Sequence
-
-from gi.repository import Adw, Gio, Gtk
+from gi.repository import Adw, Gio
+from phosh_toolkit import closing
 
 from taberna import NAME
-from taberna.map import locate
-from taberna.map.view import MapView
 from taberna.places.place import BoundingBox
-from taberna.places.provider import Provider
-from taberna.store.keys import ProviderKeys
-from taberna.ui.results import CATEGORY_NAMES
+from taberna.places.provider import NetworkError, Provider
+from taberna.rating.bayes import Trust
+from taberna.rating.filters import FilterSettings, SortOrder
+from taberna.ui import result_panel, search_errors
+from taberna.ui.favourite_places import FavouritePlaces
+from taberna.ui.favourites_page import FavouritesPage
+from taberna.ui.filters import FilterPage, effective
+from taberna.ui.key_request import ready, request_text
+from taberna.ui.main_page import MainPage
+from taberna.ui.osm_details import OsmLookup
+from taberna.ui.result_groups import names_text
 
-MENU = (
-    ("_Preferences", "app.preferences"),
-    ("_Report a Problem…", "app.report-problem"),
-    (f"_About {NAME}", "app.about"),
-)
-CATEGORIES = tuple(CATEGORY_NAMES)
-
-
-def main_menu() -> Gio.Menu:
-    menu = Gio.Menu()
-    for label, action in MENU:
-        menu.append(label, action)
-    return menu
+ZOOM_IN_TEXT = "Zoom in to search"
+FAVOURITES_UNREADABLE_TEXT = "Could not read Favourites, starting with none"
 
 
-def needs_key(provider: Provider | None, keys: ProviderKeys) -> bool:
-    """Only once the key is known: the window never waits for the keyring."""
-    return (
-        provider is not None
-        and provider.requires_key
-        and keys.known(provider.id)
-        and keys.get(provider.id) is None
-    )
-
-
-def ready(provider: Provider, keys: ProviderKeys) -> bool:
-    """Whether a search may ask the provider now."""
-    return not provider.requires_key or (keys.known(provider.id) and keys.get(provider.id) is not None)
-
-
-def request_text(enabled: Sequence[Provider], keys: ProviderKeys) -> str | None:
-    """What the banner asks for, None when nothing is missing."""
-    if not enabled:
-        return "Switch on a rating provider to search."
-    missing = [p.name for p in enabled if needs_key(p, keys)]
-    if missing:
-        return f"Add your own {' and '.join(missing)} key to look up ratings."
-    return None
-
-
-class MainPage(Adw.NavigationPage):
-    """The map under the header bar and above the bottom bar; a banner says when tiles do not load."""
-
-    def __init__(self, map_view: MapView | None = None, location_source=locate.portal_location) -> None:
-        super().__init__(title=NAME, tag="main")
-        self.map_view = map_view or MapView()
-        self.toasts = Adw.ToastOverlay(child=self.map_view)
-        self._error_toast = None
-        # Set by the window: on_search(box, category) and on_show_results().
-        self.on_search: Callable[[BoundingBox, str], None] | None = None
-        self.on_show_results: Callable[[], None] | None = None
-        self.locator = locate.Locator(self.map_view, self.get_root, self._show_error, location_source)
-        self.connect("unrealize", lambda *_: self.locator.stop())
-        self.map_view.connect("tile-result", self._on_tile_result)
-        self.banner = Adw.Banner(
-            title="The map cannot load. Check the internet connection.",
-            button_label="Retry",
-        )
-        self.banner.connect("button-clicked", self._on_retry)
-        self.key_banner = Adw.Banner(button_label="Open Preferences", action_name="app.preferences")
-        header = Adw.HeaderBar()
-        button = Gtk.MenuButton(
-            icon_name="open-menu-symbolic",
-            menu_model=main_menu(),
-            primary=True,
-            tooltip_text="Main Menu",
-        )
-        button.update_property([Gtk.AccessibleProperty.LABEL], ["Main Menu"])
-        header.pack_end(button)
-
-        self.bottom_bar = Gtk.ActionBar()
-        self.category = Gtk.DropDown.new_from_strings([CATEGORY_NAMES[c] for c in CATEGORIES])
-        self.category.set_tooltip_text("Category")
-        self.category.update_property([Gtk.AccessibleProperty.LABEL], ["Category"])
-        self.bottom_bar.pack_start(self.category)
-        self.search_button = Gtk.Button(label="Search Here", css_classes=["suggested-action"])
-        self.search_button.set_tooltip_text("Search the visible area")
-        self.search_button.connect("clicked", self._on_search)
-        self.bottom_bar.set_center_widget(self.search_button)
-        self.locate_button = Gtk.Button(
-            icon_name="find-location-symbolic",
-            css_classes=["flat"],
-            width_request=44,
-            height_request=44,
-            tooltip_text="My Location",
-        )
-        self.locate_button.update_property([Gtk.AccessibleProperty.LABEL], ["My Location"])
-        self.locate_button.connect("clicked", lambda _: self.locator.locate())
-        self.bottom_bar.pack_end(self.locate_button)
-        self.results_button = Gtk.Button(
-            icon_name="view-list-bullet-symbolic",
-            css_classes=["flat"],
-            width_request=44,
-            height_request=44,
-            tooltip_text="Results",
-            sensitive=False,
-        )
-        self.results_button.update_property([Gtk.AccessibleProperty.LABEL], ["Results"])
-        self.results_button.connect("clicked", lambda _: self.on_show_results and self.on_show_results())
-        self.bottom_bar.pack_end(self.results_button)
-
-        view = Adw.ToolbarView(content=self.toasts)
-        view.add_top_bar(header)
-        view.add_top_bar(self.banner)
-        view.add_top_bar(self.key_banner)
-        view.add_bottom_bar(self.bottom_bar)
-        self.set_child(view)
-
-    def selected_category(self) -> str:
-        return CATEGORIES[self.category.get_selected()]
-
-    def select_category(self, category: str | None) -> None:
-        if category in CATEGORIES:
-            self.category.set_selected(CATEGORIES.index(category))
-
-    def show_key_request(self, enabled: Sequence[Provider], keys: ProviderKeys) -> None:
-        text = request_text(enabled, keys)
-        if text is not None:
-            self.key_banner.set_title(text)
-        self.key_banner.set_revealed(text is not None)
-
-    def show_toast(self, message: str) -> None:
-        self._show_error(message)
-
-    def _on_search(self, _button) -> None:
-        if self.on_search is not None:
-            self.on_search(self.map_view.visible_box(), self.selected_category())
-
-    def _show_error(self, message: str) -> None:
-        # A title is cut to one line; the reason of a refusal can be longer than the phone is wide.
-        label = Gtk.Label(label=message, wrap=True, max_width_chars=32, xalign=0)
-        if self._error_toast is not None:
-            # Taps in a row replace the toast instead of queueing the same reason.
-            self._error_toast.dismiss()
-        self._error_toast = Adw.Toast(custom_title=label)
-        self.toasts.add_toast(self._error_toast)
-
-    def _on_tile_result(self, _view, ok: bool) -> None:
-        self.banner.set_revealed(not ok)
-
-    def _on_retry(self, _banner) -> None:
-        # Hidden until a tile fails again: cached tiles are not reported.
-        self.banner.set_revealed(False)
-        self.map_view.set_source()
+def found_nothing_text(names: list[str]) -> str:
+    """"A found no places here", "A and B …", "A, B and C …": one toast for all."""
+    return f"{names_text(names)} found no places here"
 
 
 class Window(Adw.ApplicationWindow):
     def __init__(self, app: Adw.Application) -> None:
         # Imported here: search pulls in Gio workers the shell tests do not need.
+        from taberna.places import nominatim
         from taberna.places.search import Search
-        from taberna.ui.results import ResultsPage
+        from taberna.ui.place_search import PlaceSearchPage
 
         super().__init__(application=app, title=NAME)
         self.app = app
@@ -178,66 +51,247 @@ class Window(Adw.ApplicationWindow):
         self.main_page = MainPage()
         self.navigation.add(self.main_page)
         self.set_content(self.navigation)
-        self.results = ResultsPage(self.open_place)
+        # Closed pages and dialogs are freed (docs/architecture.md, "Closed pages").
+        closing.Closer("taberna").follow(self, self.navigation)
+        wide = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(result_panel.WIDE))
+        wide.add_setter(self.main_page.panel.view, "layout-name", result_panel.SIDEBAR)
+        self.add_breakpoint(wide)
+        self.results = self.main_page.results
+        self.results.on_select = self.select_place
+        self.results.on_activate = self.open_place
+        self._found_nothing: list[Provider] = []
+        self._error_shown = False
         self.search = Search(app.store, self._on_result)
-        self._found = 0
-        self.main_page.on_search = self.run_search
-        self.main_page.on_show_results = self.show_results
-        self.main_page.map_view.pins.on_activate = self.open_place
-        self.main_page.select_category(app.store.load().category)
+        self.osm_lookup = OsmLookup(app.store.osm_details)
+        # The three pages in closing.keep() are held here and shown again.
+        self.place_search = closing.keep(PlaceSearchPage(
+            nominatim.Geocoder(),
+            lambda: nominatim.server_url(app.store.load().place_search_server),
+            self.main_page.map_view.visible_box,
+            self.go_to_place,
+        ))
+        action = Gio.SimpleAction.new("search-places", None)
+        action.connect("activate", lambda *_: self.show_page(self.place_search))
+        self.add_action(action)
+        stored = app.store.load()
+        self.filter_page = closing.keep(FilterPage(app.store.filters(), stored.category))
+        self.filter_page.on_change = self.apply_filters
+        self.filter_page.on_category = app.store.set_category
+        action = Gio.SimpleAction.new("filters", None)
+        action.connect("activate", lambda *_: self.show_page(self.filter_page))
+        self.add_action(action)
+        self.main_page.on_search = lambda box: self.run_search(box, self.filter_page.selected_category())
+        self.main_page.on_cancel_search = self.cancel_search
+        pins = self.main_page.map_view.pins
+        pins.provider_ids = {p.name: p.id for p in app.providers}
+        pins.on_activate = self.open_place
+        pins.connect("selection-changed", lambda _pins, place: self.results.select(place))
+        # After the main page's handler, which gives the list the new origin.
+        self.main_page.map_view.connect("own-location-moved", lambda _view: self._on_origin())
+        self.favourite_places = FavouritePlaces(
+            app.favourites,
+            app.providers,
+            app.keys,
+            app.store,
+            lambda: app.store.load().providers,
+            self.show_favourites,
+        )
+        self.favourites_page = closing.keep(FavouritesPage(self.favourite_places, self.open_place))
+        action = Gio.SimpleAction.new("favourites", None)
+        action.connect("activate", lambda *_: self.show_page(self.favourites_page))
+        self.add_action(action)
+        app.favourites.connect(self.show_favourites)
+        self.connect("destroy", lambda _win: app.favourites.disconnect(self.show_favourites))
+        self.results.set_trust(app.store.trust())
+        self.apply_filters(self.filter_page.filters, store=False)
         app.keys.connect(self.refresh)
         self.refresh()
+        if app.favourites.problem is not None:
+            # Once, in the first window; the unreadable file was kept aside.
+            # Its own toast, which a later error toast does not replace.
+            app.favourites.problem = None
+            self.main_page.toasts.add_toast(Adw.Toast(title=FAVOURITES_UNREADABLE_TEXT, use_markup=False))
+
+    def apply_filters(self, filters: FilterSettings, store: bool = True) -> None:
+        """Hide and sort the list and the pins at once; no provider is asked."""
+        if store:
+            self.app.store.set_filters(filters)
+        # What the page shows: a distance sort waits for the own position,
+        # open now and price for a provider that gives them.
+        page = self.filter_page
+        applied = effective(
+            filters, self.main_page.map_view.own_position is not None, page.hours_offered, page.price_offered
+        )
+        self.main_page.show_filters(applied)
+        self.results.set_filters(applied)
+        self._sync_pins()
+
+    def apply_trust(self, trust: Trust) -> None:
+        """Score the current results again; no provider is asked."""
+        ids = list(self.results.groups())
+        before = [self.results.shown(i) for i in ids]
+        self.results.set_trust(trust)
+        # Pins show no score: redraw them only when the order changed.
+        if [self.results.shown(i) for i in ids] != before:
+            self._sync_pins()
+        page = self.navigation.find_page("place")
+        if page is not None:
+            page.set_ranked(self.results.ranked(page.place))
+
+    def _on_origin(self) -> None:
+        # Only the first fix or a distance sort changes what is shown; the
+        # main page already gave the list the new distances.
+        if not self.filter_page.origin_known or self.filter_page.filters.sort is SortOrder.DISTANCE:
+            self.filter_page.set_origin_known(True)
+            self.apply_filters(self.filter_page.filters, store=False)
+
+    def _sync_pins(self) -> None:
+        """The pins show what the list shows, group by group in its order."""
+        pins = self.main_page.map_view.pins
+        for group_id, provider_ids in self.results.groups().items():
+            pins.show(group_id, self.results.shown(group_id), provider_ids)
 
     def enabled(self) -> list[Provider]:
         ids = self.app.store.load().providers
         return [p for p in self.app.providers if p.id in ids]
 
     def refresh(self) -> None:
-        """After the providers or a key changed: ask for what is missing."""
+        """After the providers or a key changed: ask for what is missing,
+        and offer open now and price only if a provider gives them."""
         enabled = self.enabled()
+        offered = (any(p.offers_open_now for p in enabled), any(p.offers_price for p in enabled))
+        if offered != (self.filter_page.hours_offered, self.filter_page.price_offered):
+            self.filter_page.set_offered(*offered)
+            self.apply_filters(self.filter_page.filters, store=False)
         self.main_page.show_key_request(enabled, self.app.keys)
         for provider in enabled:
             if provider.requires_key and not self.app.keys.known(provider.id):
                 self.app.keys.load(provider.id)
+        # A key or provider may now give the favourites' details.
+        self.favourite_places.forget_failures()
+        if self.navigation.get_visible_page() is self.favourites_page:
+            self.favourite_places.fetch_missing()
+        self.show_favourites()
+
+    def show_favourites(self) -> None:
+        """The favourites' pins and page after a change or new details."""
+        keys = {entry.key for entry in self.app.favourites.entries()}
+        self.main_page.map_view.pins.show_favourites(keys, self.favourite_places.pins())
+        # The list names only its own places' providers, and only after a search.
+        self.main_page.map_view.set_pin_attribution(self.favourite_places.attributions())
+        self.favourites_page.refresh()
 
     def run_search(self, box: BoundingBox, category: str) -> None:
         self.app.store.set_category(category)
         providers = [p for p in self.enabled() if ready(p, self.app.keys)]
         if not providers:
-            self.main_page.show_toast(request_text(self.enabled(), self.app.keys) or "No provider is ready.")
+            text = request_text(self.enabled(), self.app.keys) or "No provider is ready"
+            self.main_page.show_toast(text)
+            if not self.results.found():
+                # The list says it too; places of an earlier search stay, like
+                # their pins, also those the filters hide now.
+                self.results.begin()
+                self.results.fail(text, preferences=True)
+                self.results.finish()
             return
-        self._found = 0
+        if not self.main_page.map_view.can_search():
+            # Checked after the providers, so zooming in is not asked in vain.
+            # Nothing is asked or counted; the places of the last search stay.
+            self.main_page.show_toast(ZOOM_IN_TEXT)
+            return
         self.main_page.map_view.pins.clear()
-        self.results.clear()
-        self.main_page.results_button.set_sensitive(False)
-        self.main_page.search_button.set_sensitive(False)
+        self.results.begin()
+        self._found_nothing = []
+        self._error_shown = False
+        self.main_page.set_searching(True)
         self.search.run(providers, box, category)
         if self.search.pending == 0:
-            self.main_page.search_button.set_sensitive(True)
+            self._search_done()
+
+    def cancel_search(self) -> None:
+        """Stop waiting for the providers; places that already arrived stay."""
+        self.search.cancel()
+        self.main_page.set_searching(False)
+        self.results.finish(cancelled=True)
+
+    def _search_done(self) -> None:
+        self.main_page.set_searching(False)
+        self.results.finish()
+        # The map needs the favourites' positions; asked once per run each.
+        self.favourite_places.fetch_missing()
+        # Without places the list itself says "Nothing Found"; a toast
+        # would replace the toast of a failed provider, which matters more.
+        if self.results.state == "list" and self._found_nothing and not self._error_shown:
+            self.main_page.show_toast(found_nothing_text([p.name for p in self._found_nothing]))
 
     def _on_result(self, provider: Provider, places, error) -> None:
+        if error is not None:
+            text = search_errors.describe(provider, error, self.app.keys.get(provider.id))
+            preferences = search_errors.needs_preferences(error)
+            if preferences:
+                self.main_page.show_key_problem(text)
+            else:
+                self.main_page.show_toast(text)
+                self._error_shown = True
+            self.results.fail(text, preferences=preferences, offline=isinstance(error, NetworkError))
+        else:
+            # The list first: the pins then publish a selection kept over the
+            # search, and the list marks its row.
+            group_id = self.results.show(provider, places)
+            self.favourite_places.remember(provider.id, places)
+            self.main_page.map_view.pins.show(group_id, self.results.shown(group_id), [provider.id])
+            self.show_favourites()
+            if not places:
+                self._found_nothing.append(provider)
         # Answers that came without a call (allowance, category) arrive
         # while the run is still starting; the button waits for the calls.
         if self.search.pending == 0 and not self.search.starting:
-            self.main_page.search_button.set_sensitive(True)
-        if error is not None:
-            self.main_page.show_toast(f"{provider.name}: {error}")
-            return
-        self.main_page.map_view.pins.show(provider.id, places)
-        self.results.show(provider, places)
-        self._found += len(places)
-        self.main_page.results_button.set_sensitive(self._found > 0)
-        self.main_page.results_button.set_tooltip_text(f"Results ({self._found})")
-        if not places:
-            self.main_page.show_toast(f"{provider.name}: no places found here.")
+            self._search_done()
 
-    def show_results(self) -> None:
-        if self.navigation.get_visible_page() is not self.results:
-            self.navigation.push(self.results)
+    def go_to_place(self, place) -> None:
+        self.navigation.pop_to_page(self.main_page)
+        self.main_page.map_view.show_area(place.latitude, place.longitude, place.area, place.settlement)
 
-    def open_place(self, place) -> None:
+    def select_place(self, place) -> None:
+        """A row was chosen: its pin is selected and the map glides to it."""
+        self.main_page.map_view.pins.select(place)
+        self.main_page.map_view.glide_to(place.position.latitude, place.position.longitude)
+        self.main_page.panel.show_map()
+
+    def show_page(self, page: Adw.NavigationPage) -> None:
+        if self.navigation.get_visible_page() is not page:
+            self.navigation.push(page)
+
+    def open_place(self, place, provider_id: str | None = None) -> None:
         from taberna.ui.place_page import PlacePage
 
-        provider = next((p for p in self.app.providers if p.name == place.provider), None)
-        attribution = provider.attribution if provider is not None else place.provider
-        self.navigation.push(PlacePage(place, attribution))
+        # The row's place may know more providers than the one given.
+        ranked = self.results.ranked(place)
+        by_name = {p.name: p for p in self.app.providers}
+        first, *rest = ranked.place.sources
+        if provider_id is not None and (first.provider, first.id) == (place.provider, place.id):
+            provider = next((p for p in self.app.providers if p.id == provider_id), None)
+        else:
+            provider = by_name.get(first.provider)
+        # A provider that does not say what its terms allow to keep: the id only.
+        page = PlacePage(
+            ranked,
+            provider.attribution if provider is not None else first.provider,
+            self.app.favourites,
+            provider.id if provider is not None else "",
+            getattr(provider, "favourite_fields", ()),
+            [(by_name[s.provider].id, s.id) for s in rest if s.provider in by_name],
+            {p.name: p.attribution for p in self.app.providers},
+            # A favourite the search lacks has the time of its own answer.
+            self.results.fetched(ranked.place) or self.favourite_places.fetched(ranked.place),
+        )
+        # Closing the page right after removing a favourite keeps the Undo.
+        page.connect("hidden", self._on_place_hidden)
+        self.navigation.push(page)
+        self.osm_lookup.start(page, getattr(provider, "osm_transport", None))
+
+    def _on_place_hidden(self, page: Adw.NavigationPage) -> None:
+        if page.star is not None:
+            # To the page below: the main page or Favourites.
+            below = getattr(self.navigation.get_visible_page(), "toasts", self.main_page.toasts)
+            page.star.hand_over_undo(below.add_toast)

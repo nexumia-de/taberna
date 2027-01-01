@@ -212,6 +212,44 @@ def test_a_stored_key_shows_as_saved(provider, keys, toasts):
     assert group._remove.get_sensitive()
 
 
+def _shown(group):
+    return group._status.get_title(), group._status.get_subtitle()
+
+
+def test_a_key_the_keyring_did_not_take_says_for_this_session_only(keyring, keys, provider, toasts):
+    keyring.works = False
+    group = provider_key.ProviderKeyGroup(provider, keys, toasts.append)
+    _enter(group, KEY)
+    assert _shown(group) == ("Key works. Saved for this session only", provider_key.SESSION_ONLY_REASON)
+    assert group._icon.has_css_class("warning")
+    # Preferences opened again later.
+    again = provider_key.ProviderKeyGroup(provider, keys, toasts.append)
+    assert _shown(again) == ("Saved for this session only", provider_key.SESSION_ONLY_REASON)
+    assert again._icon.has_css_class("warning")
+    assert again._remove.get_sensitive()
+
+
+def test_an_unchecked_key_the_keyring_did_not_take_says_both(keyring, keys, toasts):
+    keyring.works = False
+    provider = FakeProvider(error=NetworkError("No connection."), requires_key=True)
+    group = provider_key.ProviderKeyGroup(provider, keys, toasts.append)
+    _enter(group, KEY)
+    assert group._status.get_title() == "Saved for this session only, not checked: No connection."
+
+
+def test_the_session_only_note_goes_with_the_key(keyring, keys, provider, toasts):
+    keyring.works = False
+    group = provider_key.ProviderKeyGroup(provider, keys, toasts.append)
+    _enter(group, KEY)
+    group._remove.emit("activated")
+    assert _shown(group) == ("No key yet.", "")
+    toasts[0].emit("button-clicked")
+    assert group._status.get_title() == "Saved for this session only"
+    keyring.works = True
+    _enter(group, KEY)
+    assert _shown(group) == ("Key works", "")
+
+
 def test_the_link_opens_the_providers_page(group, provider):
     with mock.patch.object(Gtk.UriLauncher, "launch") as launch:
         link = next(r for r in _all(group, Adw.ActionRow) if r.get_activatable())
@@ -283,8 +321,15 @@ def test_main_page_without_a_key_asks_for_it_with_a_button_to_the_preferences(ke
     page.show_key_request([provider], keys)
     assert page.key_banner.get_revealed()
     assert provider.name in page.key_banner.get_title()
+    assert not page.key_banner.get_title().endswith(".")
     assert page.key_banner.get_action_name() == "app.preferences"
     assert page.key_banner.get_button_label() == "Open Preferences"
+
+
+def test_the_request_without_a_provider_is_one_sentence_without_a_period(keys):
+    from taberna.ui import key_request
+
+    assert key_request.request_text([], keys) == "Switch on a rating provider to search"
 
 
 def test_main_page_shows_no_error_without_a_key(keys, provider):
@@ -299,12 +344,12 @@ def test_main_page_shows_no_error_without_a_key(keys, provider):
 
 @pytest.mark.parametrize("provider", [None, FakeProvider()], ids=["none", "no key needed"])
 def test_main_page_asks_for_no_key_where_none_is_needed(keys, provider):
-    from taberna import window
+    from taberna.ui import key_request
 
-    assert not window.needs_key(provider, keys)
+    assert not key_request.needs_key(provider, keys)
 
 
 def test_main_page_asks_for_no_key_before_the_keyring_answered(keys, provider):
-    from taberna import window
+    from taberna.ui import key_request
 
-    assert not window.needs_key(provider, keys)
+    assert not key_request.needs_key(provider, keys)

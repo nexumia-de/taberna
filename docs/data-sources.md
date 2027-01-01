@@ -1,9 +1,9 @@
 ---
 type: Concept
 title: Data sources
-description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map. Google, Foursquare and TomTom were checked on 2026-12-01 (provider terms check), Tripadvisor Terra on 2026-12-03 (below); Yelp is not yet.
+description: Rating providers compared by data, cost and terms; what each lets the app show on an OpenStreetMap map; the Nominatim place search and its usage policy (read 2026-12-22); the Overpass lookup of place details and its usage policy (read 2026-12-30); the hosts the app talks to. Google, Foursquare and TomTom were checked on 2026-12-01 (provider terms check), Tripadvisor Terra on 2026-12-03 (below); Yelp is not yet.
 tags: [data, api, terms, ratings]
-generated: { by: claude-code/2.1.330, at: 2026-12-05T12:00:00Z }
+generated: { by: claude-code/2.1.330, at: 2026-12-17T12:00:00Z }
 sources:
   - id: gmp-terms
     resource: https://cloud.google.com/maps-platform/terms/maps-service-terms
@@ -56,6 +56,18 @@ sources:
   - id: ta-allowlist
     resource: https://docs.terra.tripadvisor.com/docs/guide-for-managing-allowed-locations
     title: Terra, How to Manage your Allowlist (read 2026-12-03, updated 2026-11-03)
+  - id: gmp-places-policies
+    resource: https://developers.google.com/maps/documentation/places/web-service/policies
+    title: Google Places API (New), Policies and attributions, "Exceptions from caching restrictions" (read 2026-12-22)
+  - id: nominatim-policy
+    resource: https://operations.osmfoundation.org/policies/nominatim/
+    title: OSMF, Nominatim Usage Policy (aka Geocoding Policy) (read 2026-12-22)
+  - id: overpass-commons
+    resource: https://dev.overpass-api.de/overpass-doc/en/preface/commons.html
+    title: Overpass API User's Manual, Commons (read 2026-12-30)
+  - id: overpass-wiki
+    resource: https://wiki.openstreetmap.org/wiki/Overpass_API
+    title: OpenStreetMap Wiki, Overpass API, public instances (read 2026-12-30, revision 3137810)
 ---
 
 The map is OpenStreetMap; ratings must come from elsewhere. Only
@@ -320,6 +332,142 @@ under the [tile usage policy](https://operations.osmfoundation.org/policies/tile
 - No tile prefetching or bulk download; only the tiles of the visible map
   are requested.
 
+# Place search (Nominatim)
+
+**Search Places** (issue #22) finds a town, street or landmark by name
+with Nominatim, OpenStreetMap's geocoder, at
+`https://nominatim.openstreetmap.org/search` (`format=jsonv2`, at most
+10 results, the visible map area as `viewbox` so that nearby places come
+first, the locale as `accept-language`). The `viewbox` is rounded
+outwards to 0.01°: Nominatim answers HTTP 400 when two of its sides are
+equal, which plain rounding gave at street level (checked live on
+2026-12-22). It needs no key and no account.
+Chosen because the map is OpenStreetMap already, so the results match
+the map and the attribution is the same; the commercial geocoders need a
+key and an account. Its usage policy, read on its own page on
+2026-12-22[^nominatim-policy], and what the app does:
+
+| Policy | The app |
+|---|---|
+| "No heavy uses (an absolute maximum of 1 request per second)" | `Geocoder` sends one request at a time and waits until a second has passed since the last one |
+| "Provide a valid HTTP Referer or User-Agent identifying the application" | `taberna.USER_AGENT` through `taberna/fetch.py` |
+| "Clearly display attribution as suitable for your medium"; data under the ODbL | "© OpenStreetMap contributors" with a link to the copyright page under the result list |
+| "Auto-complete search … you must not implement such a service on the client side using the API" | a search runs only on Enter, never while typing |
+| "Apps must make sure that they can switch the service at our request at any time … without requiring a software update" | the server is a setting (Preferences, **Place Search**, `place_search_server`); `TABERNA_GEOCODER_URL` replaces it for tests and screenshots |
+| "If at all possible, set up a proxy and also enable caching of requests"; "Clients sending repeatedly the same query may be classified as faulty" | the last 50 answers stay in memory for the session, so the same search does not ask again; the firm runs no proxy |
+| Use "directly triggered by the end-user … is ok, provided that your number of users is moderate"; "periodic requests from apps are considered bulk geocoding" | only the user's own searches, nothing periodic or in the background |
+| "Please do not submit personal data" | only the typed text, the visible area and the language are sent |
+
+Policy text on LLMs: "Use of the public API is only permitted where the
+application developer has made a deliberate, informed decision to use
+it and is directly responsible for complying with this policy." The
+firm decided this for the app on issue #22 and keeps the table above.
+If the app ever has many users, the policy asks for an own Nominatim or
+a commercial provider; the server setting makes that a change of
+address.
+
+# Place details (Overpass)
+
+Issue #43. When a place page opens and the provider gave no opening
+hours, no website or no wheelchair access, the app asks the Overpass API
+at `https://overpass.private.coffee/api/interpreter` for named objects within
+50 m of the place (`places/overpass.py`):
+
+```
+[out:json][timeout:10];nwr(around:50,<lat>,<lon>)["name"][~"^(amenity|shop|craft)$"~"."];out center;
+```
+
+- **Choice of the object**: the rules of [matching](#matching-the-same-place),
+  with OpenStreetMap as one more source. Only shops, crafts and places to
+  eat or drink count (`AMENITIES`, not `shop=vacant`): a car park, bus
+  stop or square often carries the restaurant's name too. The object's
+  kind must fit the place's category (`_is_kind()`: places to eat or drink
+  and food shops, or shops), or "Adler Apotheke" would give its hours to
+  "Restaurant Adler" next door; the same normalised name wins over a
+  nearer one that is only similar. No match, nothing shown.
+- **Values**: `opening_hours` in words (`places/opening_hours.py`), as
+  written in OpenStreetMap when it is not one of the simple forms;
+  `website`, else `contact:website`, only as `http` or `https`;
+  `wheelchair` `yes`, `limited` or `no` as Accessible, Partly accessible or
+  Not accessible. A value the provider gave is never replaced or repeated.
+- **Licence**: the data is under the ODbL. The values stand apart in the
+  group **From OpenStreetMap**, with "© OpenStreetMap contributors, ODbL",
+  the link to the copyright page and a link to the object on
+  openstreetmap.org. Nothing is stored on disk.
+- **Privacy**: the request holds the place's position, no name, rating or
+  own location. The switch **Details From OpenStreetMap** in the
+  Preferences (on by default) names the server, links to its operator and
+  turns it off.
+
+**The server** is Private.coffee's
+([decision](decisions/osm-details-server.md), issue #130). Its operators
+say in the wiki's list of public instances, read on 2026-12-30:
+
+> Feel free to use our service in any project, there is no rate limit in
+> place. Please notify us in advance if you intend to use our service in a
+> large scale project.[^overpass-wiki]
+
+Its own pages (`overpass.private.coffee`, `private.coffee`) could not be
+opened in the cloud environment. A web search result of 2026-12-30 gives
+them as: no personal data in requests, a user agent with project name and
+contact, notice before more than ten requests a second, logs with
+shortened IP addresses. Not quoted, because the pages were not read (#132).
+
+| Rule | The app |
+|---|---|
+| Notice before large scale use | one small query per opened page, never for a list, none when no value is missing; one at a time and a second apart; the last 50 answers stay in memory for the session. If the app ever has many users, the firm has to notify the operators |
+| User agent with project and contact (search result) | `taberna.USER_AGENT` through `taberna/fetch.py`: app, version and repository |
+| No personal data in requests (search result) | only the place's position |
+| Refusals | no request for the next minute after HTTP 403, 406, 429 or 504 (this project's choice) |
+
+**Not `overpass-api.de`**, the server v0.3.0 asked. Its operators do not
+want apps like this one (#111):
+
+> This server is for use by the OSM community only. You may use it for
+> one-off manual queries and for running regular scripts to help with QA
+> of OpenStreetMap. […] Usage in websites and apps that only use
+> OpenStreetMap data (as opposed to editing/maintaining OSM data) is
+> strongly discouraged. Be aware that response times of the server are
+> very long and do not allow direct user interaction.[^overpass-wiki]
+
+The manual, written by the developers of that server, names as
+"problematic behaviour": "Setting up an app for more than just OSM
+mappers and relying on the public instances as
+backend."[^overpass-commons]
+
+A failure shows nothing; the log gets the status only, never the place.
+The sample providers answer from `places/fake-overpass.json` (invented
+objects in the format of a real answer), so nobody asks OpenStreetMap
+about places that do not exist. `TABERNA_OVERPASS_URL` replaces the
+server for tests.
+
+**Not checked: a live server.** The cloud environment blocks
+`overpass.private.coffee` (2026-12-30), and connections to
+`overpass-api.de` were cut before TLS was set up. So the form of a real
+answer and its time are open (#132). Both run the same software (Overpass
+API 0.7.62, says the wiki), so the query is the same.
+
+[^overpass-commons]: Overpass API User's Manual, Commons (read 2026-12-30).
+[^overpass-wiki]: OpenStreetMap Wiki, Overpass API, public instances (read 2026-12-30, revision 3137810).
+
+# Hosts
+
+What the app talks to, and what a development environment needs to
+allow to check it live:
+
+| Host | For |
+|---|---|
+| `tile.openstreetmap.org` | map tiles |
+| `nominatim.openstreetmap.org` | **Search Places**, on Enter only; replaceable in the Preferences |
+| `overpass.private.coffee` | place details, unless switched off |
+| `places.googleapis.com` | Google, when switched on |
+| `api.github.com` | Report a Problem, only when the user sends a report |
+
+To read the policies: `private.coffee`, `dev.overpass-api.de`,
+`wiki.openstreetmap.org` and `operations.osmfoundation.org`. On 2026-12-30
+the cloud environment allowed the second and the third;
+`overpass.private.coffee` was [blocked](#place-details-overpass).
+
 # Rules for any provider
 
 - Key entered in preferences, stored in the keyring, never in the
@@ -333,13 +481,85 @@ under the [tile usage policy](https://operations.osmfoundation.org/policies/tile
 - One provider = one module implementing the same small interface
   ([architecture](architecture.md)).
 
+# Favourites
+
+Issue #35. A favourite keeps only the provider's id, the provider's
+place id and the time it was added, plus the place fields the
+provider's terms allow to keep (`Provider.favourite_fields`); the rest
+is fetched again when the favourites are shown (#36): from the last
+search, else with `Provider.details` (Google: Place Details (New),
+`GET places/<id>` with the same fields as the search, Place Details
+Enterprise SKU, 1,000 free calls a month,[^gmp-pricing-details] counted
+apart from the searches). Fetched details stay in memory for the run,
+like search results.
+
+| Provider | Kept besides the ids | Why |
+|---|---|---|
+| Google Places (New) | nothing | "The place ID, used to uniquely identify a place, is exempt from the caching restrictions"[^gmp-places-policies]; name and position are Google Maps Content and may not be stored |
+| Foursquare (not built) | nothing | only `fsq_place_id` may be kept ([provider terms](provider-terms.md)) |
+| Tripadvisor (not built) | nothing | only the Location ID ([what may be stored](#what-may-be-stored)) |
+| Sample data | name, position | invented data under no terms |
+
+A provider that does not set `favourite_fields` keeps the id only.
+
+[^gmp-places-policies]: Google Places API (New), Policies and attributions, "Exceptions from caching restrictions" (read 2026-12-22).
+[^gmp-pricing-details]: Google Maps Platform pricing, as recorded in [provider terms](provider-terms.md) ("the rating needs Place Details Enterprise … 1,000 free calls a month").
+
+# Opening hours and price level
+
+Issue #34; what each provider gives for **Open Now** and **Price**, and
+what it costs per search:
+
+| Provider | Open now | Price | Extra cost per call |
+|---|---|---|---|
+| Google Places (New) | `currentOpeningHours.openNow` (left out when Google has no hours) | `priceLevel`, `FREE` and `INEXPENSIVE` as 1 up to `VERY_EXPENSIVE` as 4 | none: both trigger the Text Search Enterprise SKU, which `rating` and `userRatingCount` already trigger (Google's Text Search page, read 2026-12-22) |
+| Sample data | recorded `open_now`, some places without | recorded `price`, some places without | none, no network |
+
+The place page shows Google's hours as **Opening Hours**, one line per day
+(`currentOpeningHours.weekdayDescriptions`, part of the field already
+asked for). Google's website and wheelchair fields are not requested, so
+those two come from [OpenStreetMap](#place-details-overpass).
+
+Open now is the provider's answer at search time; like every result it
+lives in memory only. Google's opening hours are Google Maps Content
+under the same terms as its ratings (test provider only,
+[decision](decisions/google-test-provider.md)).
+
 # Several providers
 
-Later: query providers in parallel, match places by name similarity and
-distance (< 50 m), show each provider's rating and a combined score
-weighted by count. Foursquare's terms forbid mixing its rating with
-other signals (see above), so a combined score including Foursquare is
+Providers are queried in parallel (#37). The entries of those whose terms
+allow it (`Provider.combinable`) are matched to places (below) and shown
+once, with each provider's rating and the combined one
+([decision](decisions/combine-where-allowed.md)); today these are only
+the sample providers. Foursquare's terms forbid mixing its rating
+with other signals (see above), so a combined score including Foursquare is
 not allowed without Foursquare's written consent; Google's terms forbid
 Google data on this map at all, and Tripadvisor's Master Terms forbid
 showing its data "alongside or in conjunction with other user-generated
 content" (3.4.5), which excludes Foursquare on the same screen.
+
+## Matching the same place
+
+`src/taberna/places/matching.py`, `match()`, pure functions with tests.
+Two entries of different providers are the same place when both hold:
+
+- **Distance** less than `MATCH_DISTANCE_METRES` = **50 m**
+  (haversine, `places/distance.py`).
+- **Names** similar after normalising: lower case, accents removed
+  ("Bäckerei" → "backerei"), punctuation to spaces, then legal forms
+  (GmbH, KG, e. K., Ltd, S.r.l., …) and the generic words of the app's
+  categories (restaurant, pizzeria, café, bar, bakery, Bäckerei, shop,
+  Markt, … in German, English, Italian and French) dropped; a name of
+  generic words only keeps them. Similar means a `difflib`
+  `SequenceMatcher` ratio of at least `NAME_SIMILARITY` = **0.8**, or one
+  name contained in the other word by word ("lowen" in "zum lowen").
+
+Pairs are merged nearest first, and a merged place never holds two
+entries of the same provider: with several candidates the nearest wins,
+and entries of one provider are never merged. An entry without a match
+stays a place of its own. 50 m and 0.8 are this project's choice, not
+taken from a provider: 50 m covers the gap between providers' pins of
+one shop front, 0.8 accepts spelling variants ("Müller"/"Mueller",
+0.92) and rejects different names ("Napoli"/"Kyoto"). Both are named
+constants and change with real pairs once a second provider with
+ratings is in use.

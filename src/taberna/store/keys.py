@@ -76,6 +76,11 @@ class ProviderKeys:
             self._known[provider_id] = self._lookup(provider_id)
         return self._known[provider_id]
 
+    def session_only(self, provider_id: str) -> bool:
+        """Whether the saved key is gone when the app quits, because the
+        keyring did not take it."""
+        return self._keyring.session_only(self._kind(provider_id))
+
     def set(self, provider_id: str, key: str) -> None:
         self._keyring.store(self._kind(provider_id), key)
         self._known[provider_id] = key

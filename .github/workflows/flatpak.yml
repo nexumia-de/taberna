@@ -9,7 +9,7 @@ jobs:
   flatpak:
     permissions:
       contents: write
-    uses: nexumia-de/phosh-toolkit/.github/workflows/flatpak.yml@3cf8d3f4d6f6c51a33ca34e8a1248b38da434f00 # v0.10.0
+    uses: nexumia-de/phosh-toolkit/.github/workflows/flatpak.yml@01bda6125dcda2f923bcce79d87865821278eff1 # v0.28.0
     with:
       manifest: de.nexumia.Taberna.yml
       release: true

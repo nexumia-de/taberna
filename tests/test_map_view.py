@@ -131,6 +131,38 @@ def test_unreachable_tiles_are_reported(adw, tmp_path):
     window.destroy()
 
 
+def test_a_move_seen_twice_in_one_frame_still_loads_tiles(adw, tmp_path):
+    """Issue #93: libshumate looks at the map's speed twice at one frame time
+    and then never asks for the tiles; here the first look is put into the
+    frame of the second one."""
+    view = _make(tmp_path, "file:///nonexistent/{z}/{x}/{y}.png")
+    results = []
+    view.connect("tile-result", lambda _, ok: results.append(ok))
+    window = _show(view)
+    assert _wait(lambda: False in results)
+    _wait(lambda: False, seconds=0.3)  # all tiles of the first place are in
+
+    moved = []
+
+    def before_paint(clock):
+        if moved:
+            return
+        moved.append(clock.get_frame_time())
+        results.clear()
+        view.simple_map.get_viewport().set_location(-33.87, 151.21)
+        # The map layer looks at the move in an idle callback: run it now.
+        context = GLib.MainContext.default()
+        while context.iteration(False):
+            pass
+
+    clock = window.get_frame_clock()
+    clock.connect("before-paint", before_paint)
+    view.simple_map.queue_draw()
+    assert _wait(lambda: moved)
+    assert _wait(lambda: False in results, seconds=3)
+    window.destroy()
+
+
 def test_main_page_shows_a_banner_only_while_tiles_fail(adw, tmp_path):
     from taberna.window import MainPage
 
@@ -188,6 +220,18 @@ def test_a_move_is_saved_after_a_short_delay(adw, tmp_path):
     assert ViewStore(tmp_path).load().latitude == pytest.approx(50.0)
 
 
+def test_a_tap_on_the_map_ends_the_pin_selection(adw, tmp_path):
+    from taberna.places import BoundingBox, FakeProvider
+
+    view = _make(tmp_path, NO_TILES)
+    places = FakeProvider().search(BoundingBox(-90, -180, 90, 180), None)
+    view.pins.show("fake", places)
+    view.pins.select(places[0])
+    assert view.map_tap.get_widget() is view.simple_map.get_map()
+    view.map_tap.emit("released", 1, 10.0, 10.0)
+    assert view.pins.selected is None
+
+
 def test_map_has_no_zoom_buttons_and_metric_scale(adw, tmp_path):
     simple_map = _make(tmp_path, NO_TILES).simple_map
     assert not simple_map.get_property("show-zoom-buttons")
@@ -201,3 +245,36 @@ def test_a_zoomed_out_map_searches_a_valid_area():
     assert (box.south, box.west, box.north, box.east) == (-90.0, -180.0, 90.0, 180.0)
     box = clamp_box(48.5, 9.0, 48.6, 9.1)
     assert (box.south, box.west, box.north, box.east) == (48.5, 9.0, 48.6, 9.1)
+
+
+def test_box_from_corners_of_a_rotated_map():
+    """Issue #78: rotated 180 degrees, the top-left corner is the south-east;
+    west must still be less than east and south less than north."""
+    from taberna.map.view import box_from_corners
+
+    # Top-left, top-right, bottom-left, bottom-right of a map turned upside down.
+    corners = [(48.5, 9.1), (48.5, 9.0), (48.6, 9.1), (48.6, 9.0)]
+    box = box_from_corners(corners)
+    assert (box.south, box.west, box.north, box.east) == (48.5, 9.0, 48.6, 9.1)
+
+
+def test_box_from_corners_covers_a_map_turned_45_degrees():
+    from taberna.map.view import box_from_corners
+
+    # Turned 45 degrees: each corner is the extreme of one direction only.
+    corners = [(48.6, 9.05), (48.55, 9.1), (48.55, 9.0), (48.5, 9.05)]
+    box = box_from_corners(corners)
+    assert (box.south, box.west, box.north, box.east) == (48.5, 9.0, 48.6, 9.1)
+
+
+def test_visible_box_of_a_rotated_map(adw, tmp_path):
+    view = _make(tmp_path, NO_TILES)
+    window = _show(view)
+    try:
+        _wait(lambda: view.simple_map.get_map().get_width() > 0)
+        view.simple_map.get_viewport().set_rotation(3.0)
+        box = view.visible_box()
+        assert box.west < box.east
+        assert box.south < box.north
+    finally:
+        window.destroy()

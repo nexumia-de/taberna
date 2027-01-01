@@ -42,7 +42,9 @@ needs a billing account, and its EEA terms do not allow Places content
 - **Several providers at once, kept apart.** Every switched-on provider
   is asked; pins and result groups are per provider, nothing is mixed or
   ranked across providers (Foursquare's Master Terms 7.5.7 forbid that
-  for its data, and it keeps each provider's attribution clear).
+  for its data, and it keeps each provider's attribution clear). Since
+  #40 providers whose terms allow it are
+  [combined](combine-where-allowed.md); Google stays apart.
 - **Stay in the free allowance.** A search runs only on **Search Here**,
   never on every map move. The app counts searches per provider and
   local calendar month and stops at the free allowance (1,000 for
