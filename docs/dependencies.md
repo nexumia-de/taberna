@@ -3,7 +3,7 @@ type: Concept
 title: Dependencies
 description: Modules in Taberna's Flatpak with version and licence.
 tags: [dependencies, licences, flatpak]
-generated: { by: claude-code/2.1.358, at: 2027-01-01T15:45:00Z }
+generated: { by: claude-code/2.1.358, at: 2027-01-01T17:00:00Z }
 ---
 
 # Modules
@@ -12,7 +12,7 @@ generated: { by: claude-code/2.1.358, at: 2027-01-01T15:45:00Z }
 |---|---|---|---|
 | `libshumate` | 1.7.1 | LGPL-2.1-or-later | from `toolkit/flatpak/libshumate.yml` (the toolkit's update check) |
 | `protobuf-c` | 1.5.2 | BSD-2-Clause | from `toolkit/flatpak/libshumate.yml` (nested module) |
-| `phosh-toolkit` | v0.32.0 | GPL-3.0-or-later | `x-checker-data` (git tag) |
+| `phosh-toolkit` | v0.33.0 | GPL-3.0-or-later | `x-checker-data` (git tag) |
 | `taberna` | this repository | AGPL-3.0-or-later | – |
 
 `phosh-toolkit` provides `feedback` (Report a Problem), `release_notes`
@@ -34,7 +34,7 @@ issue forms in `.github/ISSUE_TEMPLATE/` (`bug.yml`: `what`, `version`,
 `toolkit/flatpak/libshumate.yml`, which installs their licence texts to
 `/app/share/licenses/de.nexumia.Taberna/libshumate/` and `…/protobuf-c/`.
 `toolkit/` is a git submodule of phosh-toolkit at the commit the
-`phosh-toolkit` module pins (v0.32.0): when the module moves to a new tag,
+`phosh-toolkit` module pins (v0.33.0): when the module moves to a new tag,
 move the submodule in the same pull request
 (`git -C toolkit checkout <tag>`). Both modules are compatible with
 AGPL-3.0-or-later (licence texts read from the libshumate 1.7.0 tarball:
@@ -71,3 +71,21 @@ only the first run on a host waits for apt.
   never changes. To move the digest, take `docker-content-digest` of
   `https://registry-1.docker.io/v2/library/ubuntu/manifests/26.04` (as
   for the checker image in phosh-toolkit's dependency updates).
+
+# The tests in the shipped runtime
+
+CI also runs the tests inside the built Flatpak, on the GTK, libadwaita,
+Python and libshumate users get: the jobs *Tests in the runtime (x86_64)*
+and *(aarch64)* of `.github/workflows/flatpak.yml`
+(`runtime-tests: require`). A failure there fails *Flatpak OK*, which the
+ruleset requires. `scripts/check.sh` does not run them, because they need
+the built app. With the app installed from the same commit:
+
+```sh
+../phosh-toolkit/scripts/test-in-runtime.sh de.nexumia.Taberna
+```
+
+How it works and what tests trip over there:
+[runtime tests](https://github.com/nexumia-de/phosh-toolkit/blob/main/docs/runtime-tests.md).
+A test that needs something only the host has is skipped there with the
+reason; none needs that so far.
